@@ -35,7 +35,7 @@
   .day small{font-size:11px;color:var(--mute)} .day b{font-size:17px;font-weight:600}
   .day.off{background:var(--gray)} .day.off small{color:var(--bad)}
   .day.on{background:var(--violet);color:#fff} .day.on small{color:#fff}
-  .day i{display:block;width:6px;height:6px;border-radius:3px;background:transparent} .day i.lv{background:var(--bad)} .day.on i.lv{background:#fff}
+  .day i{display:block;width:6px;height:6px;border-radius:3px;background:transparent} .day i.dl{background:var(--bad)} .day.on i.dl{background:#fff}
   .cover{background:var(--peach);border-radius:18px;padding:14px 16px;margin-bottom:12px}
   .cover small{display:block;font-size:13px;color:#7a330f;font-weight:600}
   .cover b{display:block;font-size:20px;color:#5c2408;margin:2px 0}
@@ -43,11 +43,11 @@
   .info{background:var(--violet-soft);border-radius:18px;padding:12px 16px;margin-bottom:12px;font-size:14px}
   .mine{display:flex;justify-content:space-between;align-items:center;gap:10px}
   .mine span{color:var(--mute);font-size:14px;flex:none} .mine b{text-align:right}
-  .lv{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
-  .lv:first-child{border-top:0}
+  .lvi{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+  .lvi:first-child{border-top:0}
   .av{width:40px;height:40px;flex:none;border-radius:20px;background:var(--pink-soft);color:var(--bad);display:flex;align-items:center;justify-content:center;font-weight:600}
-  .lv .t{flex:1;min-width:0;font-size:13px;color:var(--mute);line-height:1.55}
-  .lv .t b{display:block;font-size:15px;color:var(--ink);font-weight:600}
+  .lvi .t{flex:1;min-width:0;font-size:13px;color:var(--mute);line-height:1.55}
+  .lvi .t b{display:block;font-size:15px;color:var(--ink);font-weight:600}
   .sb-ok{color:var(--ok);font-weight:600} .sb-me{color:#b4471a;font-weight:600} .sb-no{color:var(--bad);font-weight:600}
   .posts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
   .post{background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 12px;font-size:12px;color:var(--mute);line-height:1.35}
@@ -68,6 +68,11 @@
   .cell.none{color:#c2bbd3}
   .cell.me{background:var(--violet-soft);color:var(--violet);font-weight:600}
   .cell.lv{background:var(--pink-soft);color:var(--bad)} .cell small{font-size:10px;font-weight:600}
+  .cell.cl{box-shadow:inset 0 0 0 2px #e0892b;color:#9a4a12}
+  table.g td.dt,table.g th.dt{background:#fff8ef;min-width:84px;font-size:13px} table.g thead th.dt{background:#ffe9d2}
+  table.g td.dme{color:var(--violet);font-weight:600}
+  .relief{border-top:1px solid var(--line);padding:10px 0;font-size:13px;color:var(--mute);line-height:1.6} .relief:first-child{border-top:0;padding-top:0}
+  .relief b{color:var(--ink);font-size:14px} .relief .who{color:var(--ok);font-weight:600} .relief .me2{color:#b4471a;font-weight:600}
   .cell.sel{outline:3px solid var(--violet);outline-offset:-2px}
   .legend{display:flex;flex-wrap:wrap;gap:6px;font-size:12px;margin-top:10px}
   .legend span{padding:4px 10px;border-radius:10px}
@@ -125,6 +130,8 @@
     <div id="coverBox"></div>
     <div class="card mine hidden" id="mineBox"><span id="mineLbl"></span><b id="mineVal"></b></div>
     <div id="infoBox"></div>
+    <h2 id="rlTitle">ลงเวร / ขึ้นเวร</h2>
+    <div class="card" id="rlBox"></div>
     <h2 id="lvTitle">ใครลา</h2>
     <div class="card" id="lvBox"></div>
     <h2 id="dutyTitle">ใครอยู่ตรงไหน</h2>
@@ -138,6 +145,8 @@
       <span style="background:var(--violet-soft);color:var(--violet)">ชื่อคุณ</span>
       <span style="background:var(--pink-soft);color:var(--bad)">ลา (จากระบบใบลา)</span>
       <span style="background:var(--gray)">วันหยุด</span>
+      <span style="box-shadow:inset 0 0 0 2px #e0892b;color:#9a4a12">⚠ อยู่เวรแต่อยู่จุดไกล</span>
+      <span style="background:#fff8ef">เวรนอกเวลา (จากแท็บเวร)</span>
     </div>
     <div class="adm hidden" id="admBox">
       <button class="btn ghost" id="editBtn" onclick="toggleEdit()">✏️ โหมดแก้ตาราง</button>
@@ -153,10 +162,6 @@
 <div class="sheet hidden" id="sheet">
   <h3 id="shTitle">แลกเวร</h3>
   <div class="two"><div>ช่องที่ 1<b id="shA">—</b></div><div>ช่องที่ 2<b id="shB">—</b></div></div>
-  <div id="giveBox" class="hidden" style="margin-top:10px">
-    <label class="hint" for="giveSel" style="display:block;margin:0 0 4px">หรือยกเวรนี้ให้ (ไม่แลกคืน)</label>
-    <select id="giveSel" onchange="renderSheet()"></select>
-  </div>
   <div class="msg wait" id="shMsg"></div>
   <div class="row">
     <button class="btn line" onclick="clearPick()">ยกเลิก</button>
@@ -201,7 +206,18 @@ const auth = () => U ? { id:U.id, p:U.p } : null;
 /* ---------- ชื่อ: ตารางใช้ชื่อต้น/ชื่อย่อ ใบลาใช้ชื่อเต็ม → เทียบด้วยชื่อต้น (ขึ้นต้นตรงกันก็นับ) ---------- */
 const dn = s => String(s||'').replace(/^(นาย|นางสาว|นาง|น\.ส\.)\s*/,'').trim().split(/\s+/)[0] || '';
 const real = s => !!s && s !== '/' && s !== '-';
-function same(a,b){ const x=dn(a), y=dn(b); if(!real(x)||!real(y)) return false; if(x===y) return true; return Math.min(x.length,y.length)>=3 && (x.indexOf(y)===0||y.indexOf(x)===0); }
+// ตาราง ↔ ใบลา ↔ ชื่อเข้าสู่ระบบ: ใช้แท็บ "จับคู่ชื่อ" ในชีต · ไม่มีในแท็บ = ชื่อต้นที่ตรงกันพอดี
+const full = s => String(s||'').replace(/^(นาย|นางสาว|นาง|น\.ส\.)\s*/,'').replace(/\s+/g,'');
+function canon(s){ s = String(s||'').trim(); if (!real(s)) return '';
+  if (D.map[s]) return full(D.map[s]);
+  if (/\s/.test(s.replace(/^(นาย|นางสาว|นาง|น\.ส\.)\s*/,''))) return full(s);
+  const f = dn(s), hit = D.people.filter(p => dn(p) === f); return hit.length === 1 ? full(hit[0]) : f; }
+function same(a,b){ const x = canon(a); return !!x && x === canon(b); }
+// เทคที่อยู่เวรวันไหน ห้ามอยู่จุดเหล่านี้วันนั้น
+const FAR = /\bIR\b|IVR|ตะพง|เนินพระ|เกาะหวาย|ห้อง\s*2|X-?ray\s*2(?!\d)/i;
+const dutyOf = d => (d >= 1 && d <= D.days) ? D.duty[d-1] : (d === 0 ? (D.prevDuty || {tech:'',asst:''}) : {tech:'',asst:''});
+const onDuty = (n,d) => same(dutyOf(d).tech, n);
+const clash = (n,d,col) => FAR.test(D.posts[col]) && !/แทน/.test(D.posts[col]) && onDuty(n,d);
 const key = d => ym+'-'+pad(d);
 const wd = d => new Date(+ym.slice(0,4), +ym.slice(5)-1, d).getDay();
 const rowEmpty = d => !D.grid[d-1].some(real);
@@ -211,7 +227,7 @@ function leaveOf(n,d){ const k=key(d); return D.leaves.find(l => same(l.name,n) 
 const leavesOn = d => { const k=key(d); return D.leaves.filter(l => l.s<=k && l.e>=k); };
 const postsOf = (n,d) => D.posts.map((p,i)=>({p,i})).filter(x => same(D.grid[d-1][x.i], n));
 const ME = () => store('sh_me') || '';
-function allNames(){ const s = {}; D.grid.forEach(r => r.forEach(n => { if (real(n)) s[n]=1; })); return Object.keys(s).sort((a,b)=>a.localeCompare(b,'th')); }
+function allNames(){ const s = {}; D.grid.forEach(r => r.forEach(n => { if (real(n)) s[n]=1; })); D.duty.forEach(x => { if (real(x.tech)) s[x.tech]=1; }); return Object.keys(s).sort((a,b)=>a.localeCompare(b,'th')); }
 
 /* ---------- โหลด ---------- */
 function load(m){
@@ -228,7 +244,6 @@ function setData(s){
   const me = ME(), names = allNames();
   if (me && !names.includes(me)) names.unshift(me);
   $('meSel').innerHTML = '<option value="">— เลือกชื่อ —</option>' + names.map(n=>'<option'+(n===me?' selected':'')+'>'+esc(n)+'</option>').join('');
-  $('giveSel').innerHTML = '<option value="">— เลือกคนรับเวร —</option>' + D.people.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join('');
   render();
 }
 function moveMonth(k){ const d=new Date(+ym.slice(0,4), +ym.slice(5)-1+k, 1); const n=d.getFullYear()+'-'+pad(d.getMonth()+1); day = n===todayKey.slice(0,7) ? +todayKey.slice(8) : 1; load(n); }
@@ -247,7 +262,7 @@ function render(){
 const thD = k => { const p=k.split('-'); return (+p[2])+' '+TH_M[+p[1]-1].slice(0,3)+'.'; };
 function renderDay(){
   let h=''; for (let d=1; d<=D.days; d++)
-    h += '<button class="day'+(d===day?' on':'')+(offRow(d)?' off':'')+'" onclick="pickDay('+d+')" aria-label="'+TH_DF[wd(d)]+' '+d+'"><small>'+TH_D[wd(d)]+'</small><b>'+d+'</b><i class="'+(leavesOn(d).length?'lv':'')+'"></i></button>';
+    h += '<button class="day'+(d===day?' on':'')+(offRow(d)?' off':'')+'" onclick="pickDay('+d+')" aria-label="'+TH_DF[wd(d)]+' '+d+'"><small>'+TH_D[wd(d)]+'</small><b>'+d+'</b><i class="'+(leavesOn(d).length?'dl':'')+'"></i></button>';
   $('days').innerHTML = h;
   if (!renderDay._s) { const el=$('days').children[day-1]; if (el) el.scrollIntoView({inline:'center',block:'nearest'}); renderDay._s=1; }
   const me = ME(), word = key(day)===todayKey ? 'วันนี้' : 'วัน'+TH_DF[wd(day)]+'ที่ '+day;
@@ -263,13 +278,17 @@ function renderDay(){
   $('mineVal').textContent = myLv ? (TY[myLv.type]||'ลา') : (mine.length ? mine.map(x=>x.p).join(', ') : (offRow(day)?'วันหยุด':'ไม่มีชื่อในตาราง'));
   // อยู่ช่อง "แทน" และมีคนลาที่ยังไม่มีคนแทน
   const relief = mine.filter(x => /แทน/.test(x.p)), noSb = lvs.filter(l => !l.sb && postsOf(l.name, day).length);
-  $('infoBox').innerHTML = relief.length && noSb.length ? '<div class="info">คุณอยู่ช่อง <b>'+esc(relief.map(x=>x.p).join(', '))+'</b> — '+word+'มีคนลาที่ยังไม่ระบุคนแทน: <b>'+noSb.map(l=>esc(dn(l.name))+' ('+esc(postsOf(l.name,day).map(x=>x.p).join(', '))+')').join(', ')+'</b></div>' : '';
+  const myClash = me && mine.filter(x => clash(me, day, x.i));
+  $('infoBox').innerHTML = (myClash && myClash.length ? '<div class="cover" style="background:#ffe9d2"><small>⚠ ชนเวร</small><span>คุณอยู่เวรนอกเวลา'+word+' แต่อยู่ '+esc(myClash.map(x=>x.p).join(', '))+' — ควรแลกจุดงาน</span></div>' : '') + (relief.length && noSb.length ? '<div class="info">คุณอยู่ช่อง <b>'+esc(relief.map(x=>x.p).join(', '))+'</b> — '+word+'มีคนลาที่ยังไม่ระบุคนแทน: <b>'+noSb.map(l=>esc(dn(l.name))+' ('+esc(postsOf(l.name,day).map(x=>x.p).join(', '))+')').join(', ')+'</b></div>' : '');
+  // ลงเวร (เช้า) / ขึ้นเวร (เย็น) — แสดงคนที่แทนได้
+  $('rlTitle').textContent = 'ลงเวร / ขึ้นเวร'+word;
+  $('rlBox').innerHTML = reliefHtml(day, me);
   // ใครลา
   $('lvTitle').textContent = 'ใครลา'+word;
   $('lvBox').innerHTML = lvs.length ? lvs.map(l => {
       const ps = postsOf(l.name, day).map(x=>x.p);
       const sb = !l.sb ? '<span class="sb-no">ยังไม่ระบุผู้ปฏิบัติหน้าที่แทน</span>' : (me && same(l.sb, me) ? '<span class="sb-me">คุณขึ้นแทน</span>' : '<span class="sb-ok">'+esc(l.sb)+' ขึ้นแทน</span>');
-      return '<div class="lv"><span class="av" aria-hidden="true">'+esc(dn(l.name).charAt(0))+'</span><div class="t"><b>'+esc(dn(l.name))+'</b>'+(TY[l.type]||'ลา')+' · '+(l.s===l.e?thD(l.s):thD(l.s)+' – '+thD(l.e))+(ps.length?'<br>ในตารางอยู่: '+esc(ps.join(', ')):'')+'<br>'+sb+'</div></div>'; }).join('')
+      return '<div class="lvi"><span class="av" aria-hidden="true">'+esc(dn(l.name).charAt(0))+'</span><div class="t"><b>'+esc(dn(l.name))+'</b>'+(TY[l.type]||'ลา')+' · '+(l.s===l.e?thD(l.s):thD(l.s)+' – '+thD(l.e))+(ps.length?'<br>ในตารางอยู่: '+esc(ps.join(', ')):'')+'<br>'+sb+'</div></div>'; }).join('')
     : '<div class="hint" style="margin:0;text-align:center">ไม่มีใครลา</div>';
   // ใครอยู่ตรงไหน
   $('dutyTitle').textContent = 'ใครอยู่ตรงไหน'+word;
@@ -281,25 +300,47 @@ function renderDay(){
     return '<div class="post'+(isMe?' me':'')+(lv?' lvp':'')+'">'+esc(p)+'<b>'+val+'</b></div>'; }).join('') + '</div>';
 }
 function pickDay(d){ day=d; renderDay(); }
+// คนที่อยู่จุดตามเงื่อนไขในวันนั้น (ไม่นับคนลา และคนที่ต้องถูกแทน)
+function candidates(d, re, except){
+  const out = [];
+  D.posts.forEach((p,i) => { const n = D.grid[d-1][i];
+    if (re.test(p) && real(n) && !leaveOf(n,d) && !same(n, except) && !out.some(x=>same(x.n,n))) out.push({ n, p }); });
+  return out;
+}
+function reliefHtml(d, me){
+  if (rowEmpty(d)) return '<div class="hint" style="margin:0;text-align:center">วันหยุด</div>';
+  const row = (time, label, n, re) => {
+    if (!real(n)) return '<div class="relief"><b>'+time+'</b> · '+label+': <i>ยังไม่มีชื่อในแท็บเวร</i></div>';
+    const ps = postsOf(n, d).map(x=>x.p), c = candidates(d, re, n);
+    return '<div class="relief"><b>'+time+'</b> · '+label+' <b>'+esc(dn(n))+'</b>'+(me&&same(n,me)?' (คุณ)':'')+
+      (ps.length ? '<br>จุดที่ต้องมีคนดูแทน: '+esc(ps.join(', ')) : '<br>ไม่มีชื่อในตารางวันนี้')+
+      '<br>คนที่แทนได้: '+(c.length ? c.map(x => '<span class="'+(me&&same(x.n,me)?'me2':'who')+'">'+esc(x.n)+'</span> ('+esc(x.p)+')').join(', ') : '<span class="sb-no">ไม่มีคนในจุดที่แทนได้</span>')+'</div>';
+  };
+  return row('08:30–10:00', 'ลงเวรดึก', dutyOf(d-1).tech, /แทน/) +
+         row('15:00–16:30', 'ขึ้นเวรบ่าย', dutyOf(d).tech, /flu|ชนกนาถ|แทน/i) +
+         (real(dutyOf(d).asst) ? '<div class="relief">ผู้ช่วยอยู่เวรคืนนี้: <b>'+esc(dutyOf(d).asst)+'</b></div>' : '');
+}
 
 /* ---------- หน้า ตารางเวร (แบบตารางกระดาษ: แถว = วันที่, คอลัมน์ = จุดงาน) ---------- */
 function renderGrid(){
   const me = ME();
   $('gridHint').textContent = editMode ? 'โหมดแก้ตาราง: แตะช่องเพื่อพิมพ์ชื่อ (ผู้ดูแลระบบ)'
-    : 'แลกเวร: แตะช่องแรก แล้วแตะช่องที่จะสลับ (วันเดียวกัน = สลับจุดงาน, ต่างวัน = สลับวัน) · แตะช่องเดียวแล้วเลือกคน = ยกเวรให้ · มีผลทันที';
+    : 'แลกเวร: แตะชื่อ 2 คนในแถววันเดียวกัน = สลับจุดงาน · มีผลทันที · ⚠ = เทคอยู่เวรนอกเวลาแต่อยู่ IR/ตะพง/เนินพระ/เกาะหวาย/ห้อง 2';
   if (!D.posts.length) { $('tw').innerHTML = '<p class="hint" style="padding:16px">ยังไม่มีหัวคอลัมน์ในชีตเดือนนี้</p>'; return; }
-  let h = '<table class="g"><thead><tr><th class="dc">วันที่</th>' + D.posts.map(p=>'<th>'+esc(p)+'</th>').join('') + '</tr></thead><tbody>';
+  let h = '<table class="g"><thead><tr><th class="dc">วันที่</th>' + D.posts.map(p=>'<th>'+esc(p)+'</th>').join('') + '<th class="dt">เวร · เทค</th><th class="dt">เวร · ผู้ช่วย</th></tr></thead><tbody>';
   for (let d=1; d<=D.days; d++){
     const off = offRow(d);
     h += '<tr class="'+(off?'off':'')+(key(d)===todayKey?' td':'')+'"><td class="dc">'+d+'<small>'+TH_D[wd(d)]+'</small></td>';
-    if (off && !editMode) { h += '<td colspan="'+D.posts.length+'"></td></tr>'; continue; }
+    const du = dutyOf(d), dutyTd = '<td class="dt'+(me&&same(du.tech,me)?' dme':'')+'">'+esc(du.tech)+'</td><td class="dt">'+esc(du.asst)+'</td>';
+    if (off && !editMode) { h += '<td colspan="'+D.posts.length+'"></td>'+dutyTd+'</tr>'; continue; }
     D.posts.forEach((p,i) => {
       const n = D.grid[d-1][i], lv = real(n) && leaveOf(n,d);
       const sel = (P1&&P1.day===d&&P1.col===i)||(P2&&P2.day===d&&P2.col===i);
-      const cls = 'cell'+(!real(n)?' none':'')+(lv?' lv':(me&&same(n,me)?' me':''))+(sel?' sel':'');
-      h += '<td><button type="button" class="'+cls+'" onclick="tapCell('+d+','+i+')" aria-label="วันที่ '+d+' '+esc(p)+' '+esc(n||'ว่าง')+'">'+(esc(n)||'·')+(lv?'<small>ลา'+(lv.sb?' → '+esc(dn(lv.sb)):'')+'</small>':'')+'</button></td>';
+      const cl = real(n) && clash(n, d, i);
+      const cls = 'cell'+(!real(n)?' none':'')+(lv?' lv':(me&&same(n,me)?' me':''))+(cl?' cl':'')+(sel?' sel':'');
+      h += '<td><button type="button" class="'+cls+'" onclick="tapCell('+d+','+i+')" aria-label="วันที่ '+d+' '+esc(p)+' '+esc(n||'ว่าง')+'">'+(esc(n)||'·')+(lv?'<small>ลา'+(lv.sb?' → '+esc(dn(lv.sb)):'')+'</small>':(cl?'<small>⚠ อยู่เวร</small>':''))+'</button></td>';
     });
-    h += '</tr>';
+    h += dutyTd + '</tr>';
   }
   h += '</tbody></table>';
   const tw = $('tw'), sx = tw.scrollLeft, sy = tw.scrollTop, fresh = renderGrid._ym !== ym;
@@ -309,60 +350,41 @@ function renderGrid(){
 function tapCell(d, i){
   if (editMode) return editCell(d, i);
   const n = D.grid[d-1][i];
-  if (!P1 || P2) {
-    if (!real(n)) { toast('แตะช่องที่มีชื่อคน'); return; }
-    P1 = { day:d, col:i, name:n }; P2 = null; $('giveSel').value = '';
-  } else if (P1.day===d && P1.col===i) { P1 = null; }
-  else {
-    if (!real(n)) { toast('ช่องนี้ว่าง — ถ้าจะยกเวรให้ เลือกชื่อคนรับด้านล่าง'); return; }
-    P2 = { day:d, col:i, name:n };
-  }
+  if (P1 && !P2 && P1.day===d && P1.col===i) { P1 = null; }
+  else if (!real(n)) { toast('แตะช่องที่มีชื่อคน'); return; }
+  else if (!P1 || P2 || P1.day!==d) { P1 = { day:d, col:i, name:n }; P2 = null; }
+  else { P2 = { day:d, col:i, name:n }; }
   renderGrid(); renderSheet();
 }
-const cellTxt = x => x.name + ' · ' + D.posts[x.col] + ' วันที่ ' + x.day;
+const cellTxt = x => x.name + ' · ' + D.posts[x.col];
 function check(){
   if (!P1) return { t:'', ok:false };
-  const to = $('giveSel').value;
-  if (!P2 && !to) return { t:'แตะอีกช่องเพื่อแลก หรือเลือกคนรับเวรเพื่อยกให้', c:'wait', ok:false };
-  const who = P2 ? [P1.name, P2.name] : [P1.name, to];
-  if (same(who[0], who[1])) return { t:'เป็นคนเดียวกัน', c:'bad', ok:false };
-  if (U && !U.admin && !who.some(n => same(n, U.n))) return { t:'แลกได้เฉพาะเวรที่เกี่ยวกับตัวคุณ', c:'bad', ok:false };
-  // ใครจะไปอยู่ช่องไหน → เช็กวันลา / มีงานอื่นวันนั้นอยู่แล้ว
-  const moves = P2 ? [[P1.name, P2], [P2.name, P1]] : [[to, P1]];
-  for (const [n, cell] of moves) {
-    const lv = leaveOf(n, cell.day);
-    if (lv) return { t: dn(n)+' ลาวันที่ '+cell.day+' ('+(TY[lv.type]||'ลา')+')', c:'bad', ok:false };
-  }
+  if (!P2) return { t:'แตะชื่ออีกคนในแถววันเดียวกันเพื่อสลับจุดงาน', c:'wait', ok:false };
+  if (same(P1.name, P2.name)) return { t:'เป็นคนเดียวกัน', c:'bad', ok:false };
+  if (U && !U.admin && !same(P1.name, U.n) && !same(P2.name, U.n)) return { t:'แลกได้เฉพาะเวรที่เกี่ยวกับตัวคุณ', c:'bad', ok:false };
   const warn = [];
-  for (const [n, cell] of moves) {
-    const other = postsOf(n, cell.day).filter(x => !(P1.day===cell.day && P1.col===x.i) && !(P2 && P2.day===cell.day && P2.col===x.i));
-    if (other.length) warn.push(dn(n)+' มีงาน '+other.map(x=>x.p).join(', ')+' วันที่ '+cell.day+' อยู่แล้ว');
-  }
-  return warn.length ? { t:'⚠️ '+warn.join(' · ')+' — ยืนยันได้ถ้าตั้งใจ', c:'warn', ok:true } : { t:'ไม่ชนงาน ไม่มีใครลา กดยืนยันได้เลย', c:'ok', ok:true };
+  if (clash(P1.name, P1.day, P2.col)) warn.push(dn(P1.name)+' อยู่เวรนอกเวลาวันนี้ ไม่ควรไป '+D.posts[P2.col]);
+  if (clash(P2.name, P2.day, P1.col)) warn.push(dn(P2.name)+' อยู่เวรนอกเวลาวันนี้ ไม่ควรไป '+D.posts[P1.col]);
+  return warn.length ? { t:'⚠️ ชนเวร: '+warn.join(' · ')+' — ยืนยันได้ถ้าตั้งใจ', c:'warn', ok:true } : { t:'ไม่ชนเวร กดยืนยันได้เลย', c:'ok', ok:true };
 }
 function renderSheet(){
   const on = view==='grid' && !!P1 && !editMode;
   $('sheet').classList.toggle('hidden', !on);
   if (!on) return;
-  const to = $('giveSel').value;
-  $('shTitle').textContent = P2 ? (P1.day===P2.day ? 'สลับจุดงาน (วันเดียวกัน)' : 'สลับวัน') : (to ? 'ยกเวรให้ (ไม่แลกคืน)' : 'แลก / ยกเวร');
+  $('shTitle').textContent = 'สลับจุดงาน วันที่ ' + P1.day;
   $('shA').textContent = cellTxt(P1);
-  $('shB').textContent = P2 ? cellTxt(P2) : (to ? dn(to)+' มาอยู่แทน' : 'แตะช่องที่จะสลับ');
-  $('giveBox').classList.toggle('hidden', !!P2);
+  $('shB').textContent = P2 ? cellTxt(P2) : 'แตะอีกคน';
   const r = check();
   $('shMsg').textContent = r.t; $('shMsg').className = 'msg '+(r.c||'wait');
   $('shGo').disabled = !r.ok;
-  $('shGo').textContent = U ? 'ยืนยัน' + (P2 ? 'แลกเวร' : 'ยกเวร') : 'เข้าสู่ระบบ แล้วยืนยัน';
+  $('shGo').textContent = U ? 'ยืนยันแลกเวร' : 'เข้าสู่ระบบ แล้วยืนยัน';
 }
 function clearPick(){ P1 = P2 = null; renderGrid(); renderSheet(); }
 function doSwap(){
   if (!U) { after = doSwap; return openLogin(); }
   if (!check().ok) return renderSheet();
-  const r = { ym, a:P1 };
-  if (P2) r.b = P2; else r.to = $('giveSel').value;
-  const wasSwap = !!P2;
   const b = $('shGo'); b.disabled = true; b.textContent = 'กำลังบันทึก…';
-  api('shiftSwap', auth(), r).then(s => { setData(s); toast(wasSwap ? 'แลกเวรเรียบร้อย ✓' : 'ยกเวรเรียบร้อย ✓'); })
+  api('shiftSwap', auth(), { ym, a:P1, b:P2 }).then(s => { setData(s); toast('แลกเวรเรียบร้อย ✓'); })
     .catch(e => { toast(e.message||String(e), 4500); renderSheet(); });
 }
 
