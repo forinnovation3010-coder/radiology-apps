@@ -12,7 +12,7 @@ const MENU = [
   { key: 'leave', icon: '📅', title: 'ระบบใบลา', sub: 'ปฏิทินการลา · พิมพ์ใบลา PDF', tone: 'violet' },
   { key: 'xray',  icon: '📦', title: 'คลังสินค้า X-ray', sub: 'รับเข้า · เบิกใช้ · ของรออบ', tone: 'peach' },
   { key: 'qa',    icon: '✅', title: 'Daily QA ห้อง X-ray', sub: 'เช็กเครื่องรายวัน · ดูย้อนหลัง', tone: 'mint' },
-  { key: 'shift', icon: '🗓️', title: 'ตารางเวร', sub: 'ตารางงาน · เวร · ใครแทน · แลกเวร', tone: 'sky' }
+  { key: 'shift', icon: '🗓️', title: 'ตารางเวร', sub: 'ตารางงาน · เวรเที่ยง · ใครแทน · แลกเวร', tone: 'sky' }
 ].map(m => Object.assign({}, m, { href: './' + PAGES[m.key].out.replace('index.html', '') }));
 
 const esc = v => String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
