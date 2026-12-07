@@ -277,7 +277,6 @@
   <div class="seg" role="group" aria-label="เลือกตาราง">
     <button id="g-tech" class="on" onclick="setGrp('tech')">เทค</button>
     <button id="g-asst" onclick="setGrp('asst')">ผู้ช่วย</button>
-    <button id="g-duty" onclick="setGrp('duty')">เวรเที่ยง</button>
   </div>
 </header>
 
@@ -308,6 +307,7 @@
 
   <section id="v-grid" class="hidden">
     <p class="hint" id="gridHint"></p>
+    <div id="gridWarn"></div>
     <div class="tw" id="tw"></div>
     <div class="legend">
       <span style="background:var(--pink-soft);color:var(--bad)">ลา (จากระบบใบลา)</span>
@@ -316,10 +316,6 @@
     </div>
   </section>
 
-  <section id="v-duty" class="hidden">
-    <p class="hint" id="dutyHint"></p>
-    <div class="card" id="dutyList"></div>
-  </section>
 
 
   <div class="adm hidden" id="admBox">
@@ -438,7 +434,7 @@ function subOf(l, d){ const k = key(d)+'|'+l.name; return (D.covers && k in D.co
 function busy(n, d){
   const o = [], du = dutyOf(d);
   leavesOn(d).forEach(l => { if (same(subOf(l,d), n)) o.push('แทน '+dn(l.name)+' (ลา)'); });
-  ['','x'].forEach(x => ['am','pm'].forEach(s => { for (let i=1;i<=N;i++) if (same(du[x+s+i], n)) o.push((s==='am'?'แทนลงเวร ':'แทนขึ้นเวร ')+dn(du[x+s+i+'W'])); }));
+  ['','x'].forEach(x => ['am','pm'].forEach(s => { for (let i=1;i<=N;i++) if (same(du[x+s+i], n)) o.push((s==='am'?'แทนลงเวรดึก ':'แทนลงเวรบ่าย ')+dn(du[x+s+i+'W'])); }));
   if (same(du.tech, n) || same(du.asst, n)) o.push('อยู่เวรเที่ยง');
   return o;
 }
@@ -446,7 +442,7 @@ function busy(n, d){
 function reliefNote(n, d, g){
   const du = dutyOf(d), x = KP(g), out = [];
   ['am','pm'].forEach(s => { for (let i=1;i<=N;i++) if (same(du[x+s+i+'W'], n)) {
-    const c = du[x+s+i]; out.push((s==='am'?'ลงเวร':'ขึ้นเวร')+(c ? (c===NO ? ' · ไม่ต้องแทน' : ' → '+dn(c)) : ' · ยังไม่มีคนแทน')); } });
+    const c = du[x+s+i]; out.push((s==='am'?'ลงเวรดึก':'ลงเวรบ่าย')+(c ? (c===NO ? ' · ไม่ต้องแทน' : ' → '+dn(c)) : ' · ยังไม่มีคนแทน')); } });
   return out.join(' · ');
 }
 const farPost = p => FAR.test(p) && !FAR_EX.test(p);
@@ -456,7 +452,7 @@ const farOn = (n,d,g) => postsOf(n,d,g).filter(x => farPost(x.p));
 /* ---------- โหลด ---------- */
 function load(m){
   $('loading').textContent = 'กำลังโหลด…'; $('loading').classList.remove('hidden');
-  ['day','grid','duty'].forEach(v=>$('v-'+v).classList.add('hidden'));
+  ['day','grid'].forEach(v=>$('v-'+v).classList.add('hidden'));
   api('shiftGetMonth', m||ym).then(setData).catch(e => { $('loading').textContent = 'โหลดไม่สำเร็จ: '+(e.message||e); });
 }
 function setData(s){
@@ -469,18 +465,16 @@ function setData(s){
 function moveMonth(k){ const d=new Date(+ym.slice(0,4), +ym.slice(5)-1+k, 1); const n=d.getFullYear()+'-'+pad(d.getMonth()+1); day = n===todayKey.slice(0,7) ? +todayKey.slice(8) : 1; load(n); }
 function tab(v){ view=v; P1=P2=Q1=Q2=null; render(); }
 // ปุ่มบนสุด: เทค / ผู้ช่วย (มีแท็บ รายวัน · ตารางงาน) หรือ เวรเที่ยง
-function setGrp(g){ P1=P2=Q1=Q2=null; if (g === 'duty') { if (view !== 'duty') lastView = view; view = 'duty'; } else { grp = g; store('sh_grp', g); if (view === 'duty') view = lastView || 'day'; renderGrid._ym = null; } render(); }
-let lastView = 'day';
+function setGrp(g){ P1=P2=Q1=Q2=null; grp = g; store('sh_grp', g); renderGrid._ym = null; render(); }
 function setMe(n){ store('sh_me', n); render(); }
 function render(){
   if (!D) return;
-  ['tech','asst'].forEach(g=>$('g-'+g).classList.toggle('on', view!=='duty' && g===grp)); $('g-duty').classList.toggle('on', view==='duty');
-  $('tabsRow').classList.toggle('hidden', view==='duty'); ['day','grid'].forEach(x=>$('t-'+x).classList.toggle('on', x===view));
-  ['day','grid','duty'].forEach(x=>$('v-'+x).classList.toggle('hidden', x!==view));
-  $('admBox').classList.toggle('hidden', !(view==='grid' || view==='duty'));
+  ['tech','asst'].forEach(g=>$('g-'+g).classList.toggle('on', g===grp)); ['day','grid'].forEach(x=>$('t-'+x).classList.toggle('on', x===view));
+  ['day','grid'].forEach(x=>$('v-'+x).classList.toggle('hidden', x!==view));
+  $('admBox').classList.toggle('hidden', view!=='grid');
   $('admBtn').textContent = editMode ? '✅ เสร็จสิ้นการแก้' : '🔧 ผู้ดูแล: แก้ตาราง';
   $('sheetLink').classList.toggle('hidden', !editMode);
-  if (view==='day') renderDay(); else if (view==='grid') renderGrid(); else renderDuty();
+  if (view==='day') renderDay(); else renderGrid();
   renderSheet();
   renderLeaveM();
 }
@@ -505,7 +499,7 @@ function renderDay(){
   $('alertBox').innerHTML = al.join('');
   // ใครรับผิดชอบแทน (เทค)
   $('rlWrap').classList.remove('hidden');
-  $('rlTitle').textContent = 'ลงเวร / ขึ้นเวร '+G().label+' · ใครแทน'+word;
+  $('rlTitle').textContent = 'ลงเวรดึก / ลงเวรบ่าย ('+G().label+') · ใครแทน'+word;
   $('rlBox').innerHTML = reliefHtml(day, grp);
   // ใครลา
   $('lvTitle').textContent = 'ใครลา'+word;
@@ -545,8 +539,8 @@ let SLOTS = {}, LEAVE_RE = words([]), AM_DUTY_TIME = '';
 function applyCfg(c){
   c = c || {};
   FAR = words(c.far); FAR_EX = words(c.farExcept); LEAVE_RE = words(c.leaveCols); N = c.n || 3; AM_DUTY_TIME = c.amTimeDuty || '';
-  SLOTS = { am: { time:c.amTime||'', why:'ลงเวร', title:c.amTitle||'ลงเวร', re:{ tech:words(c.amCols), asst:words(c.asstAmCols) } },
-            pm: { time:c.pmTime||'', why:'ขึ้นเวร', title:c.pmTitle||'ขึ้นเวร', re:{ tech:words(c.pmCols), asst:words(c.asstPmCols) } } };
+  SLOTS = { am: { time:c.amTime||'', why:c.amTitle||'ลงเวรดึก', title:c.amTitle||'ลงเวรดึก', re:{ tech:words(c.amCols), asst:words(c.asstAmCols) } },
+            pm: { time:c.pmTime||'', why:c.pmTitle||'ลงเวรบ่าย', title:c.pmTitle||'ลงเวรบ่าย', re:{ tech:words(c.pmCols), asst:words(c.asstPmCols) } } };
 }
 function slotTime(s, n, d){ const du = dutyOf(d); return s==='am' && AM_DUTY_TIME && real(n) && (same(du.tech,n)||same(du.asst,n)) ? AM_DUTY_TIME : SLOTS[s].time; }
 function openSlots(d){ let c = 0; const du = dutyOf(d); ['','x'].forEach(x => ['am','pm'].forEach(s => { for (let i=1;i<=N;i++) if (real(du[x+s+i+'W']) && !du[x+s+i]) c++; })); return c; }
@@ -615,13 +609,17 @@ function leaveCover(i, name){
 /* ================= หน้า ตารางงาน (แถว = วันที่, คอลัมน์ = จุดงาน) — แลกได้เฉพาะวันเดียวกัน ================= */
 function renderGrid(){
   const me = ME(), g = G();
-  $('gridHint').textContent = editMode ? 'โหมดแก้ตาราง: แตะช่องเพื่อพิมพ์ชื่อ' : 'ตารางงาน'+g.label+' · แลก: แตะชื่อ 2 คนในแถววันเดียวกัน = สลับจุดงาน · มีผลทันที';
+  $('gridHint').textContent = editMode ? 'โหมดแก้ตาราง: แตะช่องเพื่อพิมพ์ชื่อ' : 'ตารางงาน'+g.label+' · แตะชื่อ = ดูรายละเอียด · แตะชื่ออีกคนวันเดียวกัน = สลับจุดงาน · คอลัมน์เวรเที่ยง: แตะชื่อวันอื่น = แลกข้ามวัน';
+  const warn = [];
+  for (let d=1; d<=D.days; d++) { const n = dutyOf(d)[grp]; if (real(n) && leaveOf(n,d)) warn.push(esc(n)+' วันที่ '+d); }
+  $('gridWarn').innerHTML = warn.length ? '<div class="info" style="background:#fde9f0;color:var(--bad);padding:8px 12px;font-size:13px">⚠ เวรเที่ยงตรงกับวันลา: '+warn.join(', ')+' — แตะชื่อในคอลัมน์เวรเที่ยงเพื่อแลกหรือยกเวร</div>' : '';
   if (!g.posts.length) { $('tw').innerHTML = '<p class="hint" style="padding:16px">ยังไม่มีหัวคอลัมน์ในชีตเดือนนี้</p>'; return; }
   let h = '<table class="g"><thead><tr><th class="dc">วันที่</th><th class="dt">เวรเที่ยง<br>'+ROLE[grp]+'</th>' + g.posts.map(p=>'<th>'+esc(p)+'</th>').join('') + '</tr></thead><tbody>';
   for (let d=1; d<=D.days; d++){
     const off = offRow(d), du = dutyOf(d)[grp];
     const dw = real(du) && (leaveOf(du,d) ? 'ลา' : (farOn(du,d,grp).length ? 'จุดไกล' : ''));
-    const dutyTd = '<td class="dt">'+esc(du)+(dw?'<small class="dw" title="'+dw+'">⚠ '+dw+'</small>':'')+'</td>';
+    const dsel = (Q1&&Q1.role===grp&&Q1.day===d)||(Q2&&Q2.role===grp&&Q2.day===d);
+    const dutyTd = '<td class="dt"><button type="button" class="cell'+(real(du)?'':' none')+(dsel?' sel':'')+'" onclick="tapDuty(\''+grp+'\','+d+')" aria-label="เวรเที่ยง'+ROLE[grp]+' วันที่ '+d+' '+esc(du||'ว่าง')+'">'+(esc(du)||'·')+(dw?'<small class="dw">⚠ '+dw+'</small>':'')+'</button></td>';
     h += '<tr class="'+(off?'off':'')+(key(d)===todayKey?' td':'')+'"><td class="dc">'+d+'<small>'+TH_D[wd(d)]+'</small></td>';
     h += dutyTd;
     if (off && !editMode) { h += '<td colspan="'+g.posts.length+'"></td></tr>'; continue; }
@@ -642,6 +640,7 @@ function renderGrid(){
 function tapCell(d, i){
   const n = G().grid[d-1][i];
   if (editMode) return openEdit({ target:grp, day:d, col:i }, G().posts[i]+' วันที่ '+d, n);
+  Q1 = Q2 = null;
   if (P1 && P1.day===d && P1.col===i) { P1 = P2 = null; renderGrid(); renderSheet(); return; }
   if (!real(n)) { toast('ช่องนี้ว่าง'); return; }
   if (P1 && P1.day===d) { P2 = { day:d, col:i, name:n }; renderGrid(); return goSwapGrid(); }
@@ -677,43 +676,29 @@ function checkGrid(){
 }
 
 /* ================= หน้า เวร — แลกข้ามวัน หรือยกให้ ================= */
-function renderDuty(){
-  const me = ME();
-  $('dutyHint').textContent = editMode ? 'โหมดแก้ตาราง: แตะชื่อเพื่อแก้' : 'เวรเที่ยง (วันทำการ) · แตะชื่อ แล้วแตะชื่อวันอื่นในคอลัมน์เดียวกัน = แลกข้ามวัน · หรือเลือกคนรับ = ยกเวรให้';
-  let h = '<div class="dl-row" style="font-size:12px;color:var(--mute);text-align:center"><span>วันที่</span><span>เทค</span><span>ผู้ช่วย</span></div>';
-  for (let d=1; d<=D.days; d++){
-    const du = dutyOf(d), off = isOff(d);
-    const btn = r => { const n = du[r], sel = (Q1&&Q1.role===r&&Q1.day===d)||(Q2&&Q2.role===r&&Q2.day===d), lv = real(n) && leaveOf(n,d), far = real(n) && farOn(n,d,r).length;
-      return '<button type="button" class="cell'+(!real(n)?' none':'')+(lv?' lv':(me&&same(n,me)?' me':''))+(far?' cl':'')+(sel?' sel':'')+'" onclick="tapDuty(\''+r+'\','+d+')" aria-label="เวรเที่ยง'+ROLE[r]+' วันที่ '+d+' '+esc(n||'ว่าง')+'">'+(esc(n)||'·')+(lv?'<small>⚠ ลา'+(TY[lv.type]?' ('+TY[lv.type].replace('ลา','')+')':'')+' — หาคนแลก</small>':(far?'<small>⚠ อยู่ '+esc(farOn(n,d,r)[0].p)+'</small>':''))+'</button>'; };
-    const sub = '';
-    h += '<div class="dl-row'+(off?' off':'')+(key(d)===todayKey?' td':'')+'"><span class="dd">'+d+'<small>'+TH_D[wd(d)]+'</small></span>'+btn('tech')+btn('asst')+(sub?'<span class="sub">'+sub+'</span>':'')+'</div>';
-  }
-  const warn = [];
-  for (let d=1; d<=D.days; d++) ['tech','asst'].forEach(r => { const n = dutyOf(d)[r]; if (real(n) && leaveOf(n,d)) warn.push(esc(n)+' วันที่ '+d+' (เวร'+ROLE[r]+')'); });
-  $('dutyList').innerHTML = (warn.length ? '<div class="cover" style="background:#fde9f0;margin-bottom:8px"><small style="color:var(--bad)">⚠ อยู่เวรเที่ยงตรงกับวันลา</small><span>'+warn.join(', ')+' — แตะชื่อเพื่อแลกหรือยกเวร</span></div>' : '') + h;
-}
 function tapDuty(r, d){
   const n = dutyOf(d)[r];
   if (editMode) return openEdit({ target:'duty', role:r, day:d }, 'เวรเที่ยง'+ROLE[r]+' วันที่ '+d, n);
-  if (Q1 && Q1.role===r && Q1.day===d) { Q1 = Q2 = null; renderDuty(); renderSheet(); return; }
+  P1 = P2 = null;
+  if (Q1 && Q1.role===r && Q1.day===d) { Q1 = Q2 = null; renderGrid(); renderSheet(); return; }
   if (!real(n)) { toast('วันนี้ไม่มีชื่อเวร'); return; }
-  if (Q1 && Q1.role===r) { Q2 = { role:r, day:d, name:n }; renderDuty(); return goSwapDuty(); }
-  Q1 = { role:r, day:d, name:n }; Q2 = null; $('giveSel').value = ''; renderDuty(); renderSheet();
+  if (Q1 && Q1.role===r) { Q2 = { role:r, day:d, name:n }; renderGrid(); return goSwapDuty(); }
+  Q1 = { role:r, day:d, name:n }; Q2 = null; $('giveSel').value = ''; renderGrid(); renderSheet();
 }
 function goSwapDuty(){
   const r = checkDuty();
-  if (!r.ok) { toast(r.t); Q2 = null; renderDuty(); return; }
+  if (!r.ok) { toast(r.t); Q2 = null; renderGrid(); return; }
   const a = Q1, b = Q2, role = a.role;
   askPin('แลกเวรเที่ยง'+ROLE[role]+' ข้ามวัน', a.name+' (วันที่ '+a.day+') ⇄ '+b.name+' (วันที่ '+b.day+')'+(r.c==='warn' ? ' · '+r.t : '')+' · ใส่รหัสพนักงาน 4 หลัก',
     pin => api('dutySwap', pin, { ym, role, a, b }).then(s => { setData(s); toast('แลกเวรเรียบร้อย ✓'); }),
-    () => { Q2 = null; renderDuty(); });
+    () => { Q2 = null; renderGrid(); });
 }
 function dutyDetail(q){
   const lv = leaveOf(q.name, q.day), f = farOn(q.name, q.day, q.role), out = [];
   out.push('<b>'+esc(q.name)+'</b> · เวรเที่ยง'+ROLE[q.role]+' · '+TH_DF[wd(q.day)]+'ที่ '+q.day);
   if (lv) out.push('<span class="b">⚠ ลาวันนี้ ('+esc(TY[lv.type]||'ลา')+') — ควรแลกหรือยกเวร</span>');
   if (f.length) out.push('<span class="w">⚠ วันนี้อยู่ '+esc(f.map(x=>x.p).join(', '))+' (จุดไกล)</span>');
-  out.push('<span class="m">แตะชื่อเวร'+ROLE[q.role]+'วันอื่นเพื่อแลกข้ามวัน</span>');
+  out.push('<span class="m">แตะชื่อเวรเที่ยงวันอื่น (คอลัมน์เวรเที่ยง) เพื่อแลกข้ามวัน</span>');
   return out.join('<br>');
 }
 // ใครจะไปอยู่เวรวันไหน → เช็กวันลา / เวรซ้ำ / จุดไกล
@@ -734,7 +719,7 @@ function checkDuty(){
 
 /* ---------- แผ่นยืนยัน (ใช้ร่วมกัน) ---------- */
 function renderSheet(){
-  const isGrid = view==='grid' && P1, isDuty = view==='duty' && Q1, on = !editMode && (isGrid || isDuty);
+  const isGrid = view==='grid' && P1, isDuty = view==='grid' && Q1, on = !editMode && (isGrid || isDuty);
   $('sheet').classList.toggle('hidden', !on);
   if (!on) return;
   if (isGrid) {
@@ -756,7 +741,7 @@ function renderSheet(){
 function clearPick(){ P1 = P2 = Q1 = Q2 = null; render(); }
 // ยกเวรเที่ยงให้คนอื่น (จากเมนูในรายละเอียด)
 function confirmPick(){
-  if (view !== 'duty' || !Q1) return;
+  if (!Q1) return;
   const r = checkDuty(); if (!r.ok) return renderSheet();
   const a = Q1, to = $('giveSel').value, role = a.role;
   askPin('ยกเวรเที่ยง'+ROLE[role]+'ให้', a.name+' ยกเวรวันที่ '+a.day+' ให้ '+to+(r.c==='warn' ? ' · '+r.t : '')+' · ใส่รหัสพนักงาน 4 หลัก',
