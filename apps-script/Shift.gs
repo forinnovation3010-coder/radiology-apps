@@ -9,11 +9,12 @@
  *        แถว 3 ลงไป = วันที่ 1–31 ช่องละ 1 ชื่อ (วันหยุดเว้นว่างทั้งแถว, "/" = ไม่มีคน)
  *        เดือนใหม่: ระบบคัดลอกหัวคอลัมน์จากเดือนก่อนให้ แล้วพิมพ์ชื่อลงชีตได้เลย
  *        แลกได้เฉพาะวันเดียวกัน (สลับจุดงาน) เพราะทุกคนต้องมีชื่อทุกวัน
- *   📗 "เวรเที่ยง ธ.ค. 2569"   วันที่ | เทค | ผู้ช่วย | ลงเวรดึก | แทนเช้า | ขึ้นเวรบ่าย | แทนเย็น  (เฉพาะวันทำการ)
+ *   📗 "เวรเที่ยง ธ.ค. 2569"   วันที่ | เทค | ผู้ช่วย | ลงเวร 1–3 + แทนลงเวร 1–3 | ขึ้นเวร 1–3 + แทนขึ้นเวร 1–3  (เฉพาะวันทำการ)
  *        เวรเที่ยงแลกข้ามวันได้ หรือยกเวรให้คนอื่น
  *        คนที่อยู่เวรเที่ยงวันไหน ไม่ควรอยู่ IR / ตะพง / เนินพระ / เกาะหวาย / ห้อง 2 วันนั้น (เว็บเตือน)
- *        ลงเวรดึก / แทนเช้า 08:30–10:00 = คนลงเวรดึก และคนที่ดูจุดงานแทน (เลือกจากคนในช่อง "แทน")
- *        ขึ้นเวรบ่าย / แทนเย็น 15:00–16:30 = คนขึ้นเวรบ่าย และคนที่ดูจุดงานแทน (Flu / ชนกนาถ / ช่อง "แทน")
+ *        ลงเวร 1–3 (08:30–10:00) = คนลงเวรดึก 3 คน · แทนลงเวร = คนดูจุดงานแทน (ช่อง "แทน") หรือ "ไม่ต้องแทน"
+ *          ถ้าคนลงเวรอยู่เวรเที่ยงวันนั้นด้วย ให้แทนถึง 11:00
+ *        ขึ้นเวร 1–3 (15:00–16:30) = คนขึ้นเวรบ่าย 3 คน · แทนขึ้นเวร = คนดูจุดงานแทน (Flu / ชนกนาถ / ช่อง "แทน") หรือ "ไม่ต้องแทน"
  *   📗 "แทนคนลา"   วันที่ | คนลา | คนแทน | ยืนยันโดย   (ระบุคนแทนจากเว็บ ใช้แทนช่อง "ผู้ปฏิบัติหน้าที่แทน" ในใบลา)
  *   📗 "จับคู่ชื่อ"   ชื่อในตาราง | ชื่อ-สกุลในระบบใบลา  (ใช้ตรวจรหัสผ่าน และเชื่อมวันลา)
  *        ชื่อใหม่ที่เจอในตาราง ระบบเติมคอลัมน์ A ให้เอง
@@ -40,14 +41,13 @@ const SH_GROUPS = {
     posts: ['จุด 1', 'จุด 2', 'จุด 3', 'จุด 4', 'จุด 5', 'จุด 6', 'จุด 7', 'จุด 8'] }
 };
 // คอลัมน์ในแท็บเวร (หาจากคำในหัวตาราง)
-const SH_DUTY_COLS = [
-  { key: 'tech', head: 'เทค', re: /^เทค/ },
-  { key: 'asst', head: 'ผู้ช่วย', re: /^ผู้ช่วย/ },
-  { key: 'amWho', head: 'ลงเวรดึก', re: /ลงเวร/ },
-  { key: 'am', head: 'แทนเช้า 08:30–10:00', re: /แทน.*เช้า/ },
-  { key: 'pmWho', head: 'ขึ้นเวรบ่าย', re: /ขึ้นเวร/ },
-  { key: 'pm', head: 'แทนเย็น 15:00–16:30', re: /แทน.*(เย็น|บ่าย)/ }
-];
+const SH_DUTY_COLS = [{ key: 'tech', head: 'เทค', re: /^เทค/ }, { key: 'asst', head: 'ผู้ช่วย', re: /^ผู้ช่วย/ }];
+const SH_SLOT_N = 3;   // คนลงเวร / ขึ้นเวร ต่อช่วง
+[['am', 'ลงเวร'], ['pm', 'ขึ้นเวร']].forEach(([s, w]) => { for (let i = 1; i <= SH_SLOT_N; i++) {
+  SH_DUTY_COLS.push({ key: s + i + 'W', head: w + ' ' + i, re: new RegExp('^' + w + '\\s*' + i + '$') });
+  SH_DUTY_COLS.push({ key: s + i, head: 'แทน' + w + ' ' + i, re: new RegExp('^แทน' + w + '\\s*' + i + '$') });
+} });
+const SH_NO_COVER = 'ไม่ต้องแทน';
 const SH_ROLES = { tech: 'เทค', asst: 'ผู้ช่วย' };
 
 // ล็อกกันคนกดพร้อมกัน (ถ้าถือล็อกอยู่แล้วไม่ต้องรอซ้ำ)
@@ -163,13 +163,13 @@ function shDutySheet_(M, create) {
       if (wd === 0 || wd === 6) sh.getRange(2 + d, 1, 1, W).setBackground('#d9d9d9');
     }
     sh.setFrozenRows(2);
-    for (let c = 2; c <= W; c++) sh.setColumnWidth(c, 130);
+    for (let c = 2; c <= W; c++) sh.setColumnWidth(c, 100);
     return sh;
   });
 }
-// คืน { list:[{tech, asst, amWho, am, pmWho, pm}], rowOf, col:{…}, sh }
+// คืน { list:[{tech, asst, am1W, am1, …, pm3W, pm3}], rowOf, col:{…}, sh }
 function shReadDuty_(M, create) {
-  const empty = () => ({ tech: '', asst: '', amWho: '', am: '', pmWho: '', pm: '' });
+  const empty = () => { const o = {}; SH_DUTY_COLS.forEach(c => { o[c.key] = ''; }); return o; };
   const list = [];
   for (let d = 0; d < M.days; d++) list.push(empty());
   const sh = shDutySheet_(M, create), out = { list, rowOf: {}, col: {}, sh };
@@ -269,7 +269,7 @@ function shCanon_(s, map, names) {
 
 // ตรวจรหัสผ่าน: ต้องเป็นรหัสของคนใดคนหนึ่งใน names (รหัสเดียวกับระบบใบลา) หรือรหัสผู้ดูแลระบบ
 function shWho_(pin, names) {
-  names = names.filter(n => n && n !== '/');
+  names = names.filter(n => n && n !== '/' && n !== SH_NO_COVER);
   pin = String(pin == null ? '' : pin).trim();
   if (!pin) throw new Error('ใส่รหัสผ่านก่อนยืนยัน');
   const map = shReadMap_(), ppl = peopleFull_(), pn = ppl.map(p => p.name);
@@ -340,7 +340,6 @@ function shiftGetMonth(ym) {
   out.people = peopleFull_().map(p => p.name).filter(Boolean);
   out.leaves = shLeaves_(M);
   out.covers = shReadCovers_(M);
-  out.log = shLog_(M);
   out.hol = shHol_();
   return JSON.stringify(out);
 }
@@ -409,20 +408,20 @@ function dutySwap(pin, r) {
   });
 }
 
-// ช่วงเช้า/เย็น: ระบุคนลงเวรดึก / ขึ้นเวรบ่าย (field 'who') หรือคนรับผิดชอบแทน (field 'cover')
-// r = { ym, day, slot:'am'|'pm', field:'who'|'cover', name (ว่าง = ล้าง), other:'ชื่ออีกฝ่าย' }
+// ช่วงเช้า/เย็น: ระบุคนลงเวร / ขึ้นเวร (field 'who') หรือคนแทน (field 'cover', หรือ "ไม่ต้องแทน")
+// r = { ym, day, slot:'am'|'pm', i:1–3, field:'who'|'cover', name (ว่าง = ล้าง), other:'ชื่ออีกฝ่าย' }
 // รหัสผ่าน: ของคนที่ใส่ชื่อ / คนเดิม / อีกฝ่าย (หรือผู้ดูแล)
 function reliefSet(pin, r) {
-  const M = shYm_(r && r.ym), slot = r.slot;
-  if (slot !== 'am' && slot !== 'pm') throw new Error('ช่วงเวลาไม่ถูกต้อง');
-  const k = r.field === 'who' ? slot + 'Who' : slot;
+  const M = shYm_(r && r.ym), slot = r.slot, i = +r.i;
+  if ((slot !== 'am' && slot !== 'pm') || !(i >= 1 && i <= SH_SLOT_N)) throw new Error('ช่วงเวลาไม่ถูกต้อง');
+  const k = slot + i + (r.field === 'who' ? 'W' : '');
   return shLock_(() => {
     const D = shReadDuty_(M, true);
     if (!(r.day >= 1 && r.day <= M.days) || !D.rowOf[r.day] || !D.col[k]) throw new Error('เลือกวันไม่ถูกต้อง');
     const name = cleanStr_(r.name), old = D.list[r.day - 1][k];
     const u = shWho_(pin, [name, old, cleanStr_(r.other)]);
     D.sh.getRange(D.rowOf[r.day], D.col[k]).setNumberFormat('@').setValue(name);
-    const lab = { amWho: 'ลงเวรดึก', am: 'แทนเช้า 08:30–10:00', pmWho: 'ขึ้นเวรบ่าย', pm: 'แทนเย็น 15:00–16:30' }[k];
+    const lab = SH_DUTY_COLS.find(c => c.key === k).head;
     shLogWrite_(M, u.name, '[' + lab + '] วันที่ ' + r.day + ': ' + (name || 'ล้าง') + (old ? ' (เดิม ' + old + ')' : '') + (r.field !== 'who' && r.other ? ' · แทน ' + cleanStr_(r.other) : ''));
     return shiftGetMonth(M.ym);
   });
@@ -441,7 +440,7 @@ function leaveCoverSet(pin, r) {
     const u = shWho_(pin, [name, old, leaver]);
     if (!row) row = sh.getLastRow() + 1;
     sh.getRange(row, 1, 1, 4).setNumberFormat('@').setValues([[date, leaver, name, u.name]]);
-    shLogWrite_(M, u.name, '[แทนคนลา] วันที่ ' + (+date.slice(8)) + ': ' + (name ? name + ' แทน ' + leaver : 'ล้างคนแทน ' + leaver) + (old ? ' (เดิม ' + old + ')' : ''));
+    shLogWrite_(M, u.name, '[แทนคนลา] วันที่ ' + (+date.slice(8)) + ': ' + (name === SH_NO_COVER ? leaver + ' ไม่ต้องแทน' : name ? name + ' แทน ' + leaver : 'ล้างคนแทน ' + leaver) + (old ? ' (เดิม ' + old + ')' : ''));
     return shiftGetMonth(M.ym);
   });
 }
