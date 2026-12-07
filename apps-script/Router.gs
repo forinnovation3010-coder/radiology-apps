@@ -14,7 +14,7 @@ const MENU = [
   { key: 'leave', icon: '📅', title: 'ระบบใบลา', sub: 'ปฏิทินการลา · พิมพ์ใบลา PDF', tone: 'violet' },
   { key: 'xray',  icon: '📦', title: 'คลังสินค้า X-ray', sub: 'รับเข้า · เบิกใช้ · ของรออบ', tone: 'peach' },
   { key: 'qa',    icon: '✅', title: 'Daily QA ห้อง X-ray', sub: 'เช็กเครื่องรายวัน · ดูย้อนหลัง', tone: 'mint' },
-  { key: 'shift', icon: '🗓️', title: 'ตารางเวร', sub: 'ใครลา · ใครแทน · แลกเวร', tone: 'sky' }
+  { key: 'shift', icon: '🗓️', title: 'ตารางเวร', sub: 'ตารางงาน · เวร · ใครแทน · แลกเวร', tone: 'sky' }
   // ,{ url: 'https://script.google.com/macros/s/xxxx/exec', icon: '🩺', title: 'ระบบ Intervention', sub: 'คิวหัตถการ · คลังอุปกรณ์', tone: 'mint' }
 ];
 
@@ -52,7 +52,7 @@ const API_FUNCS = [
   'linkBarcode', 'unlinkBarcode', 'getHistory', 'saveEmergencyCheck', 'getEmergencyLogs',
   'qaInit', 'qaGetDay', 'qaSave', 'qaGetMonth',
   'saveEmergencyShiftCheck', 'exportEmergencyMonth',
-  'shiftGetMonth', 'shiftSwap', 'shiftSetCell', 'shiftSheetUrl'
+  'shiftGetMonth', 'shiftSwap', 'dutySwap', 'reliefSet', 'shiftSetCell', 'shiftAdmin'
 ];
 
 function doPost(e) {

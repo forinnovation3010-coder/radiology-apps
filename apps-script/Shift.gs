@@ -1,37 +1,51 @@
 /****************************************************************
- * ตารางการทำงานรังสีเทคนิค + แลกเวร  (อยู่ในโปรเจกต์ "เว็บงานรังสีวิทยา")
+ * ตารางงาน + ตารางเวร + แลกเวร  (อยู่ในโปรเจกต์ "เว็บงานรังสีวิทยา")
  * เปิดหน้า:  <ลิงก์ /exec>?page=shift   หรือ GitHub: web/shift.html
  * หน้าเว็บ = ShiftPage.html
  *
- * ไฟล์ที่ระบบสร้างให้เอง (ในโฟลเดอร์ "ระบบงานรังสีวิทยา"):
- *   📗 ตารางเวร — 1 แท็บต่อ 1 เดือน เช่น "เวร ธ.ค. 2569" (หน้าตาเหมือนตารางกระดาษ)
- *        แถว 1 = หัวเรื่อง
- *        แถว 2 = วันที่ | Flu | X-Ray 3 | แทน 1 | …   ← ชื่อจุดงาน แก้/เพิ่ม/ลบคอลัมน์ได้เอง
+ * ไฟล์ "ตารางเวร" (ระบบสร้างให้เองในโฟลเดอร์ "ระบบงานรังสีวิทยา") — แท็บต่อเดือน:
+ *   📗 "งานเทค ธ.ค. 2569"     ตารางการทำงานรังสีเทคนิค  (แถว 2 = วันที่ | Flu | X-Ray 3 | แทน 1 | …)
+ *   📗 "งานผู้ช่วย ธ.ค. 2569"  ตารางการทำงานผู้ช่วย     (หัวคอลัมน์แก้เองได้)
  *        แถว 3 ลงไป = วันที่ 1–31 ช่องละ 1 ชื่อ (วันหยุดเว้นว่างทั้งแถว, "/" = ไม่มีคน)
- *        แท็บเดือนใหม่: ระบบคัดลอกหัวคอลัมน์จากเดือนก่อนให้ แล้วพิมพ์ชื่อลงชีตได้เลย
- *   📗 แท็บ "เวรนอกเวลา ธ.ค. 2569" — วันที่ | เทค | ผู้ช่วย (คนอยู่เวรบ่าย-ดึกของแต่ละวัน)
- *        เทคที่อยู่เวรวันไหน ห้ามอยู่ IR / ตะพง / เนินพระ / เกาะหวาย / ห้อง 2 วันนั้น (เว็บเตือนให้)
- *        ช่วงเช้า 08:30–10:00 คนที่ลงเวรดึก → เว็บแสดงคนที่แทนได้ (ช่อง "แทน")
- *        ช่วงเย็น 15:00–16:30 คนที่จะขึ้นเวรบ่าย → เว็บแสดงคนที่แทนได้ (Flu / ชนกนาถ / ช่อง "แทน")
- *   📗 แท็บ "จับคู่ชื่อ" — ชื่อในตาราง | ชื่อ-สกุลในระบบใบลา  (ใช้เชื่อมตาราง ↔ ใบลา ↔ การเข้าสู่ระบบ)
- *        ชื่อใหม่ที่เจอในตาราง ระบบเติมลงคอลัมน์ A ให้เอง ช่อง B เลือกจากรายชื่อบุคลากร
- *   แท็บ "ประวัติแลกเวร" — ใครแลกกับใคร เมื่อไร
- *   แลกเวรได้เฉพาะวันเดียวกัน (สลับจุดงาน) เพราะทุกคนต้องมีชื่อทุกวัน
- * วันลาดึงจากระบบใบลา (ใบที่ไม่ถูกยกเลิก) · "ผู้ปฏิบัติหน้าที่แทน" ในใบลา = คนที่ต้องไปแทน
+ *        เดือนใหม่: ระบบคัดลอกหัวคอลัมน์จากเดือนก่อนให้ แล้วพิมพ์ชื่อลงชีตได้เลย
+ *        แลกได้เฉพาะวันเดียวกัน (สลับจุดงาน) เพราะทุกคนต้องมีชื่อทุกวัน
+ *   📗 "เวร ธ.ค. 2569"   วันที่ | เทค | ผู้ช่วย | แทนเช้า 08:30–10:00 | แทนเย็น 15:00–16:30
+ *        เวรแลกข้ามวันได้ หรือยกเวรให้คนอื่น
+ *        คนที่อยู่เวรวันไหน ไม่ควรอยู่ IR / ตะพง / เนินพระ / เกาะหวาย / ห้อง 2 วันนั้น (เว็บเตือน)
+ *        แทนเช้า  = คนที่ดูจุดงานแทนเทคที่ลงเวรดึก (เวรของเมื่อวาน) · เลือกจากคนที่อยู่ช่อง "แทน"
+ *        แทนเย็น  = คนที่ดูจุดงานแทนเทคที่จะขึ้นเวรบ่ายวันนั้น · เลือกจาก Flu / ชนกนาถ / ช่อง "แทน"
+ *   📗 "จับคู่ชื่อ"   ชื่อในตาราง | ชื่อ-สกุลในระบบใบลา  (ใช้ตรวจรหัสผ่าน และเชื่อมวันลา)
+ *        ชื่อใหม่ที่เจอในตาราง ระบบเติมคอลัมน์ A ให้เอง
+ *   📗 "ประวัติแลกเวร"  ใครแลกกับใคร เมื่อไร
+ * ยืนยันการแลก/การรับแทน: ไม่ต้องเข้าสู่ระบบ แค่ใส่รหัสผ่าน (รหัสเดียวกับระบบใบลา) ของคนที่เกี่ยวข้อง
+ * วันลาดึงจากระบบใบลา · "ผู้ปฏิบัติหน้าที่แทน" ในใบลา = คนที่ต้องไปแทน
  * ID ไฟล์อยู่ใน Script Properties: SHIFT_SS_ID
  ****************************************************************/
 
 const SH_TZ = 'Asia/Bangkok';
 const SH_TITLE = 'ตารางเวร';
 const SH_LOG = 'ประวัติแลกเวร';
+const SH_MAP = 'จับคู่ชื่อ';
 const SH_TH_M = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 const SH_TH_MS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const SH_HEAD_ROW = 2, SH_FIRST_ROW = 3;
-// หัวคอลัมน์เริ่มต้น (ใช้เฉพาะตอนยังไม่มีเดือนก่อนหน้า) — แก้ในชีตแถว 2 ได้ตลอด
-const SH_DEFAULT_POSTS = ['Flu', 'X-Ray 3', 'แทน 1', 'P.264 เช้า / CT Pano บ่าย', 'เกาะหวาย 1', 'ER เช้า / ทะเบียน บ่าย',
-  'X-Ray 2', 'แทน 2', 'QA', 'CT Pano เช้า / P.264 บ่าย', 'เกาะหวาย 2', 'แทน 3 (แทน IVR)', 'ทะเบียน เช้า / ER บ่าย',
-  'X-Ray 6', 'ตะพง', 'เนินพระ', 'IVR', 'IVR', 'ชนกนาถ', 'เอกสาร'];
-const SH_MAP = 'จับคู่ชื่อ';
+// หัวคอลัมน์เริ่มต้น (ใช้ตอนยังไม่มีเดือนก่อนหน้า) — แก้ในชีตแถว 2 ได้ตลอด
+const SH_GROUPS = {
+  tech: { label: 'รังสีเทคนิค', tab: 'งานเทค ', title: 'ตารางการทำงานรังสีเทคนิค กลุ่มงานรังสี',
+    posts: ['Flu', 'X-Ray 3', 'แทน 1', 'P.264 เช้า / CT Pano บ่าย', 'เกาะหวาย 1', 'ER เช้า / ทะเบียน บ่าย',
+      'X-Ray 2', 'แทน 2', 'QA', 'CT Pano เช้า / P.264 บ่าย', 'เกาะหวาย 2', 'แทน 3 (แทน IVR)', 'ทะเบียน เช้า / ER บ่าย',
+      'X-Ray 6', 'ตะพง', 'เนินพระ', 'IVR', 'IVR', 'ชนกนาถ', 'เอกสาร'] },
+  asst: { label: 'ผู้ช่วย', tab: 'งานผู้ช่วย ', title: 'ตารางการทำงานผู้ช่วย กลุ่มงานรังสี',
+    posts: ['จุด 1', 'จุด 2', 'จุด 3', 'จุด 4', 'จุด 5', 'จุด 6', 'จุด 7', 'จุด 8'] }
+};
+// คอลัมน์ในแท็บเวร (หาจากคำในหัวตาราง)
+const SH_DUTY_COLS = [
+  { key: 'tech', head: 'เทค', re: /^เทค/ },
+  { key: 'asst', head: 'ผู้ช่วย', re: /^ผู้ช่วย/ },
+  { key: 'am', head: 'แทนเช้า 08:30–10:00', re: /แทน.*เช้า/ },
+  { key: 'pm', head: 'แทนเย็น 15:00–16:30', re: /แทน.*(เย็น|บ่าย)/ }
+];
+const SH_ROLES = { tech: 'เทค', asst: 'ผู้ช่วย' };
 
 // ล็อกกันคนกดพร้อมกัน (ถ้าถือล็อกอยู่แล้วไม่ต้องรอซ้ำ)
 function shLock_(fn) {
@@ -55,35 +69,37 @@ function shSS_() {
   });
 }
 
-// 'YYYY-MM' → ปี/เดือน/จำนวนวัน/ชื่อแท็บ
+// 'YYYY-MM' → ปี/เดือน/จำนวนวัน
 function shYm_(ym) {
   const m = String(ym || '').match(/^(\d{4})-(\d{2})$/);
   const now = new Date();
   const y = m ? +m[1] : +Utilities.formatDate(now, SH_TZ, 'yyyy');
   const mo = m ? +m[2] : +Utilities.formatDate(now, SH_TZ, 'M');
   if (mo < 1 || mo > 12) throw new Error('เดือนไม่ถูกต้อง');
-  return { y, mo, ym: y + '-' + ('0' + mo).slice(-2), days: new Date(y, mo, 0).getDate(), tab: 'เวร ' + SH_TH_MS[mo - 1] + ' ' + (y + 543) };
+  return { y, mo, ym: y + '-' + ('0' + mo).slice(-2), days: new Date(y, mo, 0).getDate(), suf: SH_TH_MS[mo - 1] + ' ' + (y + 543) };
 }
 function shPrevYm_(M) { return shYm_(M.mo === 1 ? (M.y - 1) + '-12' : M.y + '-' + ('0' + (M.mo - 1)).slice(-2)); }
+const shGroup_ = g => { if (!SH_GROUPS[g]) throw new Error('ไม่รู้จักตาราง: ' + g); return SH_GROUPS[g]; };
+const shTab_ = (g, M) => shGroup_(g).tab + M.suf;
+const shDutyTab_ = M => 'เวร ' + M.suf;
 
-function shSheet_(M, create) {
-  const ss = shSS_();
-  const sh = ss.getSheetByName(M.tab);
+/* ---------------- ตารางงาน (เทค / ผู้ช่วย) ---------------- */
+function shSheet_(M, g, create) {
+  const ss = shSS_(), sh = ss.getSheetByName(shTab_(g, M));
   if (sh || !create) return sh;
-  return shLock_(() => shCreateTab_(ss, M));
+  return shLock_(() => shCreateTab_(ss, M, g));
 }
 
-// สร้างแท็บเดือนใหม่: หัวคอลัมน์จากเดือนก่อน · วันเสาร์-อาทิตย์แรเงาเทา
-function shCreateTab_(ss, M) {
-  let sh = ss.getSheetByName(M.tab);
+function shCreateTab_(ss, M, g) {
+  let sh = ss.getSheetByName(shTab_(g, M));
   if (sh) return sh;
-  const P = shPrevYm_(M), psh = ss.getSheetByName(P.tab);
+  const G = shGroup_(g), P = shPrevYm_(M), psh = ss.getSheetByName(shTab_(g, P));
   let posts = psh ? shRead_(psh, P).posts : [];
-  if (!posts.length) posts = SH_DEFAULT_POSTS;
-  sh = ss.insertSheet(M.tab, 0);
+  if (!posts.length) posts = G.posts;
+  sh = ss.insertSheet(shTab_(g, M));
   const W = posts.length + 1;
   sh.getRange(1, 1, M.days + SH_FIRST_ROW, W).setNumberFormat('@');
-  sh.getRange(1, 1).setValue('ตารางการทำงานรังสีเทคนิค กลุ่มงานรังสี ประจำเดือน' + SH_TH_M[M.mo - 1] + ' ' + (M.y + 543)).setFontWeight('bold');
+  sh.getRange(1, 1).setValue(G.title + ' ประจำเดือน' + SH_TH_M[M.mo - 1] + ' ' + (M.y + 543)).setFontWeight('bold');
   sh.getRange(SH_HEAD_ROW, 1, 1, W).setValues([['วันที่'].concat(posts)]).setFontWeight('bold').setBackground('#efe7ff')
     .setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true);
   const days = [];
@@ -100,7 +116,7 @@ function shCreateTab_(ss, M) {
   return sh;
 }
 
-// อ่านแท็บเดือน → posts (หัวคอลัมน์) + grid[วัน-1][คอลัมน์] = ชื่อ
+// อ่านแท็บ → posts (หัวคอลัมน์) + grid[วัน-1][คอลัมน์] = ชื่อ
 function shRead_(sh, M) {
   const W = Math.max(sh.getLastColumn(), 2);
   const head = sh.getRange(SH_HEAD_ROW, 2, 1, W - 1).getDisplayValues()[0];
@@ -121,13 +137,64 @@ function shRead_(sh, M) {
   return { posts, grid, rowOf };
 }
 
-// ---------- จับคู่ชื่อ ----------
+/* ---------------- ตารางเวร (วันที่ | เทค | ผู้ช่วย | แทนเช้า | แทนเย็น) ---------------- */
+function shDutySheet_(M, create) {
+  const ss = shSS_();
+  let sh = ss.getSheetByName(shDutyTab_(M));
+  if (sh || !create) return sh;
+  return shLock_(() => {
+    sh = ss.getSheetByName(shDutyTab_(M));
+    if (sh) return sh;
+    const W = SH_DUTY_COLS.length + 1;
+    sh = ss.insertSheet(shDutyTab_(M));
+    sh.getRange(1, 1, M.days + 2, W).setNumberFormat('@');
+    sh.getRange(1, 1).setValue('ตารางเวร ' + SH_TH_M[M.mo - 1] + ' ' + (M.y + 543)).setFontWeight('bold');
+    sh.getRange(2, 1, 1, W).setValues([['วันที่'].concat(SH_DUTY_COLS.map(c => c.head))]).setFontWeight('bold')
+      .setBackground('#efe7ff').setHorizontalAlignment('center').setWrap(true);
+    const days = [];
+    for (let d = 1; d <= M.days; d++) days.push([String(d)]);
+    sh.getRange(3, 1, M.days, 1).setValues(days).setHorizontalAlignment('center');
+    sh.setFrozenRows(2);
+    for (let c = 2; c <= W; c++) sh.setColumnWidth(c, 130);
+    return sh;
+  });
+}
+// คืน { list:[{tech, asst, am, pm}], rowOf, col:{tech, asst, am, pm}, sh }
+function shReadDuty_(M, create) {
+  const empty = () => ({ tech: '', asst: '', am: '', pm: '' });
+  const list = [];
+  for (let d = 0; d < M.days; d++) list.push(empty());
+  const sh = shDutySheet_(M, create), out = { list, rowOf: {}, col: {}, sh };
+  if (!sh) return out;
+  let W = Math.max(sh.getLastColumn(), 3);
+  const head = sh.getRange(2, 1, 1, W).getDisplayValues()[0];
+  SH_DUTY_COLS.forEach((c, i) => {
+    let j = head.findIndex(h => c.re.test(cleanStr_(h)));
+    if (j < 0 && create) {   // แท็บเก่าที่ยังไม่มีคอลัมน์นี้ → เพิ่มต่อท้าย
+      j = W++;
+      sh.getRange(2, j + 1).setValue(c.head).setFontWeight('bold').setBackground('#efe7ff');
+      sh.getRange(3, j + 1, M.days, 1).setNumberFormat('@');
+    }
+    if (j >= 0) out.col[c.key] = j + 1;
+  });
+  if (sh.getLastRow() < 3) return out;
+  sh.getRange(3, 1, sh.getLastRow() - 2, W).getDisplayValues().forEach((r, i) => {
+    const d = parseInt(r[0], 10);
+    if (!(d >= 1 && d <= M.days) || out.rowOf[d]) return;
+    out.rowOf[d] = 3 + i;
+    const o = empty();
+    Object.keys(out.col).forEach(k => { o[k] = cleanStr_(r[out.col[k] - 1]); });
+    list[d - 1] = o;
+  });
+  return out;
+}
+
+/* ---------------- จับคู่ชื่อ ---------------- */
 // ชื่อในตาราง (ชื่อต้น/ชื่อย่อ) → ชื่อ-สกุลในระบบใบลา ตามแท็บ "จับคู่ชื่อ"
 // ไม่มีในแท็บ: ใช้ชื่อต้นที่ตรงกันพอดี (ถ้าบุคลากรมีชื่อต้นนั้นคนเดียว)
-function shName_(s) {
-  return String(s || '').replace(/^(นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)[0] || '';
-}
-const shFull_ = s => String(s || '').replace(/^(นาย|นางสาว|นาง|น\.ส\.)\s*/, '').replace(/\s+/g, '');
+const SH_PREFIX = /^(นาย|นางสาว|นาง|น\.ส\.)\s*/;
+function shName_(s) { return String(s || '').replace(SH_PREFIX, '').trim().split(/\s+/)[0] || ''; }
+const shFull_ = s => String(s || '').replace(SH_PREFIX, '').replace(/\s+/g, '');
 function shMapSheet_() {
   const ss = shSS_();
   let sh = ss.getSheetByName(SH_MAP);
@@ -147,9 +214,8 @@ function shReadMap_() {
   if (n > 0) sh.getRange(2, 1, n, 2).getDisplayValues().forEach(r => { const a = cleanStr_(r[0]); if (a) map[a] = cleanStr_(r[1]); });
   return map;
 }
-// เติมชื่อที่ยังไม่มีในแท็บจับคู่ (คอลัมน์ B เป็นรายการให้เลือกจากบุคลากร)
 function shMapAdd_(names, map) {
-  const add = names.filter(n => n && n !== '/' && !(n in map));
+  const add = names.filter(n => n && n !== '/' && n !== '-' && !(n in map));
   if (!add.length) return;
   shLock_(() => {
     const sh = shMapSheet_(), row = Math.max(sh.getLastRow() + 1, 2);
@@ -160,52 +226,40 @@ function shMapAdd_(names, map) {
     add.forEach(n => { map[n] = ''; });
   });
 }
-function shCanon_(s, map, ppl) {
+function shCanon_(s, map, names) {
   s = cleanStr_(s);
-  if (!s || s === '/') return '';
+  if (!s || s === '/' || s === '-') return '';
   if (map[s]) return shFull_(map[s]);
-  if (/\s/.test(s.replace(/^(นาย|นางสาว|นาง|น\.ส\.)\s*/, ''))) return shFull_(s);   // ชื่อ-สกุลเต็ม
-  const f = shName_(s), hit = ppl.filter(p => shName_(p) === f);
+  if (/\s/.test(s.replace(SH_PREFIX, ''))) return shFull_(s);   // ชื่อ-สกุลเต็ม
+  const f = shName_(s), hit = names.filter(p => shName_(p) === f);
   return hit.length === 1 ? shFull_(hit[0]) : f;
 }
-function shSame_(a, b, map, ppl) { const x = shCanon_(a, map, ppl); return !!x && x === shCanon_(b, map, ppl); }
 
-// ---------- เวรนอกเวลา (วันที่ | เทค | ผู้ช่วย) ----------
-const shDutyTab_ = M => 'เวรนอกเวลา ' + SH_TH_MS[M.mo - 1] + ' ' + (M.y + 543);
-function shDutySheet_(M, create) {
-  const ss = shSS_();
-  let sh = ss.getSheetByName(shDutyTab_(M));
-  if (sh || !create) return sh;
-  return shLock_(() => {
-    sh = ss.getSheetByName(shDutyTab_(M));
-    if (sh) return sh;
-    sh = ss.insertSheet(shDutyTab_(M), 1);
-    sh.getRange(1, 1, M.days + 2, 3).setNumberFormat('@');
-    sh.getRange(1, 1).setValue('เวรนอกเวลา ' + SH_TH_M[M.mo - 1] + ' ' + (M.y + 543)).setFontWeight('bold');
-    sh.getRange(2, 1, 1, 3).setValues([['วันที่', 'เทค', 'ผู้ช่วย']]).setFontWeight('bold').setBackground('#efe7ff').setHorizontalAlignment('center');
-    const days = [];
-    for (let d = 1; d <= M.days; d++) days.push([String(d)]);
-    sh.getRange(3, 1, M.days, 1).setValues(days).setHorizontalAlignment('center');
-    sh.setFrozenRows(2); sh.setColumnWidth(2, 140); sh.setColumnWidth(3, 140);
-    return sh;
-  });
+// ตรวจรหัสผ่าน: ต้องเป็นรหัสของคนใดคนหนึ่งใน names (รหัสเดียวกับระบบใบลา) หรือรหัสผู้ดูแลระบบ
+function shWho_(pin, names) {
+  names = names.filter(n => n && n !== '/');
+  pin = String(pin == null ? '' : pin).trim();
+  if (!pin) throw new Error('ใส่รหัสผ่านก่อนยืนยัน');
+  const map = shReadMap_(), ppl = peopleFull_(), pn = ppl.map(p => p.name);
+  const cache = CacheService.getScriptCache();
+  const key = 'shpin:' + names.map(n => shCanon_(n, map, pn)).sort().join('|').slice(0, 200);
+  const fails = +(cache.get(key) || 0);
+  if (fails >= MAX_FAIL) throw new Error('ใส่รหัสผิดหลายครั้ง กรุณารอ 15 นาทีแล้วลองใหม่');
+  if (pin === ADMIN_PIN) return { admin: true, name: 'ผู้ดูแลระบบ' };
+  const h = hash_(pin);
+  for (const n of names) {
+    const c = shCanon_(n, map, pn), p = c && ppl.find(x => shFull_(x.name) === c);
+    if (p && p.pin && p.pin === h) { if (fails) cache.remove(key); return { admin: false, name: p.name }; }
+  }
+  cache.put(key, String(fails + 1), 900);
+  throw new Error('รหัสไม่ตรงกับ ' + names.join(' หรือ ') + ' (ใช้รหัสเดียวกับระบบใบลา · ถ้าถูกแล้วแต่ไม่ผ่าน ให้ผู้ดูแลตรวจแท็บ "จับคู่ชื่อ")');
 }
-// คืน [{tech, asst}] ตามวันที่ (หาคอลัมน์จากหัวตาราง "เทค" / "ผู้ช่วย")
-function shReadDuty_(M, create) {
-  const out = [];
-  for (let d = 0; d < M.days; d++) out.push({ tech: '', asst: '' });
-  const sh = shDutySheet_(M, create);
-  if (!sh || sh.getLastRow() < 3) return out;
-  const W = Math.max(sh.getLastColumn(), 3), head = sh.getRange(2, 1, 1, W).getDisplayValues()[0];
-  let ct = head.findIndex(h => /เทค/.test(h)), ca = head.findIndex(h => /ผู้ช่วย/.test(h));
-  if (ct < 0) ct = 1; if (ca < 0) ca = 2;
-  sh.getRange(3, 1, sh.getLastRow() - 2, W).getDisplayValues().forEach(r => {
-    const d = parseInt(r[0], 10);
-    if (d >= 1 && d <= M.days) out[d - 1] = { tech: cleanStr_(r[ct]), asst: cleanStr_(r[ca]) };
-  });
-  return out;
+function shAdmin_(pin) {
+  if (String(pin == null ? '' : pin).trim() !== ADMIN_PIN) throw new Error('รหัสผู้ดูแลระบบไม่ถูกต้อง');
+  return { admin: true, name: 'ผู้ดูแลระบบ' };
 }
 
+/* ---------------- อื่นๆ ---------------- */
 function shLeaves_(M) {
   const first = M.ym + '-01', last = M.ym + '-' + ('0' + M.days).slice(-2);
   let leaves = [];
@@ -213,7 +267,6 @@ function shLeaves_(M) {
   return leaves.filter(l => !l.cancelled && l.type !== 'cancel' && l.s && l.e && l.s <= last && l.e >= first)
     .map(l => ({ name: l.name, type: l.type, s: l.s, e: l.e, sb: l.sb || '' }));
 }
-
 function shLog_(M) {
   const sh = shSS_().getSheetByName(SH_LOG);
   if (!sh || sh.getLastRow() < 2) return [];
@@ -221,88 +274,149 @@ function shLog_(M) {
   return sh.getRange(from, 1, sh.getLastRow() - from + 1, 4).getDisplayValues()
     .filter(r => r[1] === M.ym).map(r => ({ at: r[0], by: r[2], text: r[3] })).reverse().slice(0, 60);
 }
-
 function shLogWrite_(M, by, text) {
   const ss = shSS_();
   let log = ss.getSheetByName(SH_LOG);
   if (!log) {
     log = ss.insertSheet(SH_LOG);
     log.getRange('A:D').setNumberFormat('@');
-    log.getRange(1, 1, 1, 4).setValues([['เวลา', 'เดือน', 'ผู้ทำรายการ', 'รายละเอียด']]).setFontWeight('bold');
+    log.getRange(1, 1, 1, 4).setValues([['เวลา', 'เดือน', 'ยืนยันโดย', 'รายละเอียด']]).setFontWeight('bold');
     log.setFrozenRows(1);
   }
   log.appendRow([Utilities.formatDate(new Date(), SH_TZ, 'yyyy-MM-dd HH:mm'), M.ym, by, text]);
 }
-
-function shHol_() {
-  try { return String((JSON.parse(getData()).cfg || {}).hol || ''); } catch (e) { return ''; }
-}
+function shHol_() { try { return String((JSON.parse(getData()).cfg || {}).hol || ''); } catch (e) { return ''; } }
 
 /* ================= API (เรียกจากหน้าเว็บ) ================= */
 
-// ดูตารางได้ทุกคน ไม่ต้องเข้าสู่ระบบ
+// ดูได้ทุกคน ไม่ต้องใส่รหัส
 function shiftGetMonth(ym) {
   const M = shYm_(ym);
-  const d = shRead_(shSheet_(M, true), M);
-  const duty = shReadDuty_(M, true);
-  const P = shPrevYm_(M), pd = shSS_().getSheetByName(shDutyTab_(P)) ? shReadDuty_(P, false) : [];
-  const map = shReadMap_();
+  const out = { ym: M.ym, days: M.days, groups: {} };
   const names = {};
-  d.grid.forEach(r => r.forEach(n => { names[n] = 1; }));
-  duty.forEach(x => { names[x.tech] = 1; });
-  shMapAdd_(Object.keys(names), map);
-  const people = peopleFull_().map(p => p.name).filter(Boolean);
-  return JSON.stringify({ ym: M.ym, days: M.days, posts: d.posts, grid: d.grid, duty: duty,
-    prevDuty: pd.length ? pd[pd.length - 1] : null, map: map, people: people,
-    leaves: shLeaves_(M), log: shLog_(M), hol: shHol_() });
+  Object.keys(SH_GROUPS).forEach(g => {
+    const d = shRead_(shSheet_(M, g, true), M);
+    out.groups[g] = { label: SH_GROUPS[g].label, posts: d.posts, grid: d.grid };
+    d.grid.forEach(r => r.forEach(n => { names[n] = 1; }));
+  });
+  out.duty = shReadDuty_(M, true).list;
+  out.duty.forEach(x => { names[x.tech] = 1; names[x.asst] = 1; });
+  const P = shPrevYm_(M), pd = shSS_().getSheetByName(shDutyTab_(P)) ? shReadDuty_(P, false).list : [];
+  out.prevDuty = pd.length ? pd[pd.length - 1] : null;
+  out.map = shReadMap_();
+  shMapAdd_(Object.keys(names), out.map);
+  out.people = peopleFull_().map(p => p.name).filter(Boolean);
+  out.leaves = shLeaves_(M);
+  out.log = shLog_(M);
+  out.hol = shHol_();
+  return JSON.stringify(out);
 }
 
-// แลกเวร — สลับจุดงานของ 2 คนในวันเดียวกัน · มีผลทันที ไม่ต้องรออนุมัติ
-// (ต้องเข้าสู่ระบบด้วย ID/รหัสเดียวกับระบบใบลา)   r = { ym, a:{day, col, name}, b:{day, col, name} }
-function shiftSwap(auth, r) {
-  const u = auth_(auth);
-  const M = shYm_(r && r.ym);
+// แลกตารางงาน: สลับจุดงานของ 2 คนในวันเดียวกัน · มีผลทันที
+// r = { ym, group:'tech'|'asst', a:{day, col, name}, b:{day, col, name} }
+function shiftSwap(pin, r) {
+  const M = shYm_(r && r.ym), g = r.group || 'tech';
+  shGroup_(g);
   return shLock_(() => {
-    const sh = shSheet_(M, true), d = shRead_(sh, M);
+    const sh = shSheet_(M, g, true), d = shRead_(sh, M);
     const A = r.a || {}, B = r.b || {};
     const okCell = x => x && x.day >= 1 && x.day <= M.days && x.col >= 0 && x.col < d.posts.length;
     if (!okCell(A) || !okCell(B)) throw new Error('เลือกช่องไม่ถูกต้อง');
-    if (A.day !== B.day) throw new Error('แลกได้เฉพาะวันเดียวกัน');
+    if (A.day !== B.day) throw new Error('ตารางงานแลกได้เฉพาะวันเดียวกัน');
     if (A.col === B.col) throw new Error('เลือก 2 ช่องที่ต่างกัน');
-    const cur = x => d.grid[x.day - 1][x.col];
     [A, B].forEach(x => {
-      if (cur(x) !== x.name) throw new Error('ตารางเปลี่ยนไปแล้ว (วันที่ ' + x.day + ' ' + d.posts[x.col] + ' ตอนนี้เป็น "' + (cur(x) || 'ว่าง') + '") กดรีเฟรชแล้วลองใหม่');
+      const cur = d.grid[x.day - 1][x.col];
+      if (cur !== x.name) throw new Error('ตารางเปลี่ยนไปแล้ว (วันที่ ' + x.day + ' ' + d.posts[x.col] + ' ตอนนี้เป็น "' + (cur || 'ว่าง') + '") กดรีเฟรชแล้วลองใหม่');
       if (!x.name || x.name === '/') throw new Error('ช่องที่เลือกไม่มีชื่อคน');
     });
-    const map = shReadMap_(), ppl = peopleFull_().map(p => p.name);
-    if (shSame_(A.name, B.name, map, ppl)) throw new Error('เป็นคนเดียวกัน');
-    if (!u.admin && !shSame_(A.name, u.name, map, ppl) && !shSame_(B.name, u.name, map, ppl)) throw new Error('แลกได้เฉพาะเวรที่เกี่ยวกับตัวเอง');
+    if (A.name === B.name) throw new Error('เป็นคนเดียวกัน');
+    const u = shWho_(pin, [A.name, B.name]);
     if (!d.rowOf[A.day]) throw new Error('ไม่พบแถววันที่ในชีต');
     sh.getRange(d.rowOf[A.day], A.col + 2).setNumberFormat('@').setValue(B.name);
     sh.getRange(d.rowOf[B.day], B.col + 2).setNumberFormat('@').setValue(A.name);
-    shLogWrite_(M, u.name, 'วันที่ ' + A.day + ': ' + A.name + ' (' + d.posts[A.col] + ') ⇄ ' + B.name + ' (' + d.posts[B.col] + ')');
+    shLogWrite_(M, u.name, '[งาน' + SH_GROUPS[g].label + '] วันที่ ' + A.day + ': ' + A.name + ' (' + d.posts[A.col] + ') ⇄ ' + B.name + ' (' + d.posts[B.col] + ')');
     return shiftGetMonth(M.ym);
   });
 }
 
-// แก้ช่องโดยตรง (เฉพาะผู้ดูแลระบบ)
-function shiftSetCell(auth, r) {
-  const u = auth_(auth);
-  if (!u.admin) throw new Error('เฉพาะผู้ดูแลระบบ');
-  const M = shYm_(r && r.ym);
+// แลกเวร: ข้ามวัน หรือยกให้ · มีผลทันที
+// r = { ym, role:'tech'|'asst', a:{day, name}, b:{day, name} }  → สลับเวร 2 วัน
+// r = { ym, role, a:{day, name}, to:'ชื่อคนรับ' }               → ยกเวรวันนั้นให้คนอื่น
+function dutySwap(pin, r) {
+  const M = shYm_(r && r.ym), role = r.role;
+  if (!SH_ROLES[role]) throw new Error('ไม่รู้จักเวร: ' + role);
   return shLock_(() => {
-    const sh = shSheet_(M, true), d = shRead_(sh, M);
-    if (!d.rowOf[r.day] || !(r.col >= 0 && r.col < d.posts.length)) throw new Error('เลือกช่องไม่ถูกต้อง');
-    const old = d.grid[r.day - 1][r.col], val = cleanStr_(r.val);
-    sh.getRange(d.rowOf[r.day], r.col + 2).setNumberFormat('@').setValue(val);
-    shLogWrite_(M, u.name, 'แก้ ' + d.posts[r.col] + ' วันที่ ' + r.day + ': ' + (old || 'ว่าง') + ' → ' + (val || 'ว่าง'));
+    const D = shReadDuty_(M, true), A = r.a || {}, B = r.b || null, to = cleanStr_(r.to);
+    const okDay = x => x && x.day >= 1 && x.day <= M.days && D.rowOf[x.day];
+    if (!okDay(A) || (B && !okDay(B))) throw new Error('เลือกวันไม่ถูกต้อง');
+    const cur = x => D.list[x.day - 1][role];
+    const stale = x => { if (cur(x) !== x.name) throw new Error('ตารางเวรเปลี่ยนไปแล้ว (วันที่ ' + x.day + ' ตอนนี้เป็น "' + (cur(x) || 'ว่าง') + '") กดรีเฟรชแล้วลองใหม่'); };
+    stale(A);
+    if (!A.name) throw new Error('วันนั้นยังไม่มีชื่อเวร');
+    const put = (day, name) => D.sh.getRange(D.rowOf[day], D.col[role]).setNumberFormat('@').setValue(name);
+    const lab = 'เวร' + SH_ROLES[role];
+    let u, text;
+    if (B) {
+      stale(B);
+      if (A.day === B.day) throw new Error('เลือกเวรคนละวัน');
+      if (!B.name) throw new Error('วันที่ ' + B.day + ' ยังไม่มีชื่อเวร (ถ้าจะยกให้ ใช้ ยกเวรให้)');
+      if (A.name === B.name) throw new Error('เป็นคนเดียวกัน');
+      u = shWho_(pin, [A.name, B.name]);
+      put(A.day, B.name); put(B.day, A.name);
+      text = '[' + lab + '] ' + A.name + ' วันที่ ' + A.day + ' ⇄ ' + B.name + ' วันที่ ' + B.day;
+    } else {
+      if (!to) throw new Error('เลือกคนรับเวร');
+      if (to === A.name) throw new Error('เป็นคนเดียวกัน');
+      u = shWho_(pin, [A.name, to]);
+      put(A.day, to);
+      text = '[' + lab + '] ' + A.name + ' ยกเวรวันที่ ' + A.day + ' ให้ ' + to;
+    }
+    shLogWrite_(M, u.name, text);
     return shiftGetMonth(M.ym);
   });
 }
 
-// ลิงก์ชีตตารางเวร (ให้ผู้ดูแลเปิดไปพิมพ์ตาราง)
-function shiftSheetUrl(auth) {
-  const u = auth_(auth);
-  if (!u.admin) throw new Error('เฉพาะผู้ดูแลระบบ');
-  return shSS_().getUrl();
+// ระบุคนรับผิดชอบแทน ช่วงเช้า (am) / ช่วงเย็น (pm) ของวันนั้น
+// r = { ym, day, slot:'am'|'pm', name:'ชื่อคนแทน' (ว่าง = ล้าง), covered:'ชื่อคนที่ถูกแทน' }
+// รหัสผ่าน: ของคนแทน หรือคนที่ถูกแทน (หรือผู้ดูแล)
+function reliefSet(pin, r) {
+  const M = shYm_(r && r.ym), slot = r.slot;
+  if (slot !== 'am' && slot !== 'pm') throw new Error('ช่วงเวลาไม่ถูกต้อง');
+  return shLock_(() => {
+    const D = shReadDuty_(M, true);
+    if (!(r.day >= 1 && r.day <= M.days) || !D.rowOf[r.day]) throw new Error('เลือกวันไม่ถูกต้อง');
+    const name = cleanStr_(r.name), old = D.list[r.day - 1][slot];
+    const u = shWho_(pin, [name || old, cleanStr_(r.covered)]);
+    D.sh.getRange(D.rowOf[r.day], D.col[slot]).setNumberFormat('@').setValue(name);
+    const lab = slot === 'am' ? 'แทนเช้า 08:30–10:00' : 'แทนเย็น 15:00–16:30';
+    shLogWrite_(M, u.name, '[' + lab + '] วันที่ ' + r.day + ': ' + (name ? name + ' รับผิดชอบแทน ' + cleanStr_(r.covered) : 'ล้างชื่อคนแทน (เดิม ' + (old || 'ว่าง') + ')'));
+    return shiftGetMonth(M.ym);
+  });
 }
+
+// แก้ช่องโดยตรง (เฉพาะผู้ดูแลระบบ) r = { ym, target:'tech'|'asst'|'duty', day, col (ตาราง) | role (เวร), val }
+function shiftSetCell(pin, r) {
+  const u = shAdmin_(pin);
+  const M = shYm_(r && r.ym), val = cleanStr_(r.val);
+  return shLock_(() => {
+    let old, where;
+    if (r.target === 'duty') {
+      const D = shReadDuty_(M, true);
+      if (!D.col[r.role] || !D.rowOf[r.day]) throw new Error('เลือกช่องไม่ถูกต้อง');
+      old = D.list[r.day - 1][r.role];
+      D.sh.getRange(D.rowOf[r.day], D.col[r.role]).setNumberFormat('@').setValue(val);
+      where = 'เวร' + (SH_ROLES[r.role] || r.role);
+    } else {
+      const sh = shSheet_(M, r.target, true), d = shRead_(sh, M);
+      if (!d.rowOf[r.day] || !(r.col >= 0 && r.col < d.posts.length)) throw new Error('เลือกช่องไม่ถูกต้อง');
+      old = d.grid[r.day - 1][r.col];
+      sh.getRange(d.rowOf[r.day], r.col + 2).setNumberFormat('@').setValue(val);
+      where = 'งาน' + SH_GROUPS[r.target].label + ' ' + d.posts[r.col];
+    }
+    shLogWrite_(M, u.name, 'แก้ ' + where + ' วันที่ ' + r.day + ': ' + (old || 'ว่าง') + ' → ' + (val || 'ว่าง'));
+    return shiftGetMonth(M.ym);
+  });
+}
+
+// ตรวจรหัสผู้ดูแล + ลิงก์ชีต (ให้ผู้ดูแลเปิดไปพิมพ์ตาราง)
+function shiftAdmin(pin) { shAdmin_(pin); return shSS_().getUrl(); }
