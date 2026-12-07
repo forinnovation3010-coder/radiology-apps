@@ -394,10 +394,9 @@ function reliefHtml(d){
     return h + '</div>';
   }).join('');
 }
-function reliefWho(d, s, i, name){
-  const S = SLOTS[s], old = dutyOf(d)[s+i+'W'];
-  askPin((name ? name+' '+S.why : 'ล้างชื่อคน'+S.why)+' วันที่ '+d, 'ใส่รหัสของ '+(name||old),
-    pin => api('reliefSet', pin, { ym, day:d, slot:s, i, field:'who', name }).then(r => { setData(r); toast('บันทึกแล้ว ✓'); }), () => renderDay());
+function reliefWho(d, s, i, name){   // ใส่ชื่อคนลงเวร / ขึ้นเวร ไม่ต้องใส่รหัส
+  api('reliefSet', '', { ym, day:d, slot:s, i, field:'who', name }).then(r => { setData(r); toast('บันทึกแล้ว ✓'); })
+    .catch(e => { toast(e.message || String(e), 4000); renderDay(); });
 }
 function relief(d, s, i, name){
   const du = dutyOf(d), who = du[s+i+'W'], cur = du[s+i];

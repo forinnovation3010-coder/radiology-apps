@@ -408,7 +408,7 @@ function dutySwap(pin, r) {
   });
 }
 
-// ช่วงเช้า/เย็น: ระบุคนลงเวร / ขึ้นเวร (field 'who') หรือคนแทน (field 'cover', หรือ "ไม่ต้องแทน")
+// ช่วงเช้า/เย็น: ระบุคนลงเวร / ขึ้นเวร (field 'who' — ไม่ต้องใส่รหัส) หรือคนแทน (field 'cover', หรือ "ไม่ต้องแทน")
 // r = { ym, day, slot:'am'|'pm', i:1–3, field:'who'|'cover', name (ว่าง = ล้าง), other:'ชื่ออีกฝ่าย' }
 // รหัสผ่าน: ของคนที่ใส่ชื่อ / คนเดิม / อีกฝ่าย (หรือผู้ดูแล)
 function reliefSet(pin, r) {
@@ -419,7 +419,8 @@ function reliefSet(pin, r) {
     const D = shReadDuty_(M, true);
     if (!(r.day >= 1 && r.day <= M.days) || !D.rowOf[r.day] || !D.col[k]) throw new Error('เลือกวันไม่ถูกต้อง');
     const name = cleanStr_(r.name), old = D.list[r.day - 1][k];
-    const u = shWho_(pin, [name, old, cleanStr_(r.other)]);
+    // ใส่ชื่อคนลงเวร / ขึ้นเวร ไม่ต้องใช้รหัส · ใส่คนแทนต้องใช้รหัส
+    const u = r.field === 'who' ? { name: 'ไม่ใช้รหัส' } : shWho_(pin, [name, old, cleanStr_(r.other)]);
     D.sh.getRange(D.rowOf[r.day], D.col[k]).setNumberFormat('@').setValue(name);
     const lab = SH_DUTY_COLS.find(c => c.key === k).head;
     shLogWrite_(M, u.name, '[' + lab + '] วันที่ ' + r.day + ': ' + (name || 'ล้าง') + (old ? ' (เดิม ' + old + ')' : '') + (r.field !== 'who' && r.other ? ' · แทน ' + cleanStr_(r.other) : ''));
