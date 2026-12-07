@@ -16,11 +16,11 @@
  *          ถ้าคนลงเวรอยู่เวรเที่ยงวันนั้นด้วย ให้แทนถึง 11:00
  *        ขึ้นเวร 1–3 (15:00–16:30) = คนขึ้นเวรบ่าย 3 คน · แทนขึ้นเวร = คนดูจุดงานแทน (Flu / ชนกนาถ / ช่อง "แทน") หรือ "ไม่ต้องแทน"
  *   📗 "แทนคนลา"   วันที่ | คนลา | คนแทน | ยืนยันโดย   (ระบุคนแทนจากเว็บ ใช้แทนช่อง "ผู้ปฏิบัติหน้าที่แทน" ในใบลา)
- *   📗 "จับคู่ชื่อ"   ชื่อในตาราง | ชื่อ-สกุลในระบบใบลา  (ใช้ตรวจรหัสผ่าน และเชื่อมวันลา)
+ *   📗 "จับคู่ชื่อ"   ชื่อในตาราง | ชื่อ-สกุลในระบบใบลา  (ใช้เชื่อมวันลากับชื่อในตาราง)
  *        ชื่อใหม่ที่เจอในตาราง ระบบเติมคอลัมน์ A ให้เอง
  *   📗 "ประวัติแลกเวร"  ใครแลกกับใคร เมื่อไร
  *   📗 "ตั้งค่า"  จุดไกล · คอลัมน์ที่เป็นคนแทนแต่ละช่วง · เวลาช่วงลงเวร/ขึ้นเวร · จำนวนคนต่อช่วง (แก้ในชีตได้เอง)
- * ยืนยันการแลก/การรับแทน: ไม่ต้องเข้าสู่ระบบ แค่ใส่รหัสผ่าน (รหัสเดียวกับระบบใบลา) ของคนที่เกี่ยวข้อง
+ * ยืนยันการแลก/การรับแทน: ไม่ต้องเข้าสู่ระบบ แค่ใส่รหัสพนักงาน (รหัสเดียวกันทั้งหน่วย ใช้ร่วมกับระบบใบลา)
  * วันลาดึงจากระบบใบลา · "ผู้ปฏิบัติหน้าที่แทน" ในใบลา = คนที่ต้องไปแทน
  * ID ไฟล์อยู่ใน Script Properties: SHIFT_SS_ID
  ****************************************************************/
@@ -316,25 +316,8 @@ function shCanon_(s, map, names) {
   return hit.length === 1 ? shFull_(hit[0]) : f;
 }
 
-// ตรวจรหัสผ่าน: ต้องเป็นรหัสของคนใดคนหนึ่งใน names (รหัสเดียวกับระบบใบลา) หรือรหัสผู้ดูแลระบบ
-function shWho_(pin, names) {
-  names = names.filter(n => n && n !== '/' && n !== SH_NO_COVER);
-  pin = String(pin == null ? '' : pin).trim();
-  if (!pin) throw new Error('ใส่รหัสผ่านก่อนยืนยัน');
-  const map = shReadMap_(), ppl = peopleFull_(), pn = ppl.map(p => p.name);
-  const cache = CacheService.getScriptCache();
-  const key = 'shpin:' + names.map(n => shCanon_(n, map, pn)).sort().join('|').slice(0, 200);
-  const fails = +(cache.get(key) || 0);
-  if (fails >= MAX_FAIL) throw new Error('ใส่รหัสผิดหลายครั้ง กรุณารอ 15 นาทีแล้วลองใหม่');
-  if (pin === ADMIN_PIN) return { admin: true, name: 'ผู้ดูแลระบบ' };
-  const h = hash_(pin);
-  for (const n of names) {
-    const c = shCanon_(n, map, pn), p = c && ppl.find(x => shFull_(x.name) === c);
-    if (p && p.pin && p.pin === h) { if (fails) cache.remove(key); return { admin: false, name: p.name }; }
-  }
-  cache.put(key, String(fails + 1), 900);
-  throw new Error('รหัสไม่ตรงกับ ' + names.join(' หรือ ') + ' (ใช้รหัสเดียวกับระบบใบลา · ถ้าถูกแล้วแต่ไม่ผ่าน ให้ผู้ดูแลตรวจแท็บ "จับคู่ชื่อ")');
-}
+// ตรวจรหัส: รหัสพนักงาน (ใช้ร่วมกันทุกคน) หรือรหัสผู้ดูแล — ใช้ตัวเดียวกับระบบใบลา (auth_ ใน Leave.gs)
+function shWho_(pin) { return auth_({ p: pin }); }
 function shAdmin_(pin) {
   if (String(pin == null ? '' : pin).trim() !== ADMIN_PIN) throw new Error('รหัสผู้ดูแลระบบไม่ถูกต้อง');
   return { admin: true, name: 'ผู้ดูแลระบบ' };
@@ -412,7 +395,7 @@ function shiftSwap(pin, r) {
       if (!x.name || x.name === '/') throw new Error('ช่องที่เลือกไม่มีชื่อคน');
     });
     if (A.name === B.name) throw new Error('เป็นคนเดียวกัน');
-    const u = shWho_(pin, [A.name, B.name]);
+    const u = shWho_(pin);
     if (!d.rowOf[A.day]) throw new Error('ไม่พบแถววันที่ในชีต');
     sh.getRange(d.rowOf[A.day], A.col + 2).setNumberFormat('@').setValue(B.name);
     sh.getRange(d.rowOf[B.day], B.col + 2).setNumberFormat('@').setValue(A.name);
@@ -443,13 +426,13 @@ function dutySwap(pin, r) {
       if (A.day === B.day) throw new Error('เลือกเวรคนละวัน');
       if (!B.name) throw new Error('วันที่ ' + B.day + ' ยังไม่มีชื่อเวร (ถ้าจะยกให้ ใช้ ยกเวรให้)');
       if (A.name === B.name) throw new Error('เป็นคนเดียวกัน');
-      u = shWho_(pin, [A.name, B.name]);
+      u = shWho_(pin);
       put(A.day, B.name); put(B.day, A.name);
       text = '[' + lab + '] ' + A.name + ' วันที่ ' + A.day + ' ⇄ ' + B.name + ' วันที่ ' + B.day;
     } else {
       if (!to) throw new Error('เลือกคนรับเวร');
       if (to === A.name) throw new Error('เป็นคนเดียวกัน');
-      u = shWho_(pin, [A.name, to]);
+      u = shWho_(pin);
       put(A.day, to);
       text = '[' + lab + '] ' + A.name + ' ยกเวรวันที่ ' + A.day + ' ให้ ' + to;
     }
@@ -470,7 +453,7 @@ function reliefSet(pin, r) {
     if (!(r.day >= 1 && r.day <= M.days) || !D.rowOf[r.day] || !D.col[k]) throw new Error('เลือกวันไม่ถูกต้อง');
     const name = cleanStr_(r.name), old = D.list[r.day - 1][k];
     // ใส่ชื่อคนลงเวร / ขึ้นเวร ไม่ต้องใช้รหัส · ใส่คนแทนต้องใช้รหัส
-    const u = r.field === 'who' ? { name: 'ไม่ใช้รหัส' } : shWho_(pin, [name, old, cleanStr_(r.other)]);
+    const u = r.field === 'who' ? { name: 'ไม่ใช้รหัส' } : shWho_(pin);
     D.sh.getRange(D.rowOf[r.day], D.col[k]).setNumberFormat('@').setValue(name);
     const lab = shDutyCols_().find(c => c.key === k).head;
     shLogWrite_(M, u.name, '[' + lab + '] วันที่ ' + r.day + ': ' + (name || 'ล้าง') + (old ? ' (เดิม ' + old + ')' : '') + (r.field !== 'who' && r.other ? ' · แทน ' + cleanStr_(r.other) : ''));
@@ -488,7 +471,7 @@ function leaveCoverSet(pin, r) {
     const sh = shCoverSheet_(), n = sh.getLastRow() - 1;
     let row = 0, old = '';
     if (n > 0) sh.getRange(2, 1, n, 3).getDisplayValues().forEach((x, i) => { if (x[0] === date && cleanStr_(x[1]) === leaver) { row = i + 2; old = cleanStr_(x[2]); } });
-    const u = shWho_(pin, [name, old, leaver]);
+    const u = shWho_(pin);
     if (!row) row = sh.getLastRow() + 1;
     sh.getRange(row, 1, 1, 4).setNumberFormat('@').setValues([[date, leaver, name, u.name]]);
     shLogWrite_(M, u.name, '[แทนคนลา] วันที่ ' + (+date.slice(8)) + ': ' + (name === SH_NO_COVER ? leaver + ' ไม่ต้องแทน' : name ? name + ' แทน ' + leaver : 'ล้างคนแทน ' + leaver) + (old ? ' (เดิม ' + old + ')' : ''));

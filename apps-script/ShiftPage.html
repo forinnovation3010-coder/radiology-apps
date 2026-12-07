@@ -199,7 +199,7 @@
   <form class="card" onsubmit="event.preventDefault();pinOk()">
     <b style="font-size:17px" id="pinT">ยืนยันด้วยรหัสผ่าน</b>
     <p class="hint" style="margin:6px 0 0" id="pinD"></p>
-    <label for="pinIn">รหัสผ่าน (รหัสเดียวกับระบบใบลา)</label>
+    <label for="pinIn">รหัสพนักงาน</label>
     <input id="pinIn" type="password" autocomplete="current-password" inputmode="text">
     <div class="err" id="pinE"></div>
     <div class="row" style="margin-top:10px">
@@ -410,7 +410,7 @@ function relief(d, s, i, name){
   if (name && name === cur) return;
   const b = name && name !== NO ? busy(name, d) : [], t = slotTime(s, who, d);
   askPin(name === NO ? dn(who)+' '+SLOTS[s].why+' — ไม่ต้องแทน' : name ? name+' แทน '+dn(who)+' ('+t+')' : 'ล้างคนแทน '+dn(who),
-    (b.length ? '⚠ '+name+' '+b.join(', ')+' · ' : '')+'ใส่รหัสของ '+(name && name !== NO ? name+' หรือ ' : (cur && cur !== NO ? cur+' หรือ ' : ''))+dn(who),
+    (b.length ? '⚠ '+name+' '+b.join(', ')+' · ' : '')+'ใส่รหัสพนักงาน',
     pin => api('reliefSet', pin, { ym, day:d, slot:s, i, field:'cover', name, other:who }).then(r => { setData(r); toast('บันทึกแล้ว ✓'); }));
 }
 // คนที่แทนคนลาได้: ปุ่มสำหรับคนในช่อง "แทน" (กลุ่มเดียวกับคนลา) + รายการเลือกคนอื่นที่ทำงานวันนั้น
@@ -428,7 +428,7 @@ function leaveCover(i, name){
   if (name && name === cur) return;
   const b = name && name !== NO ? busy(name, day) : [];
   askPin(name === NO ? dn(l.name)+' ลา — ไม่ต้องแทน' : name ? name+' แทน '+dn(l.name)+' วันที่ '+day : 'ล้างคนแทน '+dn(l.name),
-    (b.length ? '⚠ '+name+' '+b.join(', ')+' · ' : '')+'ใส่รหัสของ '+(name && name !== NO ? name+' หรือ ' : '')+dn(l.name),
+    (b.length ? '⚠ '+name+' '+b.join(', ')+' · ' : '')+'ใส่รหัสพนักงาน',
     pin => api('leaveCoverSet', pin, { date:key(day), leaver:l.name, name }).then(r => { setData(r); toast('บันทึกแล้ว ✓'); }));
 }
 
@@ -547,13 +547,13 @@ function confirmPick(){
   if (view==='grid') {
     if (!checkGrid().ok) return;
     const a = P1, b = P2;
-    askPin('สลับจุดงาน วันที่ '+a.day, a.name+' ⇄ '+b.name+' · ใส่รหัสของ '+a.name+' หรือ '+b.name,
+    askPin('สลับจุดงาน วันที่ '+a.day, a.name+' ⇄ '+b.name+' · ใส่รหัสพนักงาน',
       pin => api('shiftSwap', pin, { ym, group:grp, a, b }).then(s => { setData(s); toast('แลกเวรเรียบร้อย ✓'); }));
   } else {
     if (!checkDuty().ok) return;
     const a = Q1, b = Q2, to = $('giveSel').value, role = Q1.role;
     askPin(b ? 'แลกเวรเที่ยง'+ROLE[role]+' ข้ามวัน' : 'ยกเวรเที่ยง'+ROLE[role]+'ให้',
-      (b ? a.name+' (วันที่ '+a.day+') ⇄ '+b.name+' (วันที่ '+b.day+')' : a.name+' ยกเวรวันที่ '+a.day+' ให้ '+to)+' · ใส่รหัสของ '+a.name+' หรือ '+(b?b.name:to),
+      (b ? a.name+' (วันที่ '+a.day+') ⇄ '+b.name+' (วันที่ '+b.day+')' : a.name+' ยกเวรวันที่ '+a.day+' ให้ '+to)+' · ใส่รหัสพนักงาน',
       pin => api('dutySwap', pin, b ? { ym, role, a, b } : { ym, role, a, to }).then(s => { setData(s); toast(b ? 'แลกเวรเรียบร้อย ✓' : 'ยกเวรเรียบร้อย ✓'); }));
   }
 }
@@ -573,7 +573,7 @@ function pinOk(){
 /* ---------- ผู้ดูแล ---------- */
 function adminBtn(){
   if (editMode) { editMode = false; render(); return; }
-  askPin('ผู้ดูแล: แก้ตาราง', 'ใส่รหัสผู้ดูแลระบบ', pin => api('shiftAdmin', pin).then(url => { adminPin = pin; editMode = true; $('sheetLink').href = url; P1=P2=Q1=Q2=null; render(); }));
+  askPin('ผู้ดูแล: แก้ตาราง', 'ใส่รหัสผู้ดูแลระบบ (ไม่ใช่รหัสพนักงาน)', pin => api('shiftAdmin', pin).then(url => { adminPin = pin; editMode = true; $('sheetLink').href = url; P1=P2=Q1=Q2=null; render(); }));
 }
 function openEdit(at, title, val){
   editAt = at; $('editT').textContent = title; $('editIn').value = val || ''; $('editE').textContent = '';

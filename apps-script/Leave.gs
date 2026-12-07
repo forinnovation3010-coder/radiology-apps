@@ -5,7 +5,7 @@
 const ADMIN_ID = 'Admin';        // ID ของผู้ดูแลระบบ (ไม่สนตัวพิมพ์เล็กใหญ่)
 const ADMIN_PIN = 'ใส่รหัสจริงใน Apps Script เท่านั้น';     // รหัสผู้ดูแลระบบ
 const SALT = 'change-me-ryh';    // ข้อความเข้ารหัส PIN (ตั้งแล้วอย่าเปลี่ยน)
-const MAX_FAIL = 5;              // ใส่รหัสผิดได้กี่ครั้งก่อนถูกล็อก 15 นาที
+const MAX_FAIL = 5;              // (ใช้กับระบบอื่น) ใส่รหัสผิดได้กี่ครั้งก่อนถูกล็อก 15 นาที
 const CACHE_TTL = 300;           // แคชข้อมูล (วินาที) ถ้าแก้ชีตตรงๆ จะเห็นผลภายใน 5 นาที
 const MAX_PDF_BYTES = 8 * 1024 * 1024; // ขนาดไฟล์ PDF ต้นฉบับสูงสุดที่ยอมรับ
 
@@ -171,21 +171,30 @@ function peopleFull_() {
   return arr;
 }
 
+// ยืนยันตัวตนแบบรหัสเดียว: รหัสพนักงาน (ใช้ร่วมกันทุกคน) หรือรหัสผู้ดูแลระบบ
+// รหัสพนักงานเก็บใน Script Properties (STAFF_PIN) — ผู้ดูแลตั้ง/เปลี่ยนได้ในหน้าตั้งค่า
+const STAFF_MAX_FAIL = 20;   // ใส่ผิดรวมกันเกินนี้ใน 15 นาที → พักการตรวจรหัสชั่วคราว
+function staffPin_() { return PropertiesService.getScriptProperties().getProperty('STAFF_PIN') || ''; }
 function auth_(a) {
   a = a || {};
-  const cache = CacheService.getScriptCache(), key = 'f:' + norm_(a.id).slice(0, 80);
-  const fails = +(cache.get(key) || 0);
-  if (fails >= MAX_FAIL) throw new Error('ใส่รหัสผิดหลายครั้ง กรุณารอ 15 นาทีแล้วลองใหม่');
-  const me = peopleFull_().find(x => norm_(x.id) === norm_(a.id));
-  let ok = null;
-  if (norm_(a.id) === norm_(ADMIN_ID)) {
-    if (String(a.p) === ADMIN_PIN) ok = { admin: true, name: me ? me.name : 'ผู้ดูแลระบบ', id: ADMIN_ID };
-  } else if (me && me.pin && me.pin === hash_(a.p)) {
-    ok = { admin: false, name: me.name, id: me.id };
-  }
-  if (!ok) { cache.put(key, String(fails + 1), 900); throw new Error('ID หรือรหัสผ่านไม่ถูกต้อง'); }
-  if (fails) cache.remove(key);
-  return ok;
+  const cache = CacheService.getScriptCache(), key = 'f:pin', fails = +(cache.get(key) || 0);
+  if (fails >= STAFF_MAX_FAIL) throw new Error('ใส่รหัสผิดหลายครั้ง กรุณารอ 15 นาทีแล้วลองใหม่');
+  const p = String(a.p == null ? '' : a.p).trim(), sp = staffPin_();
+  if (p && p === ADMIN_PIN) return { admin: true, name: 'ผู้ดูแลระบบ', id: ADMIN_ID };
+  if (p && sp && p === sp) return { admin: false, name: 'เจ้าหน้าที่', id: 'staff' };
+  cache.put(key, String(fails + 1), 900);
+  throw new Error(sp ? 'รหัสไม่ถูกต้อง' : 'ยังไม่ได้ตั้งรหัสพนักงาน — ให้ผู้ดูแลระบบตั้งในหน้าตั้งค่า');
+}
+
+// ผู้ดูแลตั้ง/เปลี่ยนรหัสพนักงาน
+function setStaffPin(a, pin) {
+  const u = auth_(a);
+  if (!u.admin) throw new Error('เฉพาะผู้ดูแลระบบ');
+  pin = String(pin == null ? '' : pin).trim();
+  if (pin.length < 4) throw new Error('รหัสพนักงานต้องมีอย่างน้อย 4 ตัว');
+  if (pin === ADMIN_PIN) throw new Error('รหัสพนักงานต้องไม่ซ้ำกับรหัสผู้ดูแล');
+  PropertiesService.getScriptProperties().setProperty('STAFF_PIN', pin);
+  return true;
 }
 
 // ---------- API ----------
@@ -229,15 +238,11 @@ function savePerson(a, p) {
       if (!p.name || !norm_(p.id)) throw new Error('กรอก ID และชื่อก่อน');
       if (old && old.name !== p.name) throw new Error('เปลี่ยนชื่อไม่ได้ (ใบลาเก่าอ้างอิงชื่อเดิม) ให้ลบแล้วเพิ่มใหม่');
       if (all.some(x => x.name === p.name && norm_(x.id) !== norm_(p.id))) throw new Error('มีชื่อนี้อยู่แล้ว');
-      if (!old && !p.newPin) throw new Error('ต้องตั้งรหัสผ่านให้บุคลากรใหม่');
       n = Object.assign({}, old || {}, { id: old ? old.id : String(p.id).trim(), name: p.name, pos: p.pos, dept: p.dept, type: p.type, carry: p.carry, contact: p.contact, sub: p.sub });
     } else {
-      if (!old || norm_(old.id) !== norm_(u.id)) throw new Error('แก้ไขได้เฉพาะข้อมูลของตนเอง');
+      // รหัสพนักงาน: แก้ข้อมูลบุคลากรที่มีอยู่ได้ (เพิ่ม/ลบ/เปลี่ยนชื่อ/วันลาสะสม = ผู้ดูแล)
+      if (!old) throw new Error('เพิ่มบุคลากรใหม่ได้เฉพาะผู้ดูแลระบบ');
       n = Object.assign({}, old, { pos: p.pos, dept: p.dept, type: p.type, contact: p.contact, sub: p.sub });
-    }
-    if (p.newPin) {
-      if (String(p.newPin).length < 4) throw new Error('รหัสผ่านต้องมีอย่างน้อย 4 ตัว');
-      n.pin = hash_(p.newPin);
     }
     upsert_('People', PCOLS, n);
     return true;
@@ -286,11 +291,11 @@ function readAllLeaves_(ss) {
   return out;
 }
 
-// ทุกคนสร้างใบลาใหม่ได้โดยไม่ต้องเข้าสู่ระบบ / แก้ไขใบลาเดิม หรือทำใบยกเลิกวันลา ต้องเข้าสู่ระบบ (เจ้าของใบลาหรือแอดมิน)
+// ทุกคนสร้างใบลาใหม่ได้โดยไม่ต้องใส่รหัส / แก้ไขใบลาเดิม หรือทำใบยกเลิกวันลา ต้องใส่รหัสพนักงาน (หรือรหัสผู้ดูแล)
 function saveLeave(a, l) {
   const guest = !(a && a.id);
   const u = guest ? null : auth_(a);
-  if (guest && l.type === 'cancel') throw new Error('ใบยกเลิกวันลาต้องเข้าสู่ระบบก่อน (เพื่อยืนยันว่าเป็นเจ้าของใบลา)');
+  if (guest && l.type === 'cancel') throw new Error('ใบยกเลิกวันลาต้องใส่รหัสก่อน');
   if (!String(l.name || '').trim() || !l.s || !l.e) throw new Error('กรอกชื่อ วันที่เริ่มและวันที่สิ้นสุดก่อน');
   return locked_(() => {
     const ss = recSs_(), W = LCOLS.length, id = String(l.id).trim();
@@ -304,13 +309,7 @@ function saveLeave(a, l) {
       return true;
     }));
 
-    if (guest) {
-      if (found) throw new Error('แก้ไขใบลาเดิมต้องเข้าสู่ระบบก่อน');
-    } else if (!u.admin && found && found.name !== u.name) {
-      throw new Error('แก้ไขได้เฉพาะใบลาของตนเอง');
-    } else if (!u.admin && !found && l.name !== u.name) {
-      throw new Error('บันทึกได้เฉพาะใบลาของตนเอง');
-    }
+    if (guest && found) throw new Error('แก้ไขใบลาเดิมต้องใส่รหัสก่อน');
 
     // ชีตของปีงบตามวันที่เริ่มลา (แก้วันที่ข้ามปีงบ = ย้ายไปชีตปีใหม่)
     const target = sheet_(leaveSheetName_(l.s), LCOLS, true, ss);
@@ -344,7 +343,6 @@ function deleteLeave(a, id) {
       const ids = sh.getRange(2, 1, n - 1, 2).getValues();
       for (let i = ids.length - 1; i >= 0; i--) {
         if (String(ids[i][0]).trim() === String(id).trim()) {
-          if (!u.admin && cleanStr_(ids[i][1]) !== u.name) throw new Error('ลบได้เฉพาะใบลาของตนเอง');
           sh.deleteRow(i + 2);
         }
       }
