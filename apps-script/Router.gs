@@ -4,7 +4,8 @@
 const PAGES = {
   leave: { file: 'LeavePage', title: 'ระบบใบลา โรงพยาบาลระยอง', viewport: 'width=device-width, initial-scale=1' },
   xray:  { file: 'XrayPage', title: 'ระบบจัดการคลังสินค้า X-ray', viewport: 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no' },
-  qa:    { file: 'QAPage', title: 'Daily QA ห้อง X-ray', viewport: 'width=device-width, initial-scale=1' }
+  qa:    { file: 'QAPage', title: 'Daily QA ห้อง X-ray', viewport: 'width=device-width, initial-scale=1' },
+  shift: { file: 'ShiftPage', title: 'ตารางเวร กลุ่มงานรังสีวิทยา', viewport: 'width=device-width, initial-scale=1' }
 };
 const DEFAULT_PAGE = 'leave';   // เปิดลิงก์เปล่าๆ จะเข้าหน้านี้
 
@@ -12,7 +13,8 @@ const DEFAULT_PAGE = 'leave';   // เปิดลิงก์เปล่าๆ
 const MENU = [
   { key: 'leave', icon: '📅', title: 'ระบบใบลา', sub: 'ปฏิทินการลา · พิมพ์ใบลา PDF', tone: 'violet' },
   { key: 'xray',  icon: '📦', title: 'คลังสินค้า X-ray', sub: 'รับเข้า · เบิกใช้ · ของรออบ', tone: 'peach' },
-  { key: 'qa',    icon: '✅', title: 'Daily QA ห้อง X-ray', sub: 'เช็กเครื่องรายวัน · ดูย้อนหลัง', tone: 'mint' }
+  { key: 'qa',    icon: '✅', title: 'Daily QA ห้อง X-ray', sub: 'เช็กเครื่องรายวัน · ดูย้อนหลัง', tone: 'mint' },
+  { key: 'shift', icon: '🗓️', title: 'ตารางเวร', sub: 'ใครลา · ใครแทน · แลกเวร', tone: 'sky' }
   // ,{ url: 'https://script.google.com/macros/s/xxxx/exec', icon: '🩺', title: 'ระบบ Intervention', sub: 'คิวหัตถการ · คลังอุปกรณ์', tone: 'mint' }
 ];
 
@@ -49,7 +51,8 @@ const API_FUNCS = [
   'getAppData', 'processStockTransaction', 'returnFromSterile', 'deleteInventoryItem',
   'linkBarcode', 'unlinkBarcode', 'getHistory', 'saveEmergencyCheck', 'getEmergencyLogs',
   'qaInit', 'qaGetDay', 'qaSave', 'qaGetMonth',
-  'saveEmergencyShiftCheck', 'exportEmergencyMonth'
+  'saveEmergencyShiftCheck', 'exportEmergencyMonth',
+  'shiftGetMonth', 'shiftSwap', 'shiftSetCell', 'shiftSheetUrl'
 ];
 
 function doPost(e) {
