@@ -110,7 +110,7 @@ details.fold input,details.fold select{background:#fff}
   <div class="card" style="width:min(340px,92%)">
     <b>🔐 เข้าสู่ระบบ</b>
     <input id="ln" type="hidden" value="">
-    <label>รหัสผ่าน (รหัสพนักงาน หรือรหัสผู้ดูแล)</label><input id="lp" type="password" autocomplete="current-password">
+    <label>รหัส 4 หลัก (รหัสพนักงาน หรือรหัสผู้ดูแล)</label><input id="lp" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" style="font-size:28px;letter-spacing:18px;text-align:center">
     <div style="margin-top:10px"><button class="btn" id="lgo">เข้าสู่ระบบ</button><button class="btn s" id="lcn">ยกเลิก</button></div>
   </div>
 </div>
@@ -249,7 +249,7 @@ details.fold input,details.fold select{background:#fff}
   <div class="card">
     <b>🔑 รหัสพนักงาน (ใช้ร่วมกันทุกคน)</b>
     <p style="color:var(--mu);font-size:13px;margin:6px 0">ใช้แก้ไข/ยกเลิกใบลา แก้ข้อมูลบุคลากร และยืนยันการแลกเวรในหน้าตารางเวร · รหัสผู้ดูแลใช้ได้ทุกอย่างเหมือนเดิม</p>
-    <label>ตั้งรหัสพนักงานใหม่ (4 ตัวขึ้นไป)</label><input id="spin" type="password" autocomplete="new-password">
+    <label>ตั้งรหัสพนักงานใหม่ (ตัวเลข 4 หลัก)</label><input id="spin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password">
     <button class="btn" id="spinSave">💾 บันทึกรหัสพนักงาน</button>
   </div>
 </section>
@@ -626,13 +626,15 @@ const askLogin=v=>{nxt=v||'';$('lp').value='';$('lg').style.display='flex';setTi
 function applyU(){const isG=!U,isA=!!(U&&U.admin),isU=!!(U&&!U.admin);$('topLogin').textContent=isG?'🔐 เข้าสู่ระบบ':'🚪 ออกจากระบบ';$('topLogin').classList.toggle('out',!isG);$('us').textContent=isG?'ยังไม่ได้เข้าสู่ระบบ':(isA?'👑 ผู้ดูแลระบบ':'👤 เจ้าหน้าที่');$('usSub').textContent=isG?'ดูปฏิทินได้ · ใส่รหัสเพื่อแก้ไขใบลา':(isA?'แก้ไขบุคลากรและการตั้งค่าได้':'แก้ไขใบลาและข้อมูลบุคลากรได้');$('nav-ppl').textContent=isA?'👥 จัดการบุคลากร':'👥 ข้อมูลบุคลากร';$('nav-set').classList.toggle('hidden',!isA);$('pn').disabled=isU;$('pc').disabled=isU;$('nm2').readOnly=false;$('pplTitle').textContent=isA?'➕ เพิ่ม / แก้ไขบุคลากร':'✏️ แก้ไขข้อมูลบุคลากร (เลือกจากรายชื่อด้านล่าง)';$('pcl').classList.toggle('hidden',!isA);$('plist').classList.toggle('hidden',isG);if(isG){$('nm2').value='';$('pcl').click()}plist();list();updateFormUI()}
 $('lgo').onclick=()=>{const b=$('lgo'),id='',p=$('lp').value;if(!p)return alert('กรอกรหัสผ่าน');b.disabled=true;b.textContent='⏳ กำลังตรวจสอบ...';api('login',{id,p}).then(r=>{U={id:r.id,n:r.name,p,admin:r.admin};$('lg').style.display='none';$('ln').value='';applyU();const go=nxt;nxt='';if(typeof go==='function')go();else if(go==='MODAL_LEAVE')openLeaveModal(null,'create');else if(go)switchView(go)}).catch(e=>alert(e.message||e)).finally(()=>{b.disabled=false;b.textContent='เข้าสู่ระบบ'})};
 ['lp'].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter')$('lgo').click()}));
+// ใส่ครบ 4 หลักแล้วเข้าสู่ระบบอัตโนมัติ
+$('lp').addEventListener('input',()=>{const v=$('lp').value.replace(/\D/g,'').slice(0,4);$('lp').value=v;if(v.length===4&&!$('lgo').disabled)$('lgo').click()});
 $('lcn').onclick=()=>{nxt='';$('lg').style.display='none'};
 const handleAuthBtn=()=>{tg(0);pop(0);if(U){U=null;applyU();$('leaveModal').style.display='none';switchView('home')}else askLogin('')};
 $('topLogin').onclick=handleAuthBtn;
 
 function uploadPdf(key,input){const file=input.files[0];if(!file)return;const r=new FileReader();r.onload=()=>{toast('กำลังอัปโหลด...');api('uploadPdfTemplate',A(),key,r.result.split(',')[1],file.name).then(id=>{$('pdf_'+key).value=id;alert('อัปโหลดไฟล์ PDF สำเร็จ! อย่าลืมกด "บันทึกการตั้งค่าทั้งหมด"')}).catch(e=>alert(e.message||e))};r.readAsDataURL(file)}
 function fillCfg(){['c1','c2','c3','c4','c5','c6','c7','c8'].forEach((k,i)=>$(k).value=(S.cfg.c&&S.cfg.c[i])||'');$('hol').value=S.cfg.hol||'';const pdf=Object.assign({},DEF_PDF,S.cfg.pdf||{});['vac','sick','abroad','ord','cancel'].forEach(k=>$('pdf_'+k).value=pdf[k]||'');$('off_x').value=pdf.ox||0;$('off_y').value=pdf.oy||0;$('pdf_sn').checked=!(pdf.sn===0||pdf.sn==='0'||pdf.sn===false)}
-$('spinSave').onclick=()=>{const v=$('spin').value.trim(),b=$('spinSave');if(v.length<4)return alert('รหัสพนักงานต้องมีอย่างน้อย 4 ตัว');b.disabled=true;api('setStaffPin',A(),v).then(()=>{$('spin').value='';toast('ตั้งรหัสพนักงานแล้ว ✓ แจ้งรหัสใหม่ให้ทุกคน')}).catch(e=>alert(e.message||e)).finally(()=>{b.disabled=false})};
+$('spinSave').onclick=()=>{const v=$('spin').value.trim(),b=$('spinSave');if(!/^\d{4}$/.test(v))return alert('รหัสพนักงานต้องเป็นตัวเลข 4 หลัก');b.disabled=true;api('setStaffPin',A(),v).then(()=>{$('spin').value='';toast('ตั้งรหัสพนักงานแล้ว ✓ แจ้งรหัสใหม่ให้ทุกคน')}).catch(e=>alert(e.message||e)).finally(()=>{b.disabled=false})};
 $('cs').onclick=()=>{const b=$('cs');S.cfg.c=['c1','c2','c3','c4','c5','c6','c7','c8'].map(k=>$(k).value);S.cfg.hol=$('hol').value;S.cfg.pdf={vac:$('pdf_vac').value.trim(),sick:$('pdf_sick').value.trim(),abroad:$('pdf_abroad').value.trim(),ord:$('pdf_ord').value.trim(),cancel:$('pdf_cancel').value.trim(),ox:Number($('off_x').value)||0,oy:Number($('off_y').value)||0,sn:$('pdf_sn').checked?1:0};b.disabled=true;api('saveConfig',A(),S.cfg).then(()=>toast('บันทึกการตั้งค่าทั้งหมดแล้ว ✓')).catch(e=>alert(e.message||e)).finally(()=>{b.disabled=false})};
 
 // วาดปฏิทินเปล่าก่อนทันที หน้าจะไม่ขาวค้าง แล้วค่อยโหลดข้อมูลจริง

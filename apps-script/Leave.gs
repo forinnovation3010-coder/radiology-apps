@@ -191,7 +191,7 @@ function setStaffPin(a, pin) {
   const u = auth_(a);
   if (!u.admin) throw new Error('เฉพาะผู้ดูแลระบบ');
   pin = String(pin == null ? '' : pin).trim();
-  if (pin.length < 4) throw new Error('รหัสพนักงานต้องมีอย่างน้อย 4 ตัว');
+  if (!/^\d{4}$/.test(pin)) throw new Error('รหัสพนักงานต้องเป็นตัวเลข 4 หลัก');
   if (pin === ADMIN_PIN) throw new Error('รหัสพนักงานต้องไม่ซ้ำกับรหัสผู้ดูแล');
   PropertiesService.getScriptProperties().setProperty('STAFF_PIN', pin);
   return true;

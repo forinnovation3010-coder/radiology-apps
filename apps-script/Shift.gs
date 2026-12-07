@@ -51,6 +51,8 @@ const SH_CFG_DEF = [
   ['farExcept', 'จุดไกล: ยกเว้นคอลัมน์ที่มีคำ', 'แทน', 'เช่น "แทน 3 (แทน IVR)" มีคำว่า IVR แต่ไม่นับเป็นจุดไกล'],
   ['amCols', 'คนแทนช่วงลงเวร: คอลัมน์ที่มีคำ', 'แทน', 'คนที่อยู่คอลัมน์เหล่านี้จะขึ้นเป็นตัวเลือกคนแทนช่วงลงเวร'],
   ['pmCols', 'คนแทนช่วงขึ้นเวร: คอลัมน์ที่มีคำ', 'Flu, ชนกนาถ, แทน', 'คนที่อยู่คอลัมน์เหล่านี้จะขึ้นเป็นตัวเลือกคนแทนช่วงขึ้นเวร'],
+  ['asstAmCols', 'ผู้ช่วย · คนแทนช่วงลงเวร: คอลัมน์ที่มีคำ', 'แทน', 'ตารางงานผู้ช่วย: คนที่อยู่คอลัมน์เหล่านี้เป็นตัวเลือกคนแทนช่วงลงเวร'],
+  ['asstPmCols', 'ผู้ช่วย · คนแทนช่วงขึ้นเวร: คอลัมน์ที่มีคำ', 'แทน', 'ตารางงานผู้ช่วย: คนที่อยู่คอลัมน์เหล่านี้เป็นตัวเลือกคนแทนช่วงขึ้นเวร'],
   ['leaveCols', 'คนแทนคนลา: คอลัมน์ที่มีคำ', 'แทน', 'ตัวเลือกแรก (ปุ่ม) ตอนเลือกคนแทนคนลา · คนอื่นอยู่ในเมนู "คนอื่น…"'],
   ['amTitle', 'ชื่อช่วงลงเวร', 'ลงเวรดึก', ''],
   ['amTime', 'เวลาช่วงลงเวร', '08:30–10:00', ''],
@@ -82,14 +84,15 @@ function shCfg_() {
   const list = v => String(v || '').split(/[,，\n]/).map(x => x.trim()).filter(Boolean);
   const c = {};
   SH_CFG_DEF.forEach(d => { c[d[0]] = (d[1] in have && have[d[1]] !== '') ? have[d[1]] : d[2]; });
-  ['far', 'farExcept', 'amCols', 'pmCols', 'leaveCols'].forEach(k => { c[k] = list(c[k]); });
+  ['far', 'farExcept', 'amCols', 'pmCols', 'asstAmCols', 'asstPmCols', 'leaveCols'].forEach(k => { c[k] = list(c[k]); });
   c.n = Math.min(6, Math.max(1, parseInt(c.n, 10) || 3));
   return (_shCfg = c);
 }
 // คอลัมน์ในแท็บเวรเที่ยง (หาจากคำในหัวตาราง) — จำนวนคนลงเวร/ขึ้นเวรตามแท็บตั้งค่า
 function shDutyCols_() {
-  const cols = [{ key: 'tech', head: 'เทค', re: /^เทค/ }, { key: 'asst', head: 'ผู้ช่วย', re: /^ผู้ช่วย/ }], N = shCfg_().n;
-  [['am', 'ลงเวร'], ['pm', 'ขึ้นเวร']].forEach(([s, w]) => { for (let i = 1; i <= N; i++) {
+  const cols = [{ key: 'tech', head: 'เทค', re: /^เทค\s*$/ }, { key: 'asst', head: 'ผู้ช่วย', re: /^ผู้ช่วย\s*$/ }], N = shCfg_().n;
+  // เทค: ลงเวร 1 / แทนลงเวร 1 …  ·  ผู้ช่วย (key ขึ้นต้น x): ผู้ช่วยลงเวร 1 / แทนผู้ช่วยลงเวร 1 …
+  [['am', 'ลงเวร'], ['pm', 'ขึ้นเวร'], ['xam', 'ผู้ช่วยลงเวร'], ['xpm', 'ผู้ช่วยขึ้นเวร']].forEach(([s, w]) => { for (let i = 1; i <= N; i++) {
     cols.push({ key: s + i + 'W', head: w + ' ' + i, re: new RegExp('^' + w + '\\s*' + i + '$') });
     cols.push({ key: s + i, head: 'แทน' + w + ' ' + i, re: new RegExp('^แทน' + w + '\\s*' + i + '$') });
   } });
@@ -442,12 +445,12 @@ function dutySwap(pin, r) {
 }
 
 // ช่วงเช้า/เย็น: ระบุคนลงเวร / ขึ้นเวร (field 'who' — ไม่ต้องใส่รหัส) หรือคนแทน (field 'cover', หรือ "ไม่ต้องแทน")
-// r = { ym, day, slot:'am'|'pm', i:1–3, field:'who'|'cover', name (ว่าง = ล้าง), other:'ชื่ออีกฝ่าย' }
+// r = { ym, day, group:'tech'|'asst', slot:'am'|'pm', i:1–3, field:'who'|'cover', name (ว่าง = ล้าง), other:'ชื่ออีกฝ่าย' }
 // รหัสผ่าน: ของคนที่ใส่ชื่อ / คนเดิม / อีกฝ่าย (หรือผู้ดูแล)
 function reliefSet(pin, r) {
-  const M = shYm_(r && r.ym), slot = r.slot, i = +r.i;
+  const M = shYm_(r && r.ym), slot = r.slot, i = +r.i, pre = r.group === 'asst' ? 'x' : '';
   if ((slot !== 'am' && slot !== 'pm') || !(i >= 1 && i <= shCfg_().n)) throw new Error('ช่วงเวลาไม่ถูกต้อง');
-  const k = slot + i + (r.field === 'who' ? 'W' : '');
+  const k = pre + slot + i + (r.field === 'who' ? 'W' : '');
   return shLock_(() => {
     const D = shReadDuty_(M, true);
     if (!(r.day >= 1 && r.day <= M.days) || !D.rowOf[r.day] || !D.col[k]) throw new Error('เลือกวันไม่ถูกต้อง');
