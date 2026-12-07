@@ -517,6 +517,16 @@ function goSwapGrid(){
     pin => api('shiftSwap', pin, { ym, group:grp, a, b }).then(s => { setData(s); toast('แลกเวรเรียบร้อย ✓'); }),
     () => { P2 = null; renderGrid(); });
 }
+// คนนี้รับแทนใครบ้างวันนั้น พร้อมจุดงานและเวลา
+function coversDetail(n, d){
+  const o = [], du = dutyOf(d);
+  leavesOn(d).forEach(l => { if (same(subOf(l,d), n)) { const ps = postsOf(l.name,d,'tech').concat(postsOf(l.name,d,'asst')).map(x=>x.p);
+    o.push(dn(l.name)+' (ลา)'+(ps.length?' · '+ps.join(', '):'')+' · ทั้งวัน'); } });
+  [['tech',''],['asst','x']].forEach(([g,x]) => ['am','pm'].forEach(s => { for (let i=1;i<=N;i++) if (same(du[x+s+i], n)) {
+    const who = du[x+s+i+'W'], ps = postsOf(who,d,g).map(y=>y.p);
+    o.push(dn(who)+' ('+SLOTS[s].title+')'+(ps.length?' · '+ps.join(', '):'')+' · '+slotTime(s, who, d)); } }));
+  return o;
+}
 // รายละเอียดของช่องที่แตะ
 function cellDetail(n, d, col){
   const g = grp, p = G().posts[col], lv = leaveOf(n, d), du = dutyOf(d), out = [];
@@ -525,7 +535,9 @@ function cellDetail(n, d, col){
     ' <button class="x" onclick="day='+d+';openLeaveM(leaveOf(P1.name,'+d+'))">เลือกคนแทน</button>'); }
   if (same(du[g], n)) out.push('🔔 อยู่เวรเที่ยงวันนี้'+(clash(n,d,col) ? ' · <span class="w">⚠ อยู่จุดไกล ควรสลับ</span>' : ''));
   const rn = reliefNote(n, d, g); if (rn) out.push('<span class="m">'+esc(rn)+'</span>');
-  const b = busy(n, d).filter(x => x !== 'อยู่เวรเที่ยง'); if (b.length) out.push('<span class="m">รับแทน: '+esc(b.join(', '))+'</span>');
+  const cv = coversDetail(n, d);
+  if (cv.length) out.push('<b>รับแทน</b><br>'+cv.map(x => '• '+esc(x)).join('<br>'));
+  else if (/แทน/.test(p)) out.push('<span class="m">วันนี้ยังไม่ได้รับแทนใคร</span>');
   return out.join('<br>');
 }
 function checkGrid(){
