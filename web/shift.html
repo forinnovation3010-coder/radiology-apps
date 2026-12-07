@@ -407,7 +407,9 @@ const ME = () => '';
 const NO = 'ไม่ต้องแทน';
 function namesOf(g){ const s = {}; D.groups[g].grid.forEach(r => r.forEach(n => { if (real(n)) s[n]=1; })); D.duty.forEach(x => { if (real(x[g])) s[x[g]]=1; }); return Object.keys(s).sort((a,b)=>a.localeCompare(b,'th')); }
 // คนที่อยู่เวรวันไหน ไม่ควรอยู่จุดไกล (ไม่นับช่อง "แทน …")
-const FAR = /\bIR\b|IVR|ตะพง|เนินพระ|เกาะหวาย|ห้อง\s*2|X-?ray\s*2(?!\d)/i;
+// เงื่อนไขทั้งหมดมาจากแท็บ "ตั้งค่า" ในชีต (ดูจากคำในชื่อคอลัมน์)
+const words = list => ({ test: p => (list||[]).some(w => String(p).toLowerCase().indexOf(String(w).toLowerCase()) >= 0) });
+let FAR = words([]), FAR_EX = words([]), N = 3;
 const dutyOf = d => (d >= 1 && d <= D.days) ? D.duty[d-1] : EMPTY_DUTY;
 // คนแทนคนลา: ระบุจากเว็บ (แท็บ "แทนคนลา") ก่อน ไม่มีจึงใช้ "ผู้ปฏิบัติหน้าที่แทน" ในใบลา
 function subOf(l, d){ const k = key(d)+'|'+l.name; return (D.covers && k in D.covers) ? D.covers[k] : (l.sb || ''); }
@@ -415,11 +417,11 @@ function subOf(l, d){ const k = key(d)+'|'+l.name; return (D.covers && k in D.co
 function busy(n, d){
   const o = [], du = dutyOf(d);
   leavesOn(d).forEach(l => { if (same(subOf(l,d), n)) o.push('แทน '+dn(l.name)+' (ลา)'); });
-  ['am','pm'].forEach(s => { for (let i=1;i<=3;i++) if (same(du[s+i], n)) o.push((s==='am'?'แทนลงเวร ':'แทนขึ้นเวร ')+dn(du[s+i+'W'])); });
+  ['am','pm'].forEach(s => { for (let i=1;i<=N;i++) if (same(du[s+i], n)) o.push((s==='am'?'แทนลงเวร ':'แทนขึ้นเวร ')+dn(du[s+i+'W'])); });
   if (same(du.tech, n) || same(du.asst, n)) o.push('อยู่เวรเที่ยง');
   return o;
 }
-const farPost = p => FAR.test(p) && !/แทน/.test(p);
+const farPost = p => FAR.test(p) && !FAR_EX.test(p);
 const clash = (n,d,col,g) => { g = g||grp; return farPost(D.groups[g].posts[col]) && same(dutyOf(d)[g], n); };
 const farOn = (n,d,g) => postsOf(n,d,g).filter(x => farPost(x.p));
 
@@ -430,7 +432,7 @@ function load(m){
   api('shiftGetMonth', m||ym).then(setData).catch(e => { $('loading').textContent = 'โหลดไม่สำเร็จ: '+(e.message||e); });
 }
 function setData(s){
-  D = JSON.parse(s); ym = D.ym; P1 = P2 = Q1 = Q2 = null; renderDay._s = 0;
+  D = JSON.parse(s); applyCfg(D.cfg); ym = D.ym; P1 = P2 = Q1 = Q2 = null; renderDay._s = 0;
   if (day > D.days) day = D.days;
   $('loading').classList.add('hidden');
   $('mTitle').textContent = TH_M[+ym.slice(5)-1] + ' ' + (+ym.slice(0,4)+543);
@@ -500,10 +502,15 @@ function candidates(d, re, except){
   return out;
 }
 // ลงเวรดึก (เช้า) / ขึ้นเวรบ่าย (เย็น) ช่วงละ 3 คน · คนลงเวรที่อยู่เวรเที่ยงด้วย ให้แทนถึง 11:00
-const SLOTS = { am: { time:'08:30–10:00', why:'ลงเวร', title:'ลงเวรดึก', re:/แทน/ },
-                pm: { time:'15:00–16:30', why:'ขึ้นเวร', title:'ขึ้นเวรบ่าย', re:/flu|ชนกนาถ|แทน/i } };
-function slotTime(s, n, d){ const du = dutyOf(d); return s==='am' && real(n) && (same(du.tech,n)||same(du.asst,n)) ? '08:30–11:00' : SLOTS[s].time; }
-function openSlots(d){ let c = 0; const du = dutyOf(d); ['am','pm'].forEach(s => { for (let i=1;i<=3;i++) if (real(du[s+i+'W']) && !du[s+i]) c++; }); return c; }
+let SLOTS = {}, LEAVE_RE = words([]), AM_DUTY_TIME = '';
+function applyCfg(c){
+  c = c || {};
+  FAR = words(c.far); FAR_EX = words(c.farExcept); LEAVE_RE = words(c.leaveCols); N = c.n || 3; AM_DUTY_TIME = c.amTimeDuty || '';
+  SLOTS = { am: { time:c.amTime||'', why:'ลงเวร', title:c.amTitle||'ลงเวร', re:words(c.amCols) },
+            pm: { time:c.pmTime||'', why:'ขึ้นเวร', title:c.pmTitle||'ขึ้นเวร', re:words(c.pmCols) } };
+}
+function slotTime(s, n, d){ const du = dutyOf(d); return s==='am' && AM_DUTY_TIME && real(n) && (same(du.tech,n)||same(du.asst,n)) ? AM_DUTY_TIME : SLOTS[s].time; }
+function openSlots(d){ let c = 0; const du = dutyOf(d); ['am','pm'].forEach(s => { for (let i=1;i<=N;i++) if (real(du[s+i+'W']) && !du[s+i]) c++; }); return c; }
 function chip(n, p, d, on, click){
   const b = n === NO ? [] : busy(n, d);
   return '<button class="chip'+(on?' on':'')+'" onclick="'+click+'">'+esc(n)+'<small>'+esc(p)+(b.length?' · ⚠ '+esc(b.join(', ')):'')+'</small></button>';
@@ -515,7 +522,7 @@ function reliefHtml(d){
   return ['am','pm'].map(s => {
     const S = SLOTS[s];
     let h = '<div class="relief"><b>'+S.title+' ('+S.time+')</b>';
-    for (let i=1; i<=3; i++) {
+    for (let i=1; i<=N; i++) {
       const who = du[s+i+'W'], cur = du[s+i];
       const sel = '<select aria-label="คน'+S.why+' '+i+'" onchange="reliefWho('+d+',\''+s+'\','+i+',this.value)"><option value="">— คน'+S.why+'คนที่ '+i+' —</option>'+today.map(n=>'<option'+(same(n,who)?' selected':'')+'>'+esc(n)+'</option>').join('')+(real(who)&&!today.some(n=>same(n,who))?'<option selected>'+esc(who)+'</option>':'')+'</select>';
       h += '<div style="margin-top:10px">'+sel;
@@ -526,7 +533,7 @@ function reliefHtml(d){
           '<div class="chips">'+c.map(x => chip(x.n, x.p, d, same(x.n,cur), 'relief('+d+',\''+s+'\','+i+',\''+esc(x.n)+'\')')).join('')+noChip(cur===NO, 'relief('+d+',\''+s+'\','+i+',NO)')+'</div>';
       }
       h += '</div>';
-      if (!real(who) && i < 3 && !real(du[s+(i+1)+'W'])) break;   // แสดงช่องว่างทีละช่อง
+      if (!real(who) && i < N && !real(du[s+(i+1)+'W'])) break;   // แสดงช่องว่างทีละช่อง
     }
     return h + '</div>';
   }).join('');
@@ -548,7 +555,7 @@ function leaveCandHtml(l, li, sb, me){
   const d = day, g = postsOf(l.name, d, 'asst').length ? 'asst' : 'tech', gg = D.groups[g], main = [], other = [];
   gg.posts.forEach((p,i) => { const n = gg.grid[d-1][i];
     if (!real(n) || leaveOf(n,d) || same(n, l.name) || main.concat(other).some(x=>same(x.n,n))) return;
-    (/แทน/.test(p) ? main : other).push({ n, p }); });
+    (LEAVE_RE.test(p) ? main : other).push({ n, p }); });
   return '<div class="chips">'+main.map(x => chip(x.n, x.p, d, same(x.n, sb), 'leaveCover('+li+',\''+esc(x.n)+'\')')).join('')+noChip(sb===NO, 'leaveCover('+li+',NO)')+'</div>'+
     (other.length ? '<select style="margin-top:6px;font-size:14px" aria-label="เลือกคนอื่น" onchange="if(this.value)leaveCover('+li+',this.value)"><option value="">คนอื่น…</option>'+
       other.map(x => { const b = busy(x.n, d); return '<option value="'+esc(x.n)+'">'+esc(x.n)+' · '+esc(x.p)+(b.length?' · ⚠ '+esc(b.join(', ')):'')+'</option>'; }).join('')+'</select>' : '');
