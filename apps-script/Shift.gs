@@ -40,7 +40,8 @@ const SH_GROUPS = {
       'X-Ray 2', 'แทน 2', 'QA', 'CT Pano เช้า / P.264 บ่าย', 'เกาะหวาย 2', 'แทน 3 (แทน IVR)', 'ทะเบียน เช้า / ER บ่าย',
       'X-Ray 6', 'ตะพง', 'เนินพระ', 'IVR', 'IVR', 'ชนกนาถ', 'เอกสาร'] },
   asst: { label: 'ผู้ช่วย', tab: 'งานผู้ช่วย ', title: 'ตารางการทำงานผู้ช่วย กลุ่มงานรังสี',
-    posts: ['จุด 1', 'จุด 2', 'จุด 3', 'จุด 4', 'จุด 5', 'จุด 6', 'จุด 7', 'จุด 8'] }
+    posts: ['Flu (แทนเวรบ่าย)', 'X-Ray 3', 'แทนเวร 1 (ลา/ลงเวร)', '264 รส. ฉก. เช้า / ทะเบียนบ่าย', 'แทน 2', 'X-Ray 2', 'ER',
+      'แทน 3 (ทะเบียน) / 264 รส. ฉก. บ่าย', 'US 3', 'US 2', 'US 1', 'Write CD'] }
 };
 // คอลัมน์ในแท็บเวร (หาจากคำในหัวตาราง)
 // ---------- แท็บ "ตั้งค่า" (แก้ในชีตได้เอง ไม่ต้องแก้โค้ด) ----------
@@ -53,6 +54,7 @@ const SH_CFG_DEF = [
   ['pmCols', 'คนแทนช่วงลงเวรบ่าย: คอลัมน์ที่มีคำ', 'Flu, ชนกนาถ, แทน', 'คนที่อยู่คอลัมน์เหล่านี้จะขึ้นเป็นตัวเลือกคนแทนช่วงลงเวรบ่าย'],
   ['asstAmCols', 'ผู้ช่วย · คนแทนช่วงลงเวรดึก: คอลัมน์ที่มีคำ', 'แทน', 'ตารางงานผู้ช่วย: คนที่อยู่คอลัมน์เหล่านี้เป็นตัวเลือกคนแทนช่วงลงเวรดึก'],
   ['asstPmCols', 'ผู้ช่วย · คนแทนช่วงลงเวรบ่าย: คอลัมน์ที่มีคำ', 'แทน', 'ตารางงานผู้ช่วย: คนที่อยู่คอลัมน์เหล่านี้เป็นตัวเลือกคนแทนช่วงลงเวรบ่าย'],
+  ['keepCols', 'จัดตารางอัตโนมัติ: คอลัมน์ที่ไม่วน', 'เนินพระ, IVR, ชนกนาถ, เอกสาร, US, Write CD', 'คอลัมน์ที่มีคำเหล่านี้ไม่เข้าวง ใช้ชื่อเดิมจากวันแรกทุกวัน (แก้รายวันได้ภายหลัง)'],
   ['leaveCols', 'คนแทนคนลา: คอลัมน์ที่มีคำ', 'แทน', 'ตัวเลือกแรก (ปุ่ม) ตอนเลือกคนแทนคนลา · คนอื่นอยู่ในเมนู "คนอื่น…"'],
   ['amTitle', 'ชื่อช่วงเช้า', 'ลงเวรดึก', ''],
   ['amTime', 'เวลาช่วงลงเวรดึก', '08:30–10:00', ''],
@@ -84,7 +86,7 @@ function shCfg_() {
   const list = v => String(v || '').split(/[,，\n]/).map(x => x.trim()).filter(Boolean);
   const c = {};
   SH_CFG_DEF.forEach(d => { c[d[0]] = (d[1] in have && have[d[1]] !== '') ? have[d[1]] : d[2]; });
-  ['farExcept', 'amCols', 'pmCols', 'asstAmCols', 'asstPmCols', 'leaveCols'].forEach(k => { c[k] = list(c[k]); });
+  ['farExcept', 'amCols', 'pmCols', 'asstAmCols', 'asstPmCols', 'leaveCols', 'keepCols'].forEach(k => { c[k] = list(c[k]); });
   c.n = Math.min(6, Math.max(1, parseInt(c.n, 10) || 3));
   return (_shCfg = c);
 }
@@ -608,7 +610,7 @@ const shFixedP_ = (ctx, n, p) => !!n && ctx.rules.some(r => /อยู่ปร�
   (!r.w.length || r.w.some(x => String(p).toLowerCase().indexOf(String(x).toLowerCase()) >= 0)));
 
 // ผู้ดูแลใส่แค่วันทำการแรกของเดือน → วันถัดไปวนจุดงาน (คนในคอลัมน์ที่ k ไปคอลัมน์ k+1, คนท้ายสุดวนกลับคอลัมน์แรก)
-// คนที่ "อยู่ประจำทั้งเดือน" อยู่คอลัมน์เดิม · วันหยุดข้าม · แล้วแก้ตามแท็บเงื่อนไขโดยสลับกับคนในช่อง "แทน"
+// คอลัมน์ที่ไม่วน (แท็บตั้งค่า) และคน "อยู่ประจำทั้งเดือน" อยู่คอลัมน์เดิม · วันหยุดข้าม · แล้วแก้ตามแท็บเงื่อนไขโดยสลับกับคนในช่อง "แทน"
 // วันแรกยังว่าง → ต่อจากวันทำการสุดท้ายของเดือนก่อน
 // r = { ym, group:'tech'|'asst', overwrite:true = จัดใหม่ทุกวันหลังวันแรก / false = เติมเฉพาะวันที่ยังว่าง }
 function shiftAutoFill(pin, r) {
@@ -639,7 +641,8 @@ function shiftAutoFill(pin, r) {
       same: (a, b) => { const x = shCanon_(a, map, pn); return !!x && x === shCanon_(b, map, pn); } };
     // คอลัมน์ที่วน = ทุกคอลัมน์ ยกเว้นคนอยู่ประจำ
     const rot = [];
-    for (let c = 0; c < W; c++) if (!shFixedP_(ctx, base[c], posts[c])) rot.push(c);
+    const keep = shCfg_().keepCols;
+    for (let c = 0; c < W; c++) if (!shFixedP_(ctx, base[c], posts[c]) && !(keep.some(x => posts[c].toLowerCase().indexOf(x.toLowerCase()) >= 0) && !ctx.ex.some(x => posts[c].toLowerCase().indexOf(x.toLowerCase()) >= 0))) rot.push(c);   // คอลัมน์ "แทน …" วนเสมอ
     const startIdx = src ? work.indexOf(src) + 1 : 0;
     let filled = 0, fixed = 0;
     const left = [];
