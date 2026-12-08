@@ -48,6 +48,7 @@ const SH_GROUPS = {
 const SH_CFG = 'ตั้งค่า';
 const SH_CFG_DEF = [
   ['far', 'จุดไกล', 'IR, IVR, ตะพง, เนินพระ, เกาะหวาย, ห้อง 2, X-Ray 2', 'คอลัมน์ที่มีคำเหล่านี้ = จุดที่คนอยู่เวรเที่ยงไม่ควรไปอยู่ (เว็บเตือน)'],
+  ['noFar', 'คนที่ไม่อยู่จุดไกล', '', 'ชื่อตามตาราง คั่นด้วยจุลภาค · ถ้าถูกจัดไปจุดไกล เว็บจะเตือนและเสนอให้สลับกับคนในช่อง "แทน"'],
   ['farExcept', 'จุดไกล: ยกเว้นคอลัมน์ที่มีคำ', 'แทน', 'เช่น "แทน 3 (แทน IVR)" มีคำว่า IVR แต่ไม่นับเป็นจุดไกล'],
   ['amCols', 'คนแทนช่วงลงเวรดึก: คอลัมน์ที่มีคำ', 'แทน', 'คนที่อยู่คอลัมน์เหล่านี้จะขึ้นเป็นตัวเลือกคนแทนช่วงลงเวรดึก'],
   ['pmCols', 'คนแทนช่วงลงเวรบ่าย: คอลัมน์ที่มีคำ', 'Flu, ชนกนาถ, แทน', 'คนที่อยู่คอลัมน์เหล่านี้จะขึ้นเป็นตัวเลือกคนแทนช่วงลงเวรบ่าย'],
@@ -84,7 +85,7 @@ function shCfg_() {
   const list = v => String(v || '').split(/[,，\n]/).map(x => x.trim()).filter(Boolean);
   const c = {};
   SH_CFG_DEF.forEach(d => { c[d[0]] = (d[1] in have && have[d[1]] !== '') ? have[d[1]] : d[2]; });
-  ['far', 'farExcept', 'amCols', 'pmCols', 'asstAmCols', 'asstPmCols', 'leaveCols'].forEach(k => { c[k] = list(c[k]); });
+  ['far', 'noFar', 'farExcept', 'amCols', 'pmCols', 'asstAmCols', 'asstPmCols', 'leaveCols'].forEach(k => { c[k] = list(c[k]); });
   c.n = Math.min(6, Math.max(1, parseInt(c.n, 10) || 3));
   return (_shCfg = c);
 }
