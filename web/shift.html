@@ -771,7 +771,9 @@ function cellDetail(n, d, col){
     out.push('<span class="b">ลา ('+esc(TY[lv.type]||'ลา')+')</span>'+
       '<div class="resp'+(sb?' set':'')+'">'+(!sb ? '<span class="sb-no">ยังไม่มีคนแทน</span> — แตะชื่อด้านล่าง' : (sb === NO ? '<b>ไม่ต้องแทน</b>' : 'คนแทน: <b>'+esc(sb)+'</b>'))+(sb?' <button class="x" onclick="leaveCover('+li+',\'\')">ล้าง</button>':'')+'</div>'+leaveCandHtml(lv, li, sb)); }
   if (fixedP(n, p)) out.push('<span class="m">📌 อยู่ประจำจุดนี้ทั้งเดือน ไม่ย้าย</span>');
-  if (same(du[g], n)) out.push('🔔 อยู่เวรเที่ยงวันนี้');
+  // กดชื่อแล้วบอกว่าอยู่เวรเที่ยงวันนี้ได้
+  if (same(du[g], n)) out.push('🔔 อยู่เวรเที่ยงวันนี้ <button class="x" onclick="setDuty('+d+',\'\')">ยกเลิก</button>');
+  else if (!lv && !rowEmpty(d, g)) out.push('<button class="chip" onclick="setDuty('+d+',P1.name)">🔔 อยู่เวรเที่ยงวันนี้'+(real(du[g]) ? '<small>แทน '+esc(du[g])+'</small>' : '<small>ยังไม่มีคนอยู่เวรเที่ยง'+ROLE[g]+'</small>')+'</button>');
   const gone = !lv ? goneTo(n, d, g) : [];
   if (gone.length) { const sb = chainSub(n, d), call = v => 'setCover('+d+',\''+esc(n)+'\','+v+')';
     out.push('<b>ไปแทน</b> '+esc(gone.join(' · '))+' — จุด '+esc(p)+' ต้องมีคนดู'+
@@ -814,6 +816,13 @@ function tapDuty(r, d){
   if (!real(n)) { toast('วันนี้ไม่มีชื่อเวร'); return; }
   if (Q1 && Q1.role===r) { Q2 = { role:r, day:d, name:n }; renderGrid(); return goSwapDuty(); }
   Q1 = { role:r, day:d, name:n }; Q2 = null; $('giveSel').value = ''; renderGrid(); renderSheet();
+}
+function setDuty(d, name){
+  const g = grp, cur = dutyOf(d)[g];
+  const f = name ? postsOf(name, d, g).filter(x => { const h = ruleHit(name, d, x.i, g, true); return h && /เวรเที่ยง/.test(h.when); }) : [];
+  askPin(name ? name+' อยู่เวรเที่ยง'+ROLE[g]+' วันที่ '+d : 'ยกเลิกเวรเที่ยง '+cur+' วันที่ '+d,
+    (name && real(cur) ? 'แทน '+cur+' · ' : '')+(f.length ? '⚠ วันนี้อยู่ '+f.map(x=>x.p).join(', ')+' (ผิดเงื่อนไขเวรเที่ยง) · ' : '')+'ใส่รหัสพนักงาน 4 หลัก',
+    pin => api('dutySet', pin, { ym, role:g, day:d, name }).then(s => { setData(s); toast('บันทึกแล้ว ✓'); }));
 }
 function goSwapDuty(){
   const r = checkDuty();

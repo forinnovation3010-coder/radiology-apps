@@ -526,6 +526,20 @@ function reliefSet(pin, r) {
   });
 }
 
+// ตั้งคนอยู่เวรเที่ยงวันนั้น (กดจากชื่อในตารางงาน)  r = { ym, role:'tech'|'asst', day, name (ว่าง = ล้าง) }
+function dutySet(pin, r) {
+  const u = shWho_(pin), M = shYm_(r && r.ym), role = r.role;
+  if (!SH_ROLES[role]) throw new Error('ไม่รู้จักเวร: ' + role);
+  return shLock_(() => {
+    const D = shReadDuty_(M, true);
+    if (!(r.day >= 1 && r.day <= M.days) || !D.rowOf[r.day]) throw new Error('เลือกวันไม่ถูกต้อง');
+    const name = cleanStr_(r.name), old = D.list[r.day - 1][role];
+    D.sh.getRange(D.rowOf[r.day], D.col[role]).setNumberFormat('@').setValue(name);
+    shLogWrite_(M, u.name, '[เวรเที่ยง' + SH_ROLES[role] + '] วันที่ ' + r.day + ': ' + (name || 'ล้าง') + (old ? ' (เดิม ' + old + ')' : ''));
+    return shiftGetMonth(M.ym);
+  });
+}
+
 // ระบุคนแทนคนลา  r = { date:'YYYY-MM-DD', leaver:'ชื่อคนลา (ตามใบลา)', name:'คนแทน' (ว่าง = ล้าง) }
 // รหัสผ่าน: ของคนแทน หรือคนลา (หรือผู้ดูแล)
 function leaveCoverSet(pin, r) {
