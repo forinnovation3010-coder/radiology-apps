@@ -11,7 +11,7 @@
  *        แลกได้เฉพาะวันเดียวกัน (สลับจุดงาน) เพราะทุกคนต้องมีชื่อทุกวัน
  *   📗 "เวรเที่ยง ธ.ค. 2569"   วันที่ | เทค | ผู้ช่วย | ลงเวรดึก 1–3 + แทนลงเวรดึก 1–3 | ลงเวรบ่าย 1–3 + แทนลงเวรบ่าย 1–3 (+ ของผู้ช่วย)
  *        เวรเที่ยงแลกข้ามวันได้ หรือยกเวรให้คนอื่น
- *        คนที่อยู่เวรเที่ยงวันไหน ไม่ควรอยู่ IR / ตะพง / เนินพระ / เกาะหวาย / ห้อง 2 วันนั้น (เว็บเตือน)
+ *        กฎว่าใครห้ามอยู่จุดไหน (เช่นวันที่อยู่เวรเที่ยง) อยู่ในแท็บ "เงื่อนไข"
  *        ลงเวรดึก 1–3 (08:30–10:00) = คนลงเวรดึก 3 คน · แทนลงเวรดึก = คนดูจุดงานแทน (ช่อง "แทน") หรือ "ไม่ต้องแทน"
  *          ถ้าคนลงเวรอยู่เวรเที่ยงวันนั้นด้วย ให้แทนถึง 11:00
  *        ลงเวรบ่าย 1–3 (15:00–16:30) = คนลงเวรบ่าย 3 คน · แทนลงเวรบ่าย = คนดูจุดงานแทน (Flu / ชนกนาถ / ช่อง "แทน") หรือ "ไม่ต้องแทน"
@@ -19,7 +19,7 @@
  *   📗 "จับคู่ชื่อ"   ชื่อในตาราง | ชื่อ-สกุลในระบบใบลา  (ใช้เชื่อมวันลากับชื่อในตาราง)
  *        ชื่อใหม่ที่เจอในตาราง ระบบเติมคอลัมน์ A ให้เอง
  *   📗 "ประวัติแลกเวร"  ใครแลกกับใคร เมื่อไร
- *   📗 "ไม่อยู่จุดไกล"  แยกแต่ละจุด: จุด | ชื่อคนที่ไม่ไปจุดนี้ → เว็บเตือนและเสนอสลับกับคนช่อง "แทน"
+ *   📗 "เงื่อนไข"  ใคร | จุด | เมื่อไร | วิธีแก้  (เช่น คนอยู่เวรเที่ยงห้ามอยู่จุดไกล, ใครไม่ไปจุดไหน) → เว็บเตือน / เสนอสลับกับช่อง "แทน" / ห้ามสลับเข้า
  *   📗 "ตั้งค่า"  จุดไกล · คอลัมน์ที่เป็นคนแทนแต่ละช่วง · เวลาช่วงลงเวร/ขึ้นเวร · จำนวนคนต่อช่วง (แก้ในชีตได้เอง)
  * ยืนยันการแลก/การรับแทน: ไม่ต้องเข้าสู่ระบบ แค่ใส่รหัสพนักงาน (รหัสเดียวกันทั้งหน่วย ใช้ร่วมกับระบบใบลา)
  * วันลาดึงจากระบบใบลา · "ผู้ปฏิบัติหน้าที่แทน" ในใบลา = คนที่ต้องไปแทน
@@ -48,8 +48,7 @@ const SH_GROUPS = {
 // ระบบดูจาก "คำที่อยู่ในชื่อคอลัมน์" ของตารางงาน (ไม่สนตัวพิมพ์เล็ก/ใหญ่)
 const SH_CFG = 'ตั้งค่า';
 const SH_CFG_DEF = [
-  ['far', 'จุดไกล', 'IR, IVR, ตะพง, เนินพระ, เกาะหวาย, ห้อง 2, X-Ray 2', 'คอลัมน์ที่มีคำเหล่านี้ = จุดที่คนอยู่เวรเที่ยงไม่ควรไปอยู่ (เว็บเตือน)'],
-  ['farExcept', 'จุดไกล: ยกเว้นคอลัมน์ที่มีคำ', 'แทน', 'เช่น "แทน 3 (แทน IVR)" มีคำว่า IVR แต่ไม่นับเป็นจุดไกล'],
+  ['farExcept', 'เงื่อนไข: ยกเว้นคอลัมน์ที่มีคำ', 'แทน', 'เช่น "แทน 3 (แทน IVR)" มีคำว่า IVR แต่กฎในแท็บเงื่อนไขไม่นับคอลัมน์นี้'],
   ['amCols', 'คนแทนช่วงลงเวรดึก: คอลัมน์ที่มีคำ', 'แทน', 'คนที่อยู่คอลัมน์เหล่านี้จะขึ้นเป็นตัวเลือกคนแทนช่วงลงเวรดึก'],
   ['pmCols', 'คนแทนช่วงลงเวรบ่าย: คอลัมน์ที่มีคำ', 'Flu, ชนกนาถ, แทน', 'คนที่อยู่คอลัมน์เหล่านี้จะขึ้นเป็นตัวเลือกคนแทนช่วงลงเวรบ่าย'],
   ['asstAmCols', 'ผู้ช่วย · คนแทนช่วงลงเวรดึก: คอลัมน์ที่มีคำ', 'แทน', 'ตารางงานผู้ช่วย: คนที่อยู่คอลัมน์เหล่านี้เป็นตัวเลือกคนแทนช่วงลงเวรดึก'],
@@ -85,33 +84,50 @@ function shCfg_() {
   const list = v => String(v || '').split(/[,，\n]/).map(x => x.trim()).filter(Boolean);
   const c = {};
   SH_CFG_DEF.forEach(d => { c[d[0]] = (d[1] in have && have[d[1]] !== '') ? have[d[1]] : d[2]; });
-  ['far', 'farExcept', 'amCols', 'pmCols', 'asstAmCols', 'asstPmCols', 'leaveCols'].forEach(k => { c[k] = list(c[k]); });
+  ['farExcept', 'amCols', 'pmCols', 'asstAmCols', 'asstPmCols', 'leaveCols'].forEach(k => { c[k] = list(c[k]); });
   c.n = Math.min(6, Math.max(1, parseInt(c.n, 10) || 3));
   return (_shCfg = c);
 }
-// ---------- แท็บ "ไม่อยู่จุดไกล" (แยกแต่ละจุด) ----------
-// คอลัมน์ A = จุด (คำในชื่อคอลัมน์ตารางงาน, หลายคำคั่นด้วย / เช่น IR / IVR), B = ชื่อคนที่ไม่ไปจุดนี้ (คั่นด้วยจุลภาค)
-const SH_NOFAR = 'ไม่อยู่จุดไกล';
-const SH_NOFAR_DEF = ['ตะพง', 'เนินพระ', 'เกาะหวาย', 'IR / IVR', 'ห้อง 2 / X-Ray 2'];
-function shNoFar_() {
+// ---------- แท็บ "เงื่อนไข" (1 แถว = 1 กฎ · แก้ในชีตได้เอง) ----------
+// ใคร     : ชื่อตามตาราง คั่นด้วยจุลภาค หรือ ทุกคน / เทค / ผู้ช่วย  (ว่าง = ยังไม่ใช้กฎนี้)
+// จุด     : คำในชื่อคอลัมน์ตารางงาน คั่นด้วยจุลภาค หรือ /  (คอลัมน์ที่มีคำในแถว "ยกเว้นคอลัมน์ที่มีคำ" ของแท็บตั้งค่า ไม่นับ)
+// เมื่อไร  : ทุกวัน / วันที่อยู่เวรเที่ยง / วันที่ลงเวรดึก / วันที่ลงเวรบ่าย
+// วิธีแก้  : เตือนอย่างเดียว / สลับกับช่องแทน / ห้ามสลับเข้า
+const SH_RULES = 'เงื่อนไข';
+const SH_RULE_WHEN = ['ทุกวัน', 'วันที่อยู่เวรเที่ยง', 'วันที่ลงเวรดึก', 'วันที่ลงเวรบ่าย'];
+const SH_RULE_ACT = ['เตือนอย่างเดียว', 'สลับกับช่องแทน', 'ห้ามสลับเข้า'];
+const SH_RULE_DEF = [
+  ['ทุกคน', 'ตะพง, เนินพระ, เกาะหวาย, IR, IVR, ห้อง 2, X-Ray 2', 'วันที่อยู่เวรเที่ยง', 'สลับกับช่องแทน', 'คนอยู่เวรเที่ยงไม่ควรอยู่จุดไกล'],
+  ['', 'ตะพง', 'ทุกวัน', 'สลับกับช่องแทน', 'ใส่ชื่อคนที่ไม่ไปตะพง ในช่อง "ใคร"'],
+  ['', 'เนินพระ', 'ทุกวัน', 'สลับกับช่องแทน', 'ใส่ชื่อคนที่ไม่ไปเนินพระ'],
+  ['', 'เกาะหวาย', 'ทุกวัน', 'สลับกับช่องแทน', 'ใส่ชื่อคนที่ไม่ไปเกาะหวาย'],
+  ['', 'IR, IVR', 'ทุกวัน', 'สลับกับช่องแทน', 'ใส่ชื่อคนที่ไม่ไป IR'],
+  ['', 'ห้อง 2, X-Ray 2', 'ทุกวัน', 'สลับกับช่องแทน', 'ใส่ชื่อคนที่ไม่ไปห้อง 2']
+];
+function shRules_() {
   const ss = shSS_();
-  let sh = ss.getSheetByName(SH_NOFAR);
+  let sh = ss.getSheetByName(SH_RULES);
   if (!sh) sh = shLock_(() => {
-    let t = ss.getSheetByName(SH_NOFAR);
+    let t = ss.getSheetByName(SH_RULES);
     if (t) return t;
-    t = ss.insertSheet(SH_NOFAR);
-    t.getRange('A:B').setNumberFormat('@');
-    t.getRange(1, 1, 1, 2).setValues([['จุด (คำในชื่อคอลัมน์ · หลายคำคั่นด้วย /)', 'ชื่อคนที่ไม่ไปจุดนี้ (ชื่อตามตาราง คั่นด้วยจุลภาค)']]).setFontWeight('bold').setBackground('#efe7ff');
-    t.getRange(2, 1, SH_NOFAR_DEF.length, 1).setValues(SH_NOFAR_DEF.map(x => [x]));
-    t.setFrozenRows(1); t.setColumnWidth(1, 260); t.setColumnWidth(2, 420);
+    t = ss.insertSheet(SH_RULES);
+    t.getRange('A:E').setNumberFormat('@');
+    t.getRange(1, 1, 1, 5).setValues([['ใคร (ชื่อ คั่นด้วย , หรือ ทุกคน/เทค/ผู้ช่วย)', 'จุด (คำในชื่อคอลัมน์ คั่นด้วย ,)', 'เมื่อไร', 'วิธีแก้', 'หมายเหตุ']])
+      .setFontWeight('bold').setBackground('#efe7ff').setWrap(true);
+    t.getRange(2, 1, SH_RULE_DEF.length, 5).setValues(SH_RULE_DEF);
+    t.getRange(2, 3, 200, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(SH_RULE_WHEN, true).build());
+    t.getRange(2, 4, 200, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(SH_RULE_ACT, true).build());
+    t.setFrozenRows(1); t.setColumnWidth(1, 260); t.setColumnWidth(2, 300); t.setColumnWidth(3, 150); t.setColumnWidth(4, 150); t.setColumnWidth(5, 260);
     return t;
   });
   const n = sh.getLastRow() - 1;
   if (n < 1) return [];
-  const list = v => String(v || '').split(/[,，\n]/).map(x => x.trim()).filter(Boolean);
-  return sh.getRange(2, 1, n, 2).getDisplayValues()
-    .map(r => ({ w: String(r[0] || '').split('/').map(x => x.trim()).filter(Boolean), names: list(r[1]) }))
-    .filter(x => x.w.length && x.names.length);
+  const list = v => String(v || '').split(/[,，\n\/]/).map(x => x.trim()).filter(Boolean);
+  return sh.getRange(2, 1, n, 4).getDisplayValues().map(r => {
+    const who = list(r[0]);
+    return { who, all: who.includes('ทุกคน'), grp: who.includes('เทค') ? 'tech' : (who.includes('ผู้ช่วย') ? 'asst' : ''),
+      w: list(r[1]), when: cleanStr_(r[2]) || 'ทุกวัน', act: cleanStr_(r[3]) || 'เตือนอย่างเดียว' };
+  }).filter(x => x.who.length && x.w.length);
 }
 
 // คอลัมน์ในแท็บเวรเที่ยง (หาจากคำในหัวตาราง) — จำนวนคนลงเวร/ขึ้นเวรตามแท็บตั้งค่า
@@ -399,7 +415,7 @@ function shiftGetMonth(ym) {
   out.map = shReadMap_();
   shMapAdd_(Object.keys(names), out.map);
   out.people = peopleFull_().map(p => p.name).filter(Boolean);
-  out.cfg = Object.assign({}, shCfg_(), { noFar: shNoFar_() });
+  out.cfg = Object.assign({}, shCfg_(), { rules: shRules_() });
   out.leaves = shLeaves_(M);
   out.covers = shReadCovers_(M);
   out.hol = shHol_();
