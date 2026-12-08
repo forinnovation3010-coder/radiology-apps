@@ -15,7 +15,7 @@
  *        ลงเวรดึก 1–3 (08:30–10:00) = คนลงเวรดึก 3 คน · แทนลงเวรดึก = คนดูจุดงานแทน (ช่อง "แทน") หรือ "ไม่ต้องแทน"
  *          ถ้าคนลงเวรอยู่เวรเที่ยงวันนั้นด้วย ให้แทนถึง 11:00
  *        ลงเวรบ่าย 1–3 (15:00–16:30) = คนลงเวรบ่าย 3 คน · แทนลงเวรบ่าย = คนดูจุดงานแทน (Flu / ชนกนาถ / ช่อง "แทน") หรือ "ไม่ต้องแทน"
- *   📗 "แทนคนลา"   วันที่ | คนลา | คนแทน | ยืนยันโดย   (ระบุคนแทนจากเว็บ ใช้แทนช่อง "ผู้ปฏิบัติหน้าที่แทน" ในใบลา)
+ *   📗 "แทนคนลา"   วันที่ | คนที่ต้องมีคนแทน | คนแทน | ยืนยันโดย   (คนลา หรือคนที่ไปแทนคนอื่นแล้วจุดตัวเองว่าง · ใช้แทนช่อง "ผู้ปฏิบัติหน้าที่แทน" ในใบลา)
  *   📗 "จับคู่ชื่อ"   ชื่อในตาราง | ชื่อ-สกุลในระบบใบลา  (ใช้เชื่อมวันลากับชื่อในตาราง)
  *        ชื่อใหม่ที่เจอในตาราง ระบบเติมคอลัมน์ A ให้เอง
  *   📗 "ประวัติแลกเวร"  ใครแลกกับใคร เมื่อไร
@@ -92,10 +92,11 @@ function shCfg_() {
 // ใคร     : ชื่อตามตาราง คั่นด้วยจุลภาค หรือ ทุกคน / เทค / ผู้ช่วย  (ว่าง = ยังไม่ใช้กฎนี้)
 // จุด     : คำในชื่อคอลัมน์ตารางงาน คั่นด้วยจุลภาค หรือ /  (คอลัมน์ที่มีคำในแถว "ยกเว้นคอลัมน์ที่มีคำ" ของแท็บตั้งค่า ไม่นับ)
 // เมื่อไร  : ทุกวัน / วันที่อยู่เวรเที่ยง / วันที่ลงเวรดึก / วันที่ลงเวรบ่าย
-// วิธีแก้  : เตือนอย่างเดียว / สลับกับช่องแทน / ห้ามสลับเข้า
+// วิธีแก้  : เตือนอย่างเดียว / สลับกับช่องแทน / ห้ามสลับเข้า / อยู่ประจำ ห้ามย้าย (จุดเว้นว่างได้ = อยู่จุดเดิมตลอด ไม่ถูกสลับ ไม่ถูกเลือกไปแทน)
+// ทุกช่องเป็นตัวเลือก (เมนู) · 1 แถว = 1 คน (หรือ ทุกคน/เทค/ผู้ช่วย) · เพิ่มแถวได้
 const SH_RULES = 'เงื่อนไข';
 const SH_RULE_WHEN = ['ทุกวัน', 'วันที่อยู่เวรเที่ยง', 'วันที่ลงเวรดึก', 'วันที่ลงเวรบ่าย'];
-const SH_RULE_ACT = ['เตือนอย่างเดียว', 'สลับกับช่องแทน', 'ห้ามสลับเข้า'];
+const SH_RULE_ACT = ['เตือนอย่างเดียว', 'สลับกับช่องแทน', 'ห้ามสลับเข้า', 'อยู่ประจำ ห้ามย้าย'];
 const SH_RULE_DEF = [
   ['ทุกคน', 'ตะพง, เนินพระ, เกาะหวาย, IR, IVR, ห้อง 2, X-Ray 2', 'วันที่อยู่เวรเที่ยง', 'สลับกับช่องแทน', 'คนอยู่เวรเที่ยงไม่ควรอยู่จุดไกล'],
   ['', 'ตะพง', 'ทุกวัน', 'สลับกับช่องแทน', 'ใส่ชื่อคนที่ไม่ไปตะพง ในช่อง "ใคร"'],
@@ -127,7 +128,25 @@ function shRules_() {
     const who = list(r[0]);
     return { who, all: who.includes('ทุกคน'), grp: who.includes('เทค') ? 'tech' : (who.includes('ผู้ช่วย') ? 'asst' : ''),
       w: list(r[1]), when: cleanStr_(r[2]) || 'ทุกวัน', act: cleanStr_(r[3]) || 'เตือนอย่างเดียว' };
-  }).filter(x => x.who.length && x.w.length);
+  }).filter(x => x.who.length && (x.w.length || x.act === 'อยู่ประจำ ห้ามย้าย'));
+}
+// อัปเดตตัวเลือก (เมนู) ในแท็บเงื่อนไข: ชื่อคน / จุดงาน จากตารางเดือนนี้ — ทำเฉพาะตอนรายชื่อเปลี่ยน
+function shRuleMenus_(names, posts) {
+  try {
+    const who = ['ทุกคน', 'เทค', 'ผู้ช่วย'].concat(names.filter(n => n && n !== '/').sort()).slice(0, 480);
+    const where = posts.filter((p, i, a) => p && a.indexOf(p) === i).slice(0, 480);
+    const sig = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, who.join('|') + '#' + where.join('|')));
+    const P = PropertiesService.getScriptProperties();
+    if (P.getProperty('SH_RULE_SIG') === sig) return;
+    const sh = shSS_().getSheetByName(SH_RULES);
+    if (!sh) return;
+    const dv = list => SpreadsheetApp.newDataValidation().requireValueInList(list, true).setAllowInvalid(true).build();
+    sh.getRange(2, 1, 200, 1).setDataValidation(dv(who));
+    if (where.length) sh.getRange(2, 2, 200, 1).setDataValidation(dv(where));
+    sh.getRange(2, 3, 200, 1).setDataValidation(dv(SH_RULE_WHEN));
+    sh.getRange(2, 4, 200, 1).setDataValidation(dv(SH_RULE_ACT));
+    P.setProperty('SH_RULE_SIG', sig);
+  } catch (e) {}
 }
 
 // คอลัมน์ในแท็บเวรเที่ยง (หาจากคำในหัวตาราง) — จำนวนคนลงเวร/ขึ้นเวรตามแท็บตั้งค่า
@@ -416,6 +435,7 @@ function shiftGetMonth(ym) {
   shMapAdd_(Object.keys(names), out.map);
   out.people = peopleFull_().map(p => p.name).filter(Boolean);
   out.cfg = Object.assign({}, shCfg_(), { rules: shRules_() });
+  shRuleMenus_(Object.keys(names), out.groups.tech.posts.concat(out.groups.asst.posts));
   out.leaves = shLeaves_(M);
   out.covers = shReadCovers_(M);
   out.hol = shHol_();
@@ -519,7 +539,7 @@ function leaveCoverSet(pin, r) {
     const u = shWho_(pin);
     if (!row) row = sh.getLastRow() + 1;
     sh.getRange(row, 1, 1, 4).setNumberFormat('@').setValues([[date, leaver, name, u.name]]);
-    shLogWrite_(M, u.name, '[แทนคนลา] วันที่ ' + (+date.slice(8)) + ': ' + (name === SH_NO_COVER ? leaver + ' ไม่ต้องแทน' : name ? name + ' แทน ' + leaver : 'ล้างคนแทน ' + leaver) + (old ? ' (เดิม ' + old + ')' : ''));
+    shLogWrite_(M, u.name, '[คนแทน] วันที่ ' + (+date.slice(8)) + ': ' + (name === SH_NO_COVER ? leaver + ' ไม่ต้องแทน' : name ? name + ' แทน ' + leaver : 'ล้างคนแทน ' + leaver) + (old ? ' (เดิม ' + old + ')' : ''));
     return shiftGetMonth(M.ym);
   });
 }

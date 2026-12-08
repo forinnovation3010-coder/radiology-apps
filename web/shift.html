@@ -435,6 +435,7 @@ function subOf(l, d){ const k = key(d)+'|'+l.name; return (D.covers && k in D.co
 function busy(n, d){
   const o = [], du = dutyOf(d);
   leavesOn(d).forEach(l => { if (same(subOf(l,d), n)) o.push('แทน '+dn(l.name)+' (ลา)'); });
+  Object.keys(D.covers||{}).forEach(k => { const [dt, who] = k.split('|'); if (dt === key(d) && !leaveOf(who, d) && same(D.covers[k], n)) o.push('แทน '+dn(who)); });
   ['','x'].forEach(x => ['am','pm'].forEach(s => { for (let i=1;i<=N;i++) if (same(du[x+s+i], n)) o.push((s==='am'?'แทนลงเวรดึก ':'แทนลงเวรบ่าย ')+dn(du[x+s+i+'W'])); }));
   if (same(du.tech, n) || same(du.asst, n)) o.push('อยู่เวรเที่ยง');
   return o;
@@ -462,6 +463,7 @@ function ruleHit(n, d, col, g, asDuty){
   g = g||grp; const p = D.groups[g].posts[col];
   if (!real(n) || !p || FAR_EX.test(p)) return null;
   for (const r of RULES) {
+    if (r.act === 'อยู่ประจำ ห้ามย้าย') continue;
     if (!(r.all || r.grp === g || r.who.some(m => same(m, n)))) continue;
     const w = r.w.find(x => p.toLowerCase().indexOf(String(x).toLowerCase()) >= 0);
     if (!w || !whenOk(r.when, n, d, g, asDuty)) continue;
@@ -469,6 +471,13 @@ function ruleHit(n, d, col, g, asDuty){
   }
   return null;
 }
+// คนที่อยู่ประจำจุดเดิม ไม่ย้าย (กฎ "อยู่ประจำ ห้ามย้าย") — ไม่ถูกสลับ ไม่ถูกเลือกไปแทน
+function fixedP(n, p){
+  if (!real(n)) return false;
+  return RULES.some(r => r.act === 'อยู่ประจำ ห้ามย้าย' && r.who.some(m => same(m, n)) &&
+    (!r.w.length || !p || r.w.some(x => String(p).toLowerCase().indexOf(String(x).toLowerCase()) >= 0)));
+}
+const fixedAny = n => fixedP(n, '');
 const clash = (n,d,col,g) => { const h = ruleHit(n,d,col,g); return !!h && /เวรเที่ยง/.test(h.when); };
 // ถ้าคนนี้อยู่เวรเที่ยงวันนั้น จะผิดกฎที่จุดไหนบ้าง
 const farOn = (n,d,g) => postsOf(n,d,g).filter(x => { const h = ruleHit(n,d,x.i,g,true); return h && /เวรเที่ยง/.test(h.when); });
@@ -479,7 +488,7 @@ const badAt = (n,d,col,g) => { const h = ruleHit(n,d,col,g); return h ? h.text :
 function swapCands(d, col, g){
   g = g||grp; const gg = D.groups[g], out = [];
   gg.posts.forEach((p,i) => { const n = gg.grid[d-1][i];
-    if (i !== col && /แทน/.test(p) && real(n) && !leaveOf(n,d) && !ruleHit(n, d, col, g)) out.push({ n, p, i }); });
+    if (i !== col && /แทน/.test(p) && real(n) && !leaveOf(n,d) && !fixedP(n, p) && !ruleHit(n, d, col, g)) out.push({ n, p, i }); });
   return out;
 }
 
@@ -533,7 +542,8 @@ function renderDay(){
   if (far.length) al.push('<div class="cover" style="background:#ffe9d2"><small>⚠ ชนเวร</small><span>'+far.map(x => esc(x.n)+' อยู่เวรเที่ยงแต่อยู่ '+esc(x.f.map(y=>y.p).join(', '))).join('<br>')+' — ควรแลกจุดงาน</span></div>');
   const nf = []; ['tech','asst'].forEach(g => D.groups[g].posts.forEach((p,i) => { const n = D.groups[g].grid[day-1][i], h = real(n) && !leaveOf(n,day) && ruleHit(n,day,i,g); if (h && !/เวรเที่ยง/.test(h.when)) nf.push(esc(n)+' ('+esc(h.text)+')'); }));
   if (nf.length) al.push('<div class="cover" style="background:#ffe9d2"><small>⚠ ผิดเงื่อนไข</small><span>'+nf.join(', ')+' — แตะชื่อในตารางงานเพื่อสลับกับคนช่องแทน</span></div>');
-  const miss = lvs.filter(l => !subOf(l, day) && (postsOf(l.name, day, 'tech').length || postsOf(l.name, day, 'asst').length)).length + openSlots(day);
+  let chain = 0; ['tech','asst'].forEach(g => D.groups[g].grid[day-1].forEach(n => { if (real(n) && !leaveOf(n,day) && goneTo(n,day,g).length && !chainSub(n,day)) chain++; }));
+  const miss = lvs.filter(l => !subOf(l, day) && (postsOf(l.name, day, 'tech').length || postsOf(l.name, day, 'asst').length)).length + openSlots(day) + chain;
   if (miss) al.push('<div class="info">ยังไม่มีคนแทน <b>'+miss+'</b> รายการ'+word+' — ดูด้านล่าง</div>');
   $('alertBox').innerHTML = al.join('');
   // ใครรับผิดชอบแทน (เทค)
@@ -570,7 +580,7 @@ const KP = g => g === 'asst' ? 'x' : '';   // key ช่องลงเวร/�
 function candidates(d, re, except, gk){
   const out = [], g = D.groups[gk || 'tech'];
   g.posts.forEach((p,i) => { const n = g.grid[d-1][i];
-    if (re.test(p) && real(n) && !leaveOf(n,d) && !same(n, except) && !out.some(x=>same(x.n,n))) out.push({ n, p }); });
+    if (re.test(p) && real(n) && !leaveOf(n,d) && !same(n, except) && !fixedP(n, p) && !out.some(x=>same(x.n,n))) out.push({ n, p }); });
   return out;
 }
 // ลงเวรดึก (เช้า) / ขึ้นเวรบ่าย (เย็น) ช่วงละ 3 คน · คนลงเวรที่อยู่เวรเที่ยงด้วย ให้แทนถึง 11:00
@@ -638,14 +648,27 @@ function relief(d, s, i, name, g){
     pin => api('reliefSet', pin, { ym, day:d, group:g, slot:s, i, field:'cover', name, other:who }).then(r => { setData(r); toast('บันทึกแล้ว ✓'); }));
 }
 // คนที่แทนคนลาได้: ปุ่มสำหรับคนในช่อง "แทน" (กลุ่มเดียวกับคนลา) + รายการเลือกคนอื่นที่ทำงานวันนั้น
-function leaveCandHtml(l, li, sb){
-  const d = day, g = postsOf(l.name, d, 'asst').length ? 'asst' : 'tech', gg = D.groups[g], main = [], other = [];
+function leaveCandHtml(l, li, sb){ return coverCandHtml(l.name, day, sb, v => 'leaveCover('+li+','+v+')'); }
+// ปุ่มเลือกคนแทน (คนลา หรือคนที่ไปแทนคนอื่นแล้วจุดตัวเองว่าง) · call(v) = คำสั่ง onclick
+function coverCandHtml(person, d, sb, call){
+  const g = postsOf(person, d, 'asst').length ? 'asst' : 'tech', gg = D.groups[g], main = [], other = [];
   gg.posts.forEach((p,i) => { const n = gg.grid[d-1][i];
-    if (!real(n) || leaveOf(n,d) || same(n, l.name) || main.concat(other).some(x=>same(x.n,n))) return;
+    if (!real(n) || leaveOf(n,d) || same(n, person) || fixedP(n, p) || main.concat(other).some(x=>same(x.n,n))) return;
     (LEAVE_RE.test(p) ? main : other).push({ n, p }); });
-  return '<div class="chips">'+main.map(x => chip(x.n, x.p, d, same(x.n, sb), 'leaveCover('+li+',\''+esc(x.n)+'\')')).join('')+noChip(sb===NO, 'leaveCover('+li+',NO)')+'</div>'+
-    (other.length ? '<select style="margin-top:6px;font-size:14px" aria-label="เลือกคนอื่น" onchange="if(this.value)leaveCover('+li+',this.value)"><option value="">คนอื่น…</option>'+
+  return '<div class="chips">'+main.map(x => chip(x.n, x.p, d, same(x.n, sb), call("'"+esc(x.n)+"'"))).join('')+noChip(sb===NO, call('NO'))+'</div>'+
+    (other.length ? '<select style="margin-top:6px;font-size:14px" aria-label="เลือกคนอื่น" onchange="if(this.value)'+call('this.value')+'"><option value="">คนอื่น…</option>'+
       other.map(x => { const b = busy(x.n, d); return '<option value="'+esc(x.n)+'">'+esc(x.n)+' · '+esc(x.p)+(b.length?' · ⚠ '+esc(b.join(', ')):'')+'</option>'; }).join('')+'</select>' : '');
+}
+// คนที่ไม่ได้อยู่ช่อง "แทน" แต่ไปแทนคนอื่น → จุดของตัวเองต้องหาคนแทน
+function goneTo(n, d, g){ const ps = postsOf(n, d, g); if (!ps.length || ps.some(x => /แทน/.test(x.p))) return []; return coversDetail(n, d); }
+const chainSub = (n, d) => { const k = key(d)+'|'+n; return (D.covers && k in D.covers) ? D.covers[k] : ''; };
+function setCover(d, person, name){
+  const cur = chainSub(person, d);
+  if (name && name === cur) return;
+  const b = name && name !== NO ? busy(name, d) : [];
+  askPin(name === NO ? dn(person)+' — ไม่ต้องหาคนแทน' : name ? name+' แทน '+dn(person)+' วันที่ '+d : 'ล้างคนแทน '+dn(person),
+    (b.length ? '⚠ '+name+' '+b.join(', ')+' · ' : '')+'ใส่รหัสพนักงาน 4 หลัก',
+    pin => api('leaveCoverSet', pin, { date:key(d), leaver:person, name }).then(r => { setData(r); toast('บันทึกแล้ว ✓'); }));
 }
 function leaveCover(i, name){
   const l = leavesOn(day)[i], cur = subOf(l, day);
@@ -677,7 +700,7 @@ function renderGrid(){
       const n = g.grid[d-1][i], lv = real(n) && leaveOf(n,d), cl = real(n) && badAt(n,d,i), dy = real(n) && same(du, n);
       const sel = (P1&&P1.day===d&&P1.col===i)||(P2&&P2.day===d&&P2.col===i);
       const cls = 'cell'+(!real(n)?' none':'')+(lv?' lv':(dy?' dy':''))+(cl?' cl':'')+(sel?' sel':'');
-      h += '<td><button type="button" class="'+cls+'" onclick="tapCell('+d+','+i+')" aria-label="วันที่ '+d+' '+esc(p)+' '+esc(n||'ว่าง')+'">'+(esc(n)||'·')+(lv?'<small>ลา'+(subOf(lv,d)&&subOf(lv,d)!==NO?' → '+esc(dn(subOf(lv,d))):'')+'</small>':(cl?'<small>⚠ '+esc(cl)+'</small>':(dy?'<small>🔔 เวรเที่ยง</small>':'')))+(real(n)&&!lv&&reliefNote(n,d,grp)?'<small class="rn">'+esc(reliefNote(n,d,grp))+'</small>':'')+'</button></td>';
+      h += '<td><button type="button" class="'+cls+'" onclick="tapCell('+d+','+i+')" aria-label="วันที่ '+d+' '+esc(p)+' '+esc(n||'ว่าง')+'">'+(esc(n)||'·')+(lv?'<small>ลา'+(subOf(lv,d)&&subOf(lv,d)!==NO?' → '+esc(dn(subOf(lv,d))):'')+'</small>':(cl?'<small>⚠ '+esc(cl)+'</small>':(dy?'<small>🔔 เวรเที่ยง</small>':'')))+(real(n)&&!lv&&reliefNote(n,d,grp)?'<small class="rn">'+esc(reliefNote(n,d,grp))+'</small>':'')+(real(n)&&!lv&&goneTo(n,d,grp).length?(chainSub(n,d)?'<small class="rn">ไปแทน → '+esc(chainSub(n,d)===NO?'ไม่ต้องแทน':dn(chainSub(n,d)))+'</small>':'<small class="rn" style="color:var(--warn)">ไปแทน · หาคนแทน</small>'):'')+'</button></td>';
     });
     h += '</tr>';
   }
@@ -709,6 +732,7 @@ function goSwapGrid(){
 // คนนี้รับแทนใครบ้างวันนั้น พร้อมจุดงานและเวลา
 function coversDetail(n, d){
   const o = [], du = dutyOf(d);
+  Object.keys(D.covers||{}).forEach(k => { const [dt, who] = k.split('|'); if (dt === key(d) && !leaveOf(who, d) && same(D.covers[k], n)) { const ps = postsOf(who,d,'tech').concat(postsOf(who,d,'asst')).map(x=>x.p); o.push(dn(who)+' (ไปแทนคนอื่น)'+(ps.length?' · '+ps.join(', '):'')); } });
   leavesOn(d).forEach(l => { if (same(subOf(l,d), n)) { const ps = postsOf(l.name,d,'tech').concat(postsOf(l.name,d,'asst')).map(x=>x.p);
     o.push(dn(l.name)+' (ลา)'+(ps.length?' · '+ps.join(', '):'')+' · ทั้งวัน'); } });
   [['tech',''],['asst','x']].forEach(([g,x]) => ['am','pm'].forEach(s => { for (let i=1;i<=N;i++) if (same(du[x+s+i], n)) {
@@ -723,7 +747,12 @@ function cellDetail(n, d, col){
   if (lv) { const sb = subOf(lv, d), li = leavesOn(d).indexOf(lv);
     out.push('<span class="b">ลา ('+esc(TY[lv.type]||'ลา')+')</span>'+
       '<div class="resp'+(sb?' set':'')+'">'+(!sb ? '<span class="sb-no">ยังไม่มีคนแทน</span> — แตะชื่อด้านล่าง' : (sb === NO ? '<b>ไม่ต้องแทน</b>' : 'คนแทน: <b>'+esc(sb)+'</b>'))+(sb?' <button class="x" onclick="leaveCover('+li+',\'\')">ล้าง</button>':'')+'</div>'+leaveCandHtml(lv, li, sb)); }
+  if (fixedP(n, p)) out.push('<span class="m">📌 อยู่ประจำจุดนี้ ไม่ย้าย</span>');
   if (same(du[g], n)) out.push('🔔 อยู่เวรเที่ยงวันนี้');
+  const gone = !lv ? goneTo(n, d, g) : [];
+  if (gone.length) { const sb = chainSub(n, d), call = v => 'setCover('+d+',\''+esc(n)+'\','+v+')';
+    out.push('<b>ไปแทน</b> '+esc(gone.join(' · '))+' — จุด '+esc(p)+' ต้องมีคนดู'+
+      '<div class="resp'+(sb?' set':'')+'">'+(!sb ? '<span class="sb-no">หาคนแทน</span> — แตะชื่อด้านล่าง' : (sb === NO ? '<b>ไม่ต้องแทน</b>' : 'คนแทน: <b>'+esc(sb)+'</b>'))+(sb?' <button class="x" onclick="'+call("''")+'">ล้าง</button>':'')+'</div>'+coverCandHtml(n, d, sb, call)); }
   const hit = !lv && ruleHit(n, d, col, g);
   if (hit && hit.act === 'เตือนอย่างเดียว') out.push('<span class="w">⚠ '+esc(hit.text)+'</span>');
   else if (hit) { const sc = swapCands(d, col, g);
@@ -742,6 +771,7 @@ function checkGrid(){
   if (!P2) return { t:'', c:'wait', ok:false };
   if (P1.name === P2.name) return { t:'เป็นคนเดียวกัน', c:'bad', ok:false };
   const w = [];
+  for (const x of [P1, P2]) if (fixedP(x.name, G().posts[x.col])) return { t: dn(x.name)+' อยู่ประจำ '+G().posts[x.col]+' ห้ามย้าย (ตามแท็บเงื่อนไข)', c:'bad', ok:false };
   [P1, P2].forEach(x => { if (leaveOf(x.name, x.day)) w.push(dn(x.name)+' ลาวันนี้'); });
   for (const [a, col] of [[P1, P2.col], [P2, P1.col]]) {
     const h = ruleHit(a.name, a.day, col);
