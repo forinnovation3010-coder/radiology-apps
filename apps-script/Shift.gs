@@ -19,6 +19,7 @@
  *   📗 "จับคู่ชื่อ"   ชื่อในตาราง | ชื่อ-สกุลในระบบใบลา  (ใช้เชื่อมวันลากับชื่อในตาราง)
  *        ชื่อใหม่ที่เจอในตาราง ระบบเติมคอลัมน์ A ให้เอง
  *   📗 "ประวัติแลกเวร"  ใครแลกกับใคร เมื่อไร
+ *   📗 "ไม่อยู่จุดไกล"  แยกแต่ละจุด: จุด | ชื่อคนที่ไม่ไปจุดนี้ → เว็บเตือนและเสนอสลับกับคนช่อง "แทน"
  *   📗 "ตั้งค่า"  จุดไกล · คอลัมน์ที่เป็นคนแทนแต่ละช่วง · เวลาช่วงลงเวร/ขึ้นเวร · จำนวนคนต่อช่วง (แก้ในชีตได้เอง)
  * ยืนยันการแลก/การรับแทน: ไม่ต้องเข้าสู่ระบบ แค่ใส่รหัสพนักงาน (รหัสเดียวกันทั้งหน่วย ใช้ร่วมกับระบบใบลา)
  * วันลาดึงจากระบบใบลา · "ผู้ปฏิบัติหน้าที่แทน" ในใบลา = คนที่ต้องไปแทน
@@ -48,7 +49,6 @@ const SH_GROUPS = {
 const SH_CFG = 'ตั้งค่า';
 const SH_CFG_DEF = [
   ['far', 'จุดไกล', 'IR, IVR, ตะพง, เนินพระ, เกาะหวาย, ห้อง 2, X-Ray 2', 'คอลัมน์ที่มีคำเหล่านี้ = จุดที่คนอยู่เวรเที่ยงไม่ควรไปอยู่ (เว็บเตือน)'],
-  ['noFar', 'คนที่ไม่อยู่จุดไกล', '', 'ชื่อตามตาราง คั่นด้วยจุลภาค · ถ้าถูกจัดไปจุดไกล เว็บจะเตือนและเสนอให้สลับกับคนในช่อง "แทน"'],
   ['farExcept', 'จุดไกล: ยกเว้นคอลัมน์ที่มีคำ', 'แทน', 'เช่น "แทน 3 (แทน IVR)" มีคำว่า IVR แต่ไม่นับเป็นจุดไกล'],
   ['amCols', 'คนแทนช่วงลงเวรดึก: คอลัมน์ที่มีคำ', 'แทน', 'คนที่อยู่คอลัมน์เหล่านี้จะขึ้นเป็นตัวเลือกคนแทนช่วงลงเวรดึก'],
   ['pmCols', 'คนแทนช่วงลงเวรบ่าย: คอลัมน์ที่มีคำ', 'Flu, ชนกนาถ, แทน', 'คนที่อยู่คอลัมน์เหล่านี้จะขึ้นเป็นตัวเลือกคนแทนช่วงลงเวรบ่าย'],
@@ -85,10 +85,35 @@ function shCfg_() {
   const list = v => String(v || '').split(/[,，\n]/).map(x => x.trim()).filter(Boolean);
   const c = {};
   SH_CFG_DEF.forEach(d => { c[d[0]] = (d[1] in have && have[d[1]] !== '') ? have[d[1]] : d[2]; });
-  ['far', 'noFar', 'farExcept', 'amCols', 'pmCols', 'asstAmCols', 'asstPmCols', 'leaveCols'].forEach(k => { c[k] = list(c[k]); });
+  ['far', 'farExcept', 'amCols', 'pmCols', 'asstAmCols', 'asstPmCols', 'leaveCols'].forEach(k => { c[k] = list(c[k]); });
   c.n = Math.min(6, Math.max(1, parseInt(c.n, 10) || 3));
   return (_shCfg = c);
 }
+// ---------- แท็บ "ไม่อยู่จุดไกล" (แยกแต่ละจุด) ----------
+// คอลัมน์ A = จุด (คำในชื่อคอลัมน์ตารางงาน, หลายคำคั่นด้วย / เช่น IR / IVR), B = ชื่อคนที่ไม่ไปจุดนี้ (คั่นด้วยจุลภาค)
+const SH_NOFAR = 'ไม่อยู่จุดไกล';
+const SH_NOFAR_DEF = ['ตะพง', 'เนินพระ', 'เกาะหวาย', 'IR / IVR', 'ห้อง 2 / X-Ray 2'];
+function shNoFar_() {
+  const ss = shSS_();
+  let sh = ss.getSheetByName(SH_NOFAR);
+  if (!sh) sh = shLock_(() => {
+    let t = ss.getSheetByName(SH_NOFAR);
+    if (t) return t;
+    t = ss.insertSheet(SH_NOFAR);
+    t.getRange('A:B').setNumberFormat('@');
+    t.getRange(1, 1, 1, 2).setValues([['จุด (คำในชื่อคอลัมน์ · หลายคำคั่นด้วย /)', 'ชื่อคนที่ไม่ไปจุดนี้ (ชื่อตามตาราง คั่นด้วยจุลภาค)']]).setFontWeight('bold').setBackground('#efe7ff');
+    t.getRange(2, 1, SH_NOFAR_DEF.length, 1).setValues(SH_NOFAR_DEF.map(x => [x]));
+    t.setFrozenRows(1); t.setColumnWidth(1, 260); t.setColumnWidth(2, 420);
+    return t;
+  });
+  const n = sh.getLastRow() - 1;
+  if (n < 1) return [];
+  const list = v => String(v || '').split(/[,，\n]/).map(x => x.trim()).filter(Boolean);
+  return sh.getRange(2, 1, n, 2).getDisplayValues()
+    .map(r => ({ w: String(r[0] || '').split('/').map(x => x.trim()).filter(Boolean), names: list(r[1]) }))
+    .filter(x => x.w.length && x.names.length);
+}
+
 // คอลัมน์ในแท็บเวรเที่ยง (หาจากคำในหัวตาราง) — จำนวนคนลงเวร/ขึ้นเวรตามแท็บตั้งค่า
 function shDutyCols_() {
   const cols = [{ key: 'tech', head: 'เทค', re: /^เทค\s*$/ }, { key: 'asst', head: 'ผู้ช่วย', re: /^ผู้ช่วย\s*$/ }], N = shCfg_().n;
@@ -374,7 +399,7 @@ function shiftGetMonth(ym) {
   out.map = shReadMap_();
   shMapAdd_(Object.keys(names), out.map);
   out.people = peopleFull_().map(p => p.name).filter(Boolean);
-  out.cfg = shCfg_();
+  out.cfg = Object.assign({}, shCfg_(), { noFar: shNoFar_() });
   out.leaves = shLeaves_(M);
   out.covers = shReadCovers_(M);
   out.hol = shHol_();
