@@ -52,7 +52,7 @@ const API_FUNCS = [
   'linkBarcode', 'unlinkBarcode', 'getHistory', 'saveEmergencyCheck', 'getEmergencyLogs',
   'qaInit', 'qaGetDay', 'qaSave', 'qaGetMonth',
   'saveEmergencyShiftCheck', 'exportEmergencyMonth',
-  'shiftGetMonth', 'shiftSwap', 'dutySwap', 'reliefSet', 'leaveCoverSet', 'shiftSetCell', 'shiftAdmin'
+  'shiftGetMonth', 'shiftSwap', 'dutySwap', 'reliefSet', 'leaveCoverSet', 'shiftSetCell', 'shiftAdmin', 'shiftAutoFill'
 ];
 
 function doPost(e) {

@@ -568,5 +568,94 @@ function shiftSetCell(pin, r) {
   });
 }
 
+/* ================= จัดตารางอัตโนมัติ ================= */
+// วันหยุด: เสาร์-อาทิตย์ + วันหยุดตายตัว + วันที่ผู้ดูแลตั้งในเว็บใบลา (ต้องตรงกับ FIX ใน LeavePage / ShiftPage)
+const SH_FIX_HOL = ['01-01', '04-06', '04-13', '04-14', '04-15', '05-01', '05-04', '06-03', '07-28', '08-12', '10-13', '10-23', '12-05', '12-10', '12-31'];
+function shOffDay_(M, d, hol) {
+  const k = M.ym + '-' + ('0' + d).slice(-2), t = hol.split(/\s+/), wd = new Date(M.y, M.mo - 1, d).getDay();
+  if (t.indexOf('-' + k) >= 0) return false;
+  return wd === 0 || wd === 6 || t.indexOf(k) >= 0 || SH_FIX_HOL.indexOf(k.slice(5)) >= 0;
+}
+// กฎจากแท็บเงื่อนไข (ฝั่งเซิร์ฟเวอร์ ใช้ตอนจัดตาราง): คืน act ของกฎข้อแรกที่ผิด หรือ ''
+function shRuleHit_(ctx, n, d, col) {
+  const p = ctx.posts[col];
+  if (!n || n === '/' || !p || ctx.ex.some(x => p.toLowerCase().indexOf(x.toLowerCase()) >= 0)) return '';
+  for (const r of ctx.rules) {
+    if (/อยู่ประจำ/.test(r.act)) continue;
+    if (!(r.all || r.grp === ctx.g || r.who.some(m => ctx.same(m, n)))) continue;
+    if (!r.w.some(x => p.toLowerCase().indexOf(String(x).toLowerCase()) >= 0)) continue;
+    if (/เวรเที่ยง/.test(r.when) && !ctx.same(ctx.duty[d - 1][ctx.g], n)) continue;
+    if (/ลงเวร/.test(r.when)) continue;   // ลงเวรดึก/บ่าย เลือกรายวันในเว็บ — ตอนจัดตารางยังไม่รู้
+    return r.act;
+  }
+  return '';
+}
+const shFixedP_ = (ctx, n, p) => !!n && ctx.rules.some(r => /อยู่ประจำ/.test(r.act) && r.who.some(m => ctx.same(m, n)) &&
+  (!r.w.length || r.w.some(x => String(p).toLowerCase().indexOf(String(x).toLowerCase()) >= 0)));
+
+// ผู้ดูแลใส่แค่วันทำการแรกของเดือน → วันถัดไปวนจุดงาน (คนในคอลัมน์ที่ k ไปคอลัมน์ k+1, คนท้ายสุดวนกลับคอลัมน์แรก)
+// คนที่ "อยู่ประจำทั้งเดือน" อยู่คอลัมน์เดิม · วันหยุดข้าม · แล้วแก้ตามแท็บเงื่อนไขโดยสลับกับคนในช่อง "แทน"
+// วันแรกยังว่าง → ต่อจากวันทำการสุดท้ายของเดือนก่อน
+// r = { ym, group:'tech'|'asst', overwrite:true = จัดใหม่ทุกวันหลังวันแรก / false = เติมเฉพาะวันที่ยังว่าง }
+function shiftAutoFill(pin, r) {
+  shAdmin_(pin);
+  const M = shYm_(r && r.ym), g = r.group || 'tech';
+  shGroup_(g);
+  return shLock_(() => {
+    const sh = shSheet_(M, g, true), d0 = shRead_(sh, M), hol = shHol_();
+    const posts = d0.posts, W = posts.length;
+    if (!W) throw new Error('ยังไม่มีหัวคอลัมน์จุดงาน');
+    const work = [];
+    for (let d = 1; d <= M.days; d++) if (!shOffDay_(M, d, hol)) work.push(d);
+    const has = d => d0.grid[d - 1].some(n => n && n !== '/');
+    // แถวต้นแบบ
+    let src = work.find(has), base = null, k0 = 0;
+    if (src) base = d0.grid[src - 1].slice();
+    else {
+      const P = shPrevYm_(M), psh = shSS_().getSheetByName(shTab_(g, P));
+      if (psh) {
+        const pd = shRead_(psh, P), pw = [];
+        for (let d = 1; d <= P.days; d++) if (!shOffDay_(P, d, hol) && pd.grid[d - 1].some(n => n && n !== '/')) pw.push(d);
+        if (pw.length && pd.posts.join('|') === posts.join('|')) { base = pd.grid[pw[pw.length - 1] - 1].slice(); k0 = 1; }
+      }
+      if (!base) throw new Error('ใส่ชื่อวันทำการแรกของเดือนก่อน (หรือให้เดือนก่อนมีตารางที่จุดงานเหมือนกัน)');
+    }
+    const map = shReadMap_(), pn = peopleFull_().map(p => p.name);
+    const ctx = { g, posts, rules: shRules_(), ex: shCfg_().farExcept, duty: shReadDuty_(M, true).list,
+      same: (a, b) => { const x = shCanon_(a, map, pn); return !!x && x === shCanon_(b, map, pn); } };
+    // คอลัมน์ที่วน = ทุกคอลัมน์ ยกเว้นคนอยู่ประจำ
+    const rot = [];
+    for (let c = 0; c < W; c++) if (!shFixedP_(ctx, base[c], posts[c])) rot.push(c);
+    const startIdx = src ? work.indexOf(src) + 1 : 0;
+    let filled = 0, fixed = 0;
+    const left = [];
+    const out = d0.grid.map(row => row.slice());
+    work.slice(startIdx).forEach((d, j) => {
+      if (!r.overwrite && has(d)) return;
+      const k = j + 1 - (src ? 0 : 1) + k0, row = base.slice();   // วันที่ j หลังต้นแบบ → เลื่อน k ช่อง
+      rot.forEach((c, idx) => { row[c] = base[rot[(idx - (k % rot.length) + rot.length * 1000) % rot.length]]; });
+      // แก้ตามเงื่อนไข: สลับกับคนช่อง "แทน" ที่ไม่ผิดกฎทั้งสองฝั่ง
+      for (let c = 0; c < W; c++) {
+        const act = shRuleHit_(ctx, row[c], d, c);
+        if (!act || act === 'เตือนอย่างเดียว') continue;
+        const t = rot.find(x => x !== c && /แทน/.test(posts[x]) && row[x] && row[x] !== '/' &&
+          !shFixedP_(ctx, row[x], posts[x]) && !shRuleHit_(ctx, row[x], d, c) && !shRuleHit_(ctx, row[c], d, x));
+        if (t != null) { const tmp = row[c]; row[c] = row[t]; row[t] = tmp; fixed++; }
+        else left.push('วันที่ ' + d + ' ' + row[c] + ' (' + posts[c] + ')');
+      }
+      out[d - 1] = row; filled++;
+    });
+    // เขียนลงชีตทีละแถว (เฉพาะวันที่จัด)
+    for (let d = 1; d <= M.days; d++) {
+      if (out[d - 1].join('|') === d0.grid[d - 1].join('|') || !d0.rowOf[d]) continue;
+      sh.getRange(d0.rowOf[d], 2, 1, W).setNumberFormat('@').setValues([out[d - 1]]);
+    }
+    shLogWrite_(M, 'ผู้ดูแลระบบ', '[จัดตารางอัตโนมัติ งาน' + SH_GROUPS[g].label + '] ' + filled + ' วัน · แก้ตามเงื่อนไข ' + fixed + ' จุด' + (left.length ? ' · แก้ไม่ได้ ' + left.length : ''));
+    const res = JSON.parse(shiftGetMonth(M.ym));
+    res.auto = { filled, fixed, left: left.slice(0, 30), from: src ? 'วันที่ ' + src : 'ต่อจากเดือนก่อน' };
+    return JSON.stringify(res);
+  });
+}
+
 // ตรวจรหัสผู้ดูแล + ลิงก์ชีต (ให้ผู้ดูแลเปิดไปพิมพ์ตาราง)
 function shiftAdmin(pin) { shAdmin_(pin); return shSS_().getUrl(); }

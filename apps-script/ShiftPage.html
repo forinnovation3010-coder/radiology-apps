@@ -184,6 +184,7 @@
 
   <div class="adm hidden" id="admBox">
     <button class="btn ghost" id="admBtn" onclick="adminBtn()">🔧 ผู้ดูแล: แก้ตาราง</button>
+    <button class="btn ghost hidden" id="autoBtn" onclick="openAuto()">🪄 จัดตารางอัตโนมัติ</button>
     <a id="sheetLink" class="hidden" href="#" target="_blank" rel="noopener">📗 เปิดชีตตาราง</a>
   </div>
 </main>
@@ -224,6 +225,27 @@
     <b style="font-size:17px" id="lvMT">แทนคนลา</b>
     <div id="lvMB"></div>
     <button type="button" class="btn line" style="width:100%;margin-top:10px" onclick="closeLeaveM()">ปิด</button>
+  </div>
+</div>
+
+<!-- ผู้ดูแล: จัดตารางอัตโนมัติ -->
+<div class="modal hidden" id="autoM" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="card">
+    <b style="font-size:17px">🪄 จัดตารางอัตโนมัติ</b>
+    <p class="hint" style="margin:8px 0" id="autoT"></p>
+    <div class="detail" style="font-size:13px">
+      • ใส่ชื่อ<b>วันทำการแรก</b>ของเดือนไว้ (ถ้าว่าง จะต่อจากวันสุดท้ายของเดือนก่อน)<br>
+      • วันถัดไปวนจุดงาน: คนในคอลัมน์หนึ่งเลื่อนไปคอลัมน์ถัดไป คนท้ายสุดวนกลับคอลัมน์แรก<br>
+      • คน "อยู่ประจำทั้งเดือน" อยู่จุดเดิม · ข้ามเสาร์-อาทิตย์และวันหยุด<br>
+      • ผิดแท็บเงื่อนไข → สลับกับคนช่อง "แทน" ให้เอง (ใส่ชื่อเวรเที่ยงก่อน จะได้จัดตามกฎเวรเที่ยงด้วย)
+    </div>
+    <div class="err" id="autoE"></div>
+    <div id="autoR" class="detail" style="font-size:13px"></div>
+    <div class="row" style="margin-top:12px;flex-wrap:wrap">
+      <button class="btn line" onclick="runAuto(false)">เติมเฉพาะวันที่ว่าง</button>
+      <button class="btn main" onclick="runAuto(true)">จัดใหม่ทั้งเดือน</button>
+    </div>
+    <button class="btn line" style="width:100%;margin-top:8px" onclick="$('autoM').classList.add('hidden')">ปิด</button>
   </div>
 </div>
 
@@ -383,7 +405,7 @@ function render(){
   ['day','grid'].forEach(x=>$('v-'+x).classList.toggle('hidden', x!==view));
   $('admBox').classList.toggle('hidden', view!=='grid');
   $('admBtn').textContent = editMode ? '✅ เสร็จสิ้นการแก้' : '🔧 ผู้ดูแล: แก้ตาราง';
-  $('sheetLink').classList.toggle('hidden', !editMode);
+  $('sheetLink').classList.toggle('hidden', !editMode); $('autoBtn').classList.toggle('hidden', !editMode);
   if (view==='day') renderDay(); else renderGrid();
   renderSheet();
   renderLeaveM();
@@ -762,6 +784,20 @@ function adminBtn(){
   if (editMode) { editMode = false; render(); return; }
   askPin('ผู้ดูแล: แก้ตาราง', 'ใส่รหัสผู้ดูแลระบบ 4 หลัก (ไม่ใช่รหัสพนักงาน)', pin => api('shiftAdmin', pin).then(url => { adminPin = pin; editMode = true; $('sheetLink').href = url; P1=P2=Q1=Q2=null; render(); }));
 }
+function openAuto(){ $('autoT').textContent = 'ตารางงาน'+G().label+' · '+$('mTitle').textContent; $('autoE').textContent = ''; $('autoR').innerHTML = ''; $('autoM').classList.remove('hidden'); }
+function runAuto(overwrite){
+  if (overwrite && !confirmAuto()) return;
+  $('autoE').style.color = 'var(--mute)'; $('autoE').textContent = 'กำลังจัดตาราง…';
+  api('shiftAutoFill', adminPin, { ym, group:grp, overwrite }).then(s => {
+    setData(s); const a = D.auto || {};
+    $('autoE').textContent = '';
+    $('autoR').innerHTML = '✅ จัดแล้ว <b>'+(a.filled||0)+'</b> วัน (เริ่มจาก'+esc(a.from||'')+') · สลับตามเงื่อนไข <b>'+(a.fixed||0)+'</b> จุด'+
+      (a.left && a.left.length ? '<br><span class="w">⚠ แก้ให้ไม่ได้ (ไม่มีคนช่องแทนที่สลับได้):<br>'+a.left.map(esc).join('<br>')+'</span>' : '');
+    toast('จัดตารางแล้ว ✓');
+  }).catch(e => { $('autoE').style.color = ''; $('autoE').textContent = e.message || String(e); });
+}
+let autoArm = 0;
+function confirmAuto(){ if (Date.now() - autoArm < 4000) return true; autoArm = Date.now(); $('autoE').style.color = 'var(--warn)'; $('autoE').textContent = 'จะทับชื่อทุกวันหลังวันแรก — กด "จัดใหม่ทั้งเดือน" อีกครั้งเพื่อยืนยัน'; return false; }
 function openEdit(at, title, val){
   editAt = at; $('editT').textContent = title; $('editIn').value = val || ''; $('editE').textContent = '';
   $('nameList').innerHTML = namesOf(at.target==='duty' ? at.role : at.target).map(n=>'<option value="'+esc(n)+'">').join('');
