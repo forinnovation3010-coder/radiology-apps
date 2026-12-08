@@ -430,7 +430,8 @@ const words = list => ({ test: p => (list||[]).some(w => String(p).toLowerCase()
 let FAR_EX = words([]), N = 3, RULES = [];
 const dutyOf = d => (d >= 1 && d <= D.days) ? D.duty[d-1] : EMPTY_DUTY;
 // คนแทนคนลา: ระบุจากเว็บ (แท็บ "แทนคนลา") ก่อน ไม่มีจึงใช้ "ผู้ปฏิบัติหน้าที่แทน" ในใบลา
-function subOf(l, d){ const k = key(d)+'|'+l.name; return (D.covers && k in D.covers) ? D.covers[k] : (l.sb || ''); }
+// คนแทนคนลาในตารางเวร: เลือกจากเว็บเท่านั้น (ไม่เกี่ยวกับ "ผู้ปฏิบัติหน้าที่แทน" ในใบลา)
+function subOf(l, d){ const k = key(d)+'|'+l.name; return (D.covers && k in D.covers) ? D.covers[k] : ''; }
 // งานแทนที่คนนี้รับไว้แล้ววันนั้น (ใช้บอกตอนเลือกคนแทน)
 function busy(n, d){
   const o = [], du = dutyOf(d);
@@ -463,7 +464,7 @@ function ruleHit(n, d, col, g, asDuty){
   g = g||grp; const p = D.groups[g].posts[col];
   if (!real(n) || !p || FAR_EX.test(p)) return null;
   for (const r of RULES) {
-    if (r.act === 'อยู่ประจำ ห้ามย้าย') continue;
+    if (/อยู่ประจำ/.test(r.act)) continue;
     if (!(r.all || r.grp === g || r.who.some(m => same(m, n)))) continue;
     const w = r.w.find(x => p.toLowerCase().indexOf(String(x).toLowerCase()) >= 0);
     if (!w || !whenOk(r.when, n, d, g, asDuty)) continue;
@@ -471,10 +472,10 @@ function ruleHit(n, d, col, g, asDuty){
   }
   return null;
 }
-// คนที่อยู่ประจำจุดเดิม ไม่ย้าย (กฎ "อยู่ประจำ ห้ามย้าย") — ไม่ถูกสลับ ไม่ถูกเลือกไปแทน
+// คนที่อยู่จุดเดิมทั้งเดือน (กฎ "อยู่ประจำทั้งเดือน") — ไม่ถูกสลับ ไม่ถูกเลือกไปแทน
 function fixedP(n, p){
   if (!real(n)) return false;
-  return RULES.some(r => r.act === 'อยู่ประจำ ห้ามย้าย' && r.who.some(m => same(m, n)) &&
+  return RULES.some(r => /อยู่ประจำ/.test(r.act) && r.who.some(m => same(m, n)) &&
     (!r.w.length || !p || r.w.some(x => String(p).toLowerCase().indexOf(String(x).toLowerCase()) >= 0)));
 }
 const fixedAny = n => fixedP(n, '');
@@ -747,7 +748,7 @@ function cellDetail(n, d, col){
   if (lv) { const sb = subOf(lv, d), li = leavesOn(d).indexOf(lv);
     out.push('<span class="b">ลา ('+esc(TY[lv.type]||'ลา')+')</span>'+
       '<div class="resp'+(sb?' set':'')+'">'+(!sb ? '<span class="sb-no">ยังไม่มีคนแทน</span> — แตะชื่อด้านล่าง' : (sb === NO ? '<b>ไม่ต้องแทน</b>' : 'คนแทน: <b>'+esc(sb)+'</b>'))+(sb?' <button class="x" onclick="leaveCover('+li+',\'\')">ล้าง</button>':'')+'</div>'+leaveCandHtml(lv, li, sb)); }
-  if (fixedP(n, p)) out.push('<span class="m">📌 อยู่ประจำจุดนี้ ไม่ย้าย</span>');
+  if (fixedP(n, p)) out.push('<span class="m">📌 อยู่ประจำจุดนี้ทั้งเดือน ไม่ย้าย</span>');
   if (same(du[g], n)) out.push('🔔 อยู่เวรเที่ยงวันนี้');
   const gone = !lv ? goneTo(n, d, g) : [];
   if (gone.length) { const sb = chainSub(n, d), call = v => 'setCover('+d+',\''+esc(n)+'\','+v+')';
@@ -771,7 +772,7 @@ function checkGrid(){
   if (!P2) return { t:'', c:'wait', ok:false };
   if (P1.name === P2.name) return { t:'เป็นคนเดียวกัน', c:'bad', ok:false };
   const w = [];
-  for (const x of [P1, P2]) if (fixedP(x.name, G().posts[x.col])) return { t: dn(x.name)+' อยู่ประจำ '+G().posts[x.col]+' ห้ามย้าย (ตามแท็บเงื่อนไข)', c:'bad', ok:false };
+  for (const x of [P1, P2]) if (fixedP(x.name, G().posts[x.col])) return { t: dn(x.name)+' อยู่ประจำ '+G().posts[x.col]+' ทั้งเดือน ห้ามย้าย (ตามแท็บเงื่อนไข)', c:'bad', ok:false };
   [P1, P2].forEach(x => { if (leaveOf(x.name, x.day)) w.push(dn(x.name)+' ลาวันนี้'); });
   for (const [a, col] of [[P1, P2.col], [P2, P1.col]]) {
     const h = ruleHit(a.name, a.day, col);
