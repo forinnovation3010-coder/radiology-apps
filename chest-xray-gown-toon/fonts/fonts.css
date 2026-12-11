@@ -1,0 +1,7 @@
+/* Thai stand-ins for the style's three type roles (all OFL): Slab = Kanit Bold (titles, numerals), Jost = Kanit (body, captions), Oleo = Charm Bold (script kicker) */
+@font-face { font-family: 'Slab'; src: url(kanit-Kanit-Bold.ttf) format('truetype'); font-display: block; }
+@font-face { font-family: 'Jost'; src: url(kanit-Kanit-Regular.ttf) format('truetype'); font-weight: 400; font-display: block; }
+@font-face { font-family: 'Jost'; src: url(kanit-Kanit-Medium.ttf) format('truetype'); font-weight: 500; font-display: block; }
+@font-face { font-family: 'Jost'; src: url(kanit-Kanit-SemiBold.ttf) format('truetype'); font-weight: 600; font-display: block; }
+@font-face { font-family: 'Jost'; src: url(kanit-Kanit-Bold.ttf) format('truetype'); font-weight: 700; font-display: block; }
+@font-face { font-family: 'Oleo'; src: url(charm-Charm-Bold.ttf) format('truetype'); font-weight: 700; font-display: block; }
