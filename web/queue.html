@@ -392,7 +392,7 @@
   async function staff(name, ...args){
     try { return await api(name, S.pin, ...args); }
     catch(e){ const m = String((e && e.message) || e);
-      if (m.indexOf('PIN') > -1) askPin('รหัสไม่ถูกต้อง หรือมีการเปลี่ยนรหัส'); else toast(m.replace(/^Error:\s*/, ''), true);
+      toast(m.replace(/^Error:\s*/, ''), true);
       throw e; }
   }
   function toast(m, err){ const t = $('toast'); t.textContent = m; t.className = 'toast2' + (err ? ' err' : ''); t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, err ? 4000 : 2400); }
@@ -789,9 +789,8 @@
     ov.innerHTML = `<div class="popbox"><h5 class="fw-bold mb-1">QR ติดหน้าห้องรอ</h5><p class="small text-muted">คนไข้สแกนแล้วพิมพ์เลขคิว เพื่อดูว่าเหลืออีกกี่คิว</p>
       <div class="qrbox my-3" id="qrWall"></div>
       <a class="btn btn-light border btn-sm rounded-pill w-100 mb-2" href="${esc(linkTo('?view=check'))}" target="_blank" data-act="goCheck">เปิดหน้าดูคิวของคนไข้</a>
-      <a class="btn btn-light border btn-sm rounded-pill w-100 mb-3" href="${esc(linkTo('?view=tv'))}" target="_blank" data-act="goTV">ลิงก์จอทีวีอย่างเดียว (ไม่ต้องใส่รหัส)</a>
-      <button class="btn btn-teal w-100" data-act="closeOv">ปิด</button>
-      <a class="d-block mt-3 small text-muted" href="#" data-act="logout">ออกจากระบบ (ลืมรหัสในเครื่องนี้)</a></div>`;
+      <a class="btn btn-light border btn-sm rounded-pill w-100 mb-3" href="${esc(linkTo('?view=tv'))}" target="_blank" data-act="goTV">ลิงก์จอทีวีอย่างเดียว</a>
+      <button class="btn btn-teal w-100" data-act="closeOv">ปิด</button></div>`;
     document.body.appendChild(ov); qr($('qrWall'), linkTo('?view=check'));
   }
 

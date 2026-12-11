@@ -3,7 +3,6 @@
  * ชีตคิวสร้างให้อัตโนมัติครั้งแรกที่เปิดใช้: "ข้อมูลระบบคิวตรวจ" ในโฟลเดอร์ระบบงานรังสีวิทยา
  * ID เก็บใน Script Properties → QUEUE_SS_ID (อยากชี้ชีตอื่น แก้ค่านี้ได้)
  * แท็บ: QueueData, Patients, ExamList, Settings, ExamSets
- * รหัสเจ้าหน้าที่ (ไม่บังคับ): แท็บ Settings → STAFF_PIN  เว้นว่าง = ไม่ต้องใส่รหัส
  ****************************************************************/
 const Q_SS_TITLE = 'ข้อมูลระบบคิวตรวจ';
 // ลิงก์หน้าเว็บสาธารณะ (GitHub Pages) ใช้ทำ QR ให้คนไข้ — เปิดได้ทุกเครื่อง ไม่ติดปัญหาล็อกอินหลายบัญชี
@@ -84,7 +83,6 @@ function qSheet_() {
 }
 
 const Q_DEFAULTS = [
-  ['STAFF_PIN', '', 'รหัสเจ้าหน้าที่ (เว้นว่าง = ไม่ต้องใส่รหัส)'],
   ['HOSPITAL_TITLE', 'ศูนย์รังสีวินิจฉัย รพ.ระยอง', 'ชื่อบนบัตรคิวและจอทีวี'],
   ['CALL_TEXT', 'ขอเชิญหมายเลข {คิว} ที่ {ห้อง} ค่ะ', 'เสียงตอนเรียกเข้าห้องตรวจ ใช้ {คิว} {ห้อง} แทนเลขคิว/ชื่อห้อง'],
   ['DOC_TEXT', 'ขอเชิญหมายเลข {คิว} รับเอกสารที่ {ห้อง} ค่ะ', 'เสียงตอนเรียกรับเอกสาร'],
@@ -122,10 +120,7 @@ function qVoice_() {
            rate: Math.min(1.5, Math.max(0.5, Number(st.CALL_RATE) || 0.9)), title: st.HOSPITAL_TITLE };
 }
 
-function qCheckPin_(pin) {
-  const need = String(qSettings_().STAFF_PIN || '').trim();   // ว่าง = ไม่ต้องใช้รหัส
-  if (need && String(pin || '') !== need) throw new Error('PIN');
-}
+function qCheckPin_() { /* ไม่ใช้รหัสเจ้าหน้าที่ — เปิดใช้ได้ทุกคนเหมือนส่วนอื่นของเว็บ */ }
 
 function qLock_(fn) {
   const lock = LockService.getScriptLock();
