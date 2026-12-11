@@ -471,7 +471,7 @@ function cal(){
   for(let i=0;i<new Date(y,m,1).getDay();i++)t.push('<div></div>');
   for(let i=1;i<=n;i++){const d=new Date(y,m,i),k=iso(d),w=!isWork(d,h),c=cnt[i];
     const b=(c.rad||c.ast||c.oth)?`<div class="badges">${c.rad?`<span class="cbadge rad">รังสี ${c.rad}</span>`:''}${c.ast?`<span class="cbadge ast">ผู้ช่วย ${c.ast}</span>`:''}${c.oth?`<span class="cbadge oth">อื่นๆ ${c.oth}</span>`:''}</div>`:'';
-    t.push(`<div class="day${w?' we':''}${k===sel?' sel':''}${k===td?' td':''}" data-d="${k}"><small>${i}${h.has(k)?' 🎌':''}</small>${b}</div>`)}
+    t.push(`<div class="day${w?' we':''}${k===sel?' sel':''}${k===td?' td':''}" data-d="${k}"><small>${i}</small>${b}</div>`)}
   $('cal').innerHTML=t.join('');list();
 }
 // กดวัน: แค่สลับไฮไลต์ + อัปเดตรายชื่อ ไม่วาดทั้งเดือนใหม่
