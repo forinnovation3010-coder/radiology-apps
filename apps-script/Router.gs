@@ -1,11 +1,12 @@
-// ====== ตัวกลางของเว็บรวม: ใบลา + คลังสินค้า X-ray (ใช้ลิงก์เดียว) ======
+// ====== ตัวกลางของเว็บรวม: ใบลา + คลังสินค้า X-ray + Daily QA + ระบบคิว (ใช้ลิงก์เดียว) ======
 // เปิดหน้าไหนดูจาก ?page=  เช่น  .../exec?page=leave  หรือ  .../exec?page=xray
 
 const PAGES = {
   leave: { file: 'LeavePage', title: 'ระบบใบลา โรงพยาบาลระยอง', viewport: 'width=device-width, initial-scale=1' },
   xray:  { file: 'XrayPage', title: 'ระบบจัดการคลังสินค้า X-ray', viewport: 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no' },
   qa:    { file: 'QAPage', title: 'Daily QA ห้อง X-ray', viewport: 'width=device-width, initial-scale=1' },
-  shift: { file: 'ShiftPage', title: 'ตารางเวร กลุ่มงานรังสีวิทยา', viewport: 'width=device-width, initial-scale=1' }
+  shift: { file: 'ShiftPage', title: 'ตารางเวร กลุ่มงานรังสีวิทยา', viewport: 'width=device-width, initial-scale=1' },
+  queue: { file: 'QueuePage', title: 'ระบบคิวตรวจรังสี', viewport: 'width=device-width, initial-scale=1' }
 };
 const DEFAULT_PAGE = 'leave';   // เปิดลิงก์เปล่าๆ จะเข้าหน้านี้
 
@@ -14,7 +15,8 @@ const MENU = [
   { key: 'leave', icon: '📅', title: 'ระบบใบลา', sub: 'ปฏิทินการลา · พิมพ์ใบลา PDF', tone: 'violet' },
   { key: 'xray',  icon: '📦', title: 'คลังสินค้า X-ray', sub: 'รับเข้า · เบิกใช้ · ของรออบ', tone: 'peach' },
   { key: 'qa',    icon: '✅', title: 'Daily QA ห้อง X-ray', sub: 'เช็กเครื่องรายวัน · ดูย้อนหลัง', tone: 'mint' },
-  { key: 'shift', icon: '🗓️', title: 'ตารางเวร', sub: 'ตารางงาน · เวรเที่ยง · ใครแทน · แลกเวร', tone: 'sky' }
+  { key: 'shift', icon: '🗓️', title: 'ตารางเวร', sub: 'ตารางงาน · เวรเที่ยง · ใครแทน · แลกเวร', tone: 'sky' },
+  { key: 'queue', icon: '🎫', title: 'ระบบคิวตรวจ', sub: 'ออกคิว · ห้องตรวจ · QA · จอ TV', tone: 'sky' }
   // ,{ url: 'https://script.google.com/macros/s/xxxx/exec', icon: '🩺', title: 'ระบบ Intervention', sub: 'คิวหัตถการ · คลังอุปกรณ์', tone: 'mint' }
 ];
 
@@ -25,6 +27,7 @@ function doGet(e) {
   const t = HtmlService.createTemplateFromFile(p.file);
   t.page = key;
   t.baseUrl = baseUrl;
+  t.params = (e && e.parameter) || {};   // หน้าคิวใช้ค่าจากลิงก์ (tab, room, view, t)
   t.menu = MENU.map(m => Object.assign({}, m, { href: m.url || (baseUrl + '?page=' + m.key) }));
   return t.evaluate()
     .setTitle(p.title)
@@ -52,7 +55,9 @@ const API_FUNCS = [
   'linkBarcode', 'unlinkBarcode', 'getHistory', 'saveEmergencyCheck', 'getEmergencyLogs',
   'qaInit', 'qaGetDay', 'qaSave', 'qaGetMonth',
   'saveEmergencyShiftCheck', 'exportEmergencyMonth',
-  'shiftGetMonth', 'shiftSwap', 'dutySwap', 'dutySet', 'reliefSet', 'leaveCoverSet', 'shiftSetCell', 'shiftAdmin', 'shiftAutoFill'
+  'shiftGetMonth', 'shiftSwap', 'dutySwap', 'dutySet', 'reliefSet', 'leaveCoverSet', 'shiftSetCell', 'shiftAdmin', 'shiftAutoFill',
+  'queueInit', 'queueLookupHN', 'queueRegister', 'queueList', 'queueCall', 'queueRecall', 'queueUncall', 'queueDone',
+  'queueQAPass', 'queueRetake', 'queueFinish', 'queueCancel', 'queueTicket', 'queueDisplay', 'queuePatient', 'queuePatientByNo', 'queueAdminVoice'
 ];
 
 function doPost(e) {

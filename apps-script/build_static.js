@@ -6,13 +6,15 @@ const PAGES = {
   leave: { file: 'LeavePage', out: 'index.html', icons: 'xray', app: 'X-ray General', color: '#FDE9BE', title: 'ระบบใบลา โรงพยาบาลระยอง', viewport: 'width=device-width, initial-scale=1' },
   xray:  { file: 'XrayPage', out: 'xray.html', icons: 'xray', app: 'X-ray General', color: '#FDE9BE', title: 'ระบบจัดการคลังสินค้า X-ray', viewport: 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no' },
   qa:    { file: 'QAPage', out: 'qa.html', icons: 'xray', app: 'X-ray General', color: '#FDE9BE', title: 'Daily QA ห้อง X-ray', viewport: 'width=device-width, initial-scale=1' },
-  shift: { file: 'ShiftPage', out: 'shift.html', icons: 'xray', app: 'X-ray General', color: '#FDE9BE', title: 'ตารางเวร กลุ่มงานรังสีวิทยา', viewport: 'width=device-width, initial-scale=1' }
+  shift: { file: 'ShiftPage', out: 'shift.html', icons: 'xray', app: 'X-ray General', color: '#FDE9BE', title: 'ตารางเวร กลุ่มงานรังสีวิทยา', viewport: 'width=device-width, initial-scale=1' },
+  queue: { file: 'QueuePage', out: 'queue.html', icons: 'xray', app: 'X-ray General', color: '#FDE9BE', title: 'ระบบคิวตรวจรังสี', viewport: 'width=device-width, initial-scale=1' }
 };
 const MENU = [
   { key: 'leave', icon: '📅', title: 'ระบบใบลา', sub: 'ปฏิทินการลา · พิมพ์ใบลา PDF', tone: 'violet' },
   { key: 'xray',  icon: '📦', title: 'คลังสินค้า X-ray', sub: 'รับเข้า · เบิกใช้ · ของรออบ', tone: 'peach' },
   { key: 'qa',    icon: '✅', title: 'Daily QA ห้อง X-ray', sub: 'เช็กเครื่องรายวัน · ดูย้อนหลัง', tone: 'mint' },
-  { key: 'shift', icon: '🗓️', title: 'ตารางเวร', sub: 'ตารางงาน · เวรเที่ยง · ใครแทน · แลกเวร', tone: 'sky' }
+  { key: 'shift', icon: '🗓️', title: 'ตารางเวร', sub: 'ตารางงาน · เวรเที่ยง · ใครแทน · แลกเวร', tone: 'sky' },
+  { key: 'queue', icon: '🎫', title: 'ระบบคิวตรวจ', sub: 'ออกคิว · ห้องตรวจ · QA · จอ TV', tone: 'sky' }
 ].map(m => Object.assign({}, m, { href: './' + PAGES[m.key].out.replace('index.html', '') }));
 
 const esc = v => String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -56,7 +58,7 @@ const SHIM = `<script>
 
 fs.mkdirSync(OUT, { recursive: true });
 for (const [key, p] of Object.entries(PAGES)) {
-  let html = render(p.file, { page: key, baseUrl: './', menu: MENU });
+  let html = render(p.file, { page: key, baseUrl: './', menu: MENU, params: {} });
   const head = `<meta charset="utf-8">\n<meta name="viewport" content="${p.viewport}">\n<title>${p.title}</title>\n` +
     // ใช้ไอคอนเดียวกันทั้งเว็บ (ใบลา + X-ray เป็นแอปเดียว สลับระบบจากเมนู ☰)
     `<link rel="icon" type="image/png" href="../${p.icons}/favicon.png">\n` +

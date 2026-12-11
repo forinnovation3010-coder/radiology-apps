@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ระบบคิวตรวจรังสี</title>
+<link rel="icon" type="image/png" href="../xray/favicon.png">
+<link rel="manifest" href="../xray/manifest.json">
+<link rel="apple-touch-icon" href="../xray/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="X-ray General">
+<meta name="theme-color" content="#FDE9BE">
+<script>
+// ใช้แทน google.script.run: เรียก Apps Script ผ่าน fetch แบบไม่ส่งคุกกี้ (เลี่ยงปัญหาล็อกอินหลายบัญชี)
+(function(){
+  var API = "https://script.google.com/macros/s/AKfycbxAFHfMwW_2rIuu4WTVpXhDxJfyp8MUlMkOG56onP9SHURg9g0G4Y4zuTdbKcmpNLdOpA/exec";
+  function mk(ok, no){
+    return new Proxy({}, { get: function(_, k){
+      if (k === 'withSuccessHandler') return function(h){ return mk(h, no); };
+      if (k === 'withFailureHandler') return function(h){ return mk(ok, h); };
+      if (k === 'withUserObject') return function(){ return mk(ok, no); };
+      return function(){
+        var args = Array.prototype.slice.call(arguments);
+        var fail = function(e){ if (no) no(e); else console.error(e); };
+        fetch(API, { method: 'POST', body: JSON.stringify({ fn: k, args: args }), credentials: 'omit', redirect: 'follow' })
+          .then(function(r){ return r.json(); })
+          .then(function(j){ if (j.ok) { if (ok) ok(j.result); } else fail(new Error(j.error)); })
+          .catch(function(){ fail(new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง')); });
+      };
+    }});
+  }
+  window.google = { script: { run: mk() } };
+})();
+</script>
+
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ระบบคิวตรวจรังสี</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary-teal: #00A896;
+      --primary-dark: #028090;
+      --mint-light: #E8F8F5;
+      --bg-surface: #F4F7F6;
+      --card-bg: #FFFFFF;
+      --text-main: #2D3748;
+      --text-muted: #718096;
+      --accent-coral: #FF6B6B;
+      --radius-lg: 24px;
+      --radius-sm: 12px;
+      --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.04);
+    }
+    body {
+      font-family: 'Prompt', sans-serif;
+      background-color: var(--bg-surface);
+      color: var(--text-main);
+      padding-bottom: calc(130px + env(safe-area-inset-bottom)) !important;
+      margin: 0;
+    }
+    .app-header {
+      background: #ffffff;
+      padding: 16px 24px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .brand-title {
+      font-weight: 700;
+      color: var(--primary-teal);
+      font-size: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .app-card {
+      background: var(--card-bg);
+      border-radius: var(--radius-lg);
+      border: 1px solid rgba(0, 0, 0, 0.03);
+      box-shadow: var(--shadow-card);
+      padding: 24px;
+    }
+    .form-control, .form-select {
+      border-radius: var(--radius-sm);
+      border: 1.5px solid #E2E8F0;
+      padding: 10px 14px;
+      background-color: #FAFAFA;
+      font-size: 0.95rem;
+    }
+    .form-control:focus, .form-select:focus {
+      border-color: var(--primary-teal);
+      box-shadow: 0 0 0 3px rgba(0, 168, 150, 0.15);
+      background-color: #fff;
+    }
+    .btn-teal {
+      background-color: var(--primary-teal);
+      color: white;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      padding: 12px 20px;
+      border: none;
+      transition: 0.2s;
+    }
+    .btn-teal:hover { background-color: var(--primary-dark); color: white; }
+    
+    .bottom-nav {
+      position: fixed !important;
+      bottom: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      width: 100vw !important;
+      background: #FFFFFF !important;
+      display: flex !important;
+      justify-content: space-around !important;
+      align-items: center !important;
+      padding: 8px 0 !important;
+      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.08) !important;
+      z-index: 99999 !important;
+      border-top-left-radius: 20px;
+      border-top-right-radius: 20px;
+      margin: 0 !important;
+    }
+    .nav-item-btn {
+      flex: 1 !important;
+      background: none;
+      border: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 6px 0;
+      transition: 0.2s;
+    }
+    .nav-item-btn i { font-size: 1.4rem; }
+    .nav-item-btn.active { color: var(--primary-teal) !important; font-weight: 700 !important; }
+
+    .queue-chip {
+      background: var(--mint-light);
+      color: var(--primary-dark);
+      font-weight: 700;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 1.15rem;
+    }
+    .display-number-big {
+      font-size: 4.2rem;
+      font-weight: 700;
+      color: var(--primary-teal);
+      line-height: 1;
+    }
+    .room-badge-big {
+      background: #FFE8E8;
+      color: var(--accent-coral);
+      padding: 8px 18px;
+      border-radius: 14px;
+      font-size: 1.4rem;
+      font-weight: 600;
+      display: inline-block;
+    }
+    .selected-exam-item {
+      background: #F8FAFC;
+      border-radius: 12px;
+      padding: 8px 14px;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid #E2E8F0;
+    }
+    .badge-urgent { background-color: #EF4444; color: white; animation: blink 1.5s infinite; }
+    
+    .exam-subcard {
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
+    }
+    .exam-subcard.in-progress-card {
+      background: #FFFBEB;
+      border: 1.5px solid #FCD34D;
+    }
+
+    .room-monitor-pill {
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+    }
+    .no-print { display: block; }
+    /* ---- ส่วนที่เพิ่มในเวอร์ชัน 2 ---- */
+    .quick-chip{border:1.5px solid #CDE9E5;background:#fff;color:var(--primary-dark);border-radius:999px;padding:5px 14px;font-size:.9rem}
+    .quick-chip:hover{background:var(--mint-light)}
+    .quick-chip.set{border-style:dashed}
+    .room-filter{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px}
+    .room-filter .btn{white-space:nowrap;flex:none}
+    .room-filter .btn.active{background:var(--primary-teal);color:#fff;border-color:var(--primary-teal)}
+    .btn-mini{font-size:.8rem;padding:3px 10px}
+    .qrbox{width:130px;height:130px;margin:0 auto}.qrbox img,.qrbox canvas{width:130px!important;height:130px!important}
+    .toast2{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:#1f2d2f;color:#fff;padding:12px 20px;border-radius:14px;z-index:100000;opacity:0;transition:opacity .25s;pointer-events:none;max-width:92vw;text-align:center}
+    .toast2.err{background:#C53030}
+    .overlay{position:fixed;inset:0;background:rgba(15,30,32,.55);display:flex;align-items:center;justify-content:center;z-index:200000;padding:16px}
+    .popbox{background:#fff;border-radius:24px;padding:26px;width:100%;max-width:360px;text-align:center}
+    .popbox input.pin{font-size:30px;letter-spacing:.5em;text-align:center}
+    .calling-now{border:2px solid var(--accent-coral)!important;background:#FFF5F5!important}
+    .flash{animation:fl .9s ease 4}@keyframes fl{50%{background:#FFE0E0}}
+    @keyframes blink{50%{opacity:.6}}
+    .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:18px 0 8px}
+    .steps div{text-align:center;font-size:.8rem;color:var(--text-muted)}
+    .steps div::before{content:"";display:block;height:8px;border-radius:9px;background:#E2E8F0;margin-bottom:6px}
+    .steps .ok{color:var(--text-main)}.steps .ok::before{background:var(--primary-teal)}
+    .steps .at{color:var(--accent-coral);font-weight:600}.steps .at::before{background:var(--accent-coral)}
+    body.no-nav{padding-bottom:20px!important}
+    .hx-ov{z-index:100001!important}.hx-dr{z-index:100002!important}.hx-load{z-index:100003!important}
+  </style>
+</head>
+<body>
+<!-- ===== เมนูขีด 3 ขีด ใช้ร่วมกันทุกหน้า (สไตล์แบบเว็บ Intervention) =====
+     ใส่ในหน้าเว็บด้วยคำสั่ง include('Nav', ...) ในแท็กสคริปต์เล็ต (ดูบรรทัดแรกหลัง <body> ของ Leave.html)
+     เปิด/ปิดด้วย hxOpen() / hxClose()  คลาสทั้งหมดขึ้นต้นด้วย hx- จะได้ไม่ชนกับสไตล์ของแต่ละหน้า -->
+<style>
+.hx-ov{position:fixed;inset:0;background:rgba(15,23,42,.4);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);z-index:900;opacity:0;pointer-events:none;transition:opacity .25s}
+.hx-ov.hx-on{opacity:1;pointer-events:auto}
+.hx-dr{position:fixed;top:0;left:0;bottom:0;width:288px;max-width:86%;background:#fff;z-index:901;box-shadow:0 25px 50px -12px rgba(76,52,170,.35);
+  border-right:1px solid #F0ECFC;border-radius:0 28px 28px 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom,0px));padding-top:calc(20px + env(safe-area-inset-top,0px));
+  display:flex;flex-direction:column;justify-content:space-between;transform:translateX(-105%);transition:transform .3s ease-in-out;will-change:transform;
+  font-family:'Prompt','Sarabun',system-ui,sans-serif;color:#334155;box-sizing:border-box;overflow-y:auto}
+.hx-dr.hx-on{transform:none}
+.hx-dr *{box-sizing:border-box}
+.hx-hd{display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid #f1f5f9;margin-bottom:18px}
+.hx-brand{display:flex;align-items:center;gap:10px}
+.hx-logo{width:40px;height:40px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:20px;background:linear-gradient(135deg,#EDE8FF,#FFE4EC);box-shadow:inset 0 1px 0 #fff,0 4px 10px rgba(147,129,255,.18)}
+.hx-brand b{display:block;font-size:14px;color:#2A2550;line-height:1.2}
+.hx-brand small{display:block;font-size:11px;color:#94a3b8}
+.hx-x{border:0;background:transparent;color:#94a3b8;font-size:26px;line-height:1;cursor:pointer;padding:4px 6px;border-radius:10px}
+.hx-x:hover{color:#475569;background:#f8fafc}
+.hx-cap{font-size:11px;font-weight:700;color:#a5a0c8;letter-spacing:.04em;margin:0 4px 8px}
+.hx-list{display:flex;flex-direction:column;gap:8px}
+.hx-it{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:18px;text-decoration:none;color:#475569;transition:background .15s,transform .1s;-webkit-tap-highlight-color:transparent}
+.hx-it:hover{background:#f8f7ff}
+.hx-it:active{transform:scale(.98)}
+.hx-ic{width:40px;height:40px;flex:none;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:19px;box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}
+.hx-violet .hx-ic{background:#EDE8FF}.hx-peach .hx-ic{background:#FFE9DA}.hx-mint .hx-ic{background:#DDF7EE}.hx-sky .hx-ic{background:#DCEBFF}
+.hx-tx{min-width:0;flex:1}
+.hx-tx b{display:block;font-size:14px;font-weight:700;color:#1e293b}
+.hx-tx small{display:block;font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hx-it.hx-act{background:linear-gradient(100deg,#7C5CFF 0%,#B57BFF 52%,#FF9EB0 100%);box-shadow:0 8px 18px -6px rgba(139,108,255,.55)}
+.hx-it.hx-act .hx-ic{background:rgba(255,255,255,.28);box-shadow:none}
+.hx-it.hx-act .hx-tx b,.hx-it.hx-act .hx-tx small{color:#fff}
+.hx-dot{width:8px;height:8px;border-radius:50%;background:#fff;flex:none;box-shadow:0 0 0 3px rgba(255,255,255,.35)}
+.hx-ft{font-size:11px;color:#94a3b8;text-align:center;margin-top:20px}
+.hx-load{display:none;position:fixed;inset:0;z-index:950;align-items:center;justify-content:center;background:rgba(255,255,255,.55)}
+.hx-load.hx-on{display:flex}
+.hx-spin{width:38px;height:38px;border-radius:50%;border:4px solid #EDE8FF;border-top-color:#7C5CFF;animation:hxs .8s linear infinite}
+@keyframes hxs{to{transform:rotate(360deg)}}
+</style>
+
+<div class="hx-ov" id="hxOv" onclick="hxClose()"></div>
+<aside class="hx-dr" id="hxDr" aria-hidden="true">
+  <div>
+    <div class="hx-hd">
+      <div class="hx-brand">
+        <span class="hx-logo">🏥</span>
+        <span><b>งานรังสีวิทยา</b><small>โรงพยาบาลระยอง</small></span>
+      </div>
+      <button type="button" class="hx-x" onclick="hxClose()" aria-label="ปิดเมนู">&times;</button>
+    </div>
+    <div class="hx-cap">เลือกระบบ</div>
+    <div class="hx-list">
+      
+      <a class="hx-it hx-violet" href="./" target="_top" data-act="0">
+        <span class="hx-ic">📅</span>
+        <span class="hx-tx"><b>ระบบใบลา</b><small>ปฏิทินการลา · พิมพ์ใบลา PDF</small></span>
+        
+      </a>
+      
+      <a class="hx-it hx-peach" href="./xray.html" target="_top" data-act="0">
+        <span class="hx-ic">📦</span>
+        <span class="hx-tx"><b>คลังสินค้า X-ray</b><small>รับเข้า · เบิกใช้ · ของรออบ</small></span>
+        
+      </a>
+      
+      <a class="hx-it hx-mint" href="./qa.html" target="_top" data-act="0">
+        <span class="hx-ic">✅</span>
+        <span class="hx-tx"><b>Daily QA ห้อง X-ray</b><small>เช็กเครื่องรายวัน · ดูย้อนหลัง</small></span>
+        
+      </a>
+      
+      <a class="hx-it hx-sky" href="./shift.html" target="_top" data-act="0">
+        <span class="hx-ic">🗓️</span>
+        <span class="hx-tx"><b>ตารางเวร</b><small>ตารางงาน · เวรเที่ยง · ใครแทน · แลกเวร</small></span>
+        
+      </a>
+      
+      <a class="hx-it hx-sky hx-act" href="./queue.html" target="_top" data-act="1">
+        <span class="hx-ic">🎫</span>
+        <span class="hx-tx"><b>ระบบคิวตรวจ</b><small>ออกคิว · ห้องตรวจ · QA · จอ TV</small></span>
+        <span class="hx-dot"></span>
+      </a>
+      
+    </div>
+  </div>
+  <div class="hx-ft">รพ.ระยอง · กลุ่มงานรังสีวิทยา</div>
+</aside>
+<div class="hx-load" id="hxLoad"><div class="hx-spin"></div></div>
+
+<script>
+(function () {
+  var dr = document.getElementById('hxDr'), ov = document.getElementById('hxOv');
+  window.hxOpen = function () { dr.classList.add('hx-on'); ov.classList.add('hx-on'); dr.setAttribute('aria-hidden', 'false'); };
+  window.hxClose = function () { dr.classList.remove('hx-on'); ov.classList.remove('hx-on'); dr.setAttribute('aria-hidden', 'true'); };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hxClose(); });
+  // กดระบบที่เปิดอยู่แล้ว = แค่ปิดเมนู / กดระบบอื่น = แสดงวงหมุนระหว่างเปลี่ยนหน้า
+  dr.addEventListener('click', function (e) {
+    var a = e.target.closest('.hx-it');
+    if (!a) return;
+    if (a.dataset.act === '1') { e.preventDefault(); hxClose(); return; }
+    document.getElementById('hxLoad').classList.add('hx-on');
+  });
+  // ปัดซ้ายเพื่อปิดเมนู (มือถือ)
+  var sx = null;
+  dr.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; }, { passive: true });
+  dr.addEventListener('touchend', function (e) { if (sx !== null && sx - e.changedTouches[0].clientX > 60) hxClose(); sx = null; });
+  // กลับมาหน้าเดิมด้วยปุ่ม Back ของเบราว์เซอร์ ให้ซ่อนวงหมุน
+  window.addEventListener('pageshow', function () { document.getElementById('hxLoad').classList.remove('hx-on'); });
+})();
+</script>
+
+
+  <div class="app-header no-print" id="hdr">
+    <div class="d-flex align-items-center gap-2"><button class="btn btn-light border rounded-3 px-2" id="hbBtn" onclick="hxOpen()" aria-label="เมนู" style="min-height:38px;font-size:18px;line-height:1">☰</button>
+      <div class="brand-title"><i class="bi bi-hospital"></i> ระบบจัดการคิวตรวจรังสี</div></div>
+    <div class="d-flex gap-2" id="hdrBtns">
+      <button class="btn btn-light border rounded-pill btn-sm d-none" id="btnDemoSound" data-act="demoSound"><i class="bi bi-volume-up"></i> <span>เปิดเสียงทดลอง</span></button>
+      <button class="btn btn-light border rounded-pill btn-sm" data-act="wallQR" title="QR สำหรับติดหน้าห้องรอ"><i class="bi bi-qr-code"></i><span class="d-none d-sm-inline"> QR ห้องรอ</span></button>
+    </div>
+  </div>
+
+  <div class="container mt-4" id="main"></div>
+
+  <div class="bottom-nav no-print" id="nav">
+    <button class="nav-item-btn" data-act="tab" data-v="register"><i class="bi bi-person-plus-fill"></i> ออกคิว</button>
+    <button class="nav-item-btn" data-act="tab" data-v="station"><i class="bi bi-door-open-fill"></i> จุดตรวจ</button>
+    <button class="nav-item-btn" data-act="tab" data-v="qa"><i class="bi bi-images"></i> ตรวจ QA</button>
+    <button class="nav-item-btn" data-act="tab" data-v="display"><i class="bi bi-tv-fill"></i> จอ TV</button>
+  </div>
+
+  <div id="qrTmp" style="position:absolute;left:-9999px;top:0"></div>
+  <div class="toast2" id="toast"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script>
+    // ค่าจากลิงก์ เช่น ?page=queue&tab=station&room=ห้อง 2  /  ?view=tv  /  ?t=รหัสบัตรคิว
+    const BOOT = (function(){
+      const p = Object.assign({}, {});
+      try { new URLSearchParams(location.search).forEach(function(v, k){ p[k] = v; }); } catch(e) {}
+      return { mode: p.t ? 'patient' : p.view === 'check' ? 'check' : p.view === 'tv' ? 'tv' : 'staff',
+               token: String(p.t || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 40), tab: ['register','station','qa','display'].indexOf(p.tab) > -1 ? p.tab : '',
+               room: String(p.room || '').slice(0, 40), url: 'https://forinnovation3010-coder.github.io/radiology-apps/web/queue.html', demo: !!p.demo };
+    })();
+  </script>
+  <script>
+  (function(){
+  'use strict';
+  const DEMO = !!BOOT.demo;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const store = { get(k){ try { return localStorage.getItem(k); } catch(e) { return null; } },
+                  set(k,v){ try { localStorage.setItem(k, v); } catch(e) {} },
+                  del(k){ try { localStorage.removeItem(k); } catch(e) {} } };
+  if (BOOT.tab) store.set('qtab', BOOT.tab);          // เปิดจากลิงก์ตรง (เช่น เมนูในเว็บ X-ray)
+  if (BOOT.room) store.set('qroom', BOOT.room);
+  const S = { pin: store.get('qpin') || '', tab: store.get('qtab') || 'register', room: store.get('qroom') || 'all',
+              exams: [], favs: [], sets: [], rooms: [], doc: { id:'ช่อง 8', say:'ช่องแปด' }, title: 'ศูนย์รังสีวินิจฉัย', url: BOOT.url || '',
+              voice: { call:'ขอเชิญหมายเลข {คิว} ที่ {ห้อง} ค่ะ', doc:'ขอเชิญหมายเลข {คิว} รับเอกสารที่ {ห้อง} ค่ะ', repeat:2, rate:.9 },
+              queues: [], sel: [], lastTicket: null, loading: false, soundOn: false, lastCallId: null, tv: null, flashNo: '' };
+
+  /* ===== เรียกเซิร์ฟเวอร์ ===== */
+  function api(name, ...args){ return new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej)[name](...args)); }
+  async function staff(name, ...args){
+    try { return await api(name, S.pin, ...args); }
+    catch(e){ const m = String((e && e.message) || e);
+      toast(m.replace(/^Error:\s*/, ''), true);
+      throw e; }
+  }
+  function toast(m, err){ const t = $('toast'); t.textContent = m; t.className = 'toast2' + (err ? ' err' : ''); t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, err ? 4000 : 2400); }
+
+  /* ===== เสียงประกาศ ===== */
+  const PREF = { A:'เอ', ER:'อี อาร์', WD:'ดับเบิลยู ดี', B:'บี', W:'ดับเบิลยู' };
+  const sayNo = q => { const p = String(q).split('-'); return (PREF[p[0]] || p[0]) + ' ' + (parseInt(p[1], 10) || p[1] || ''); };
+  let actx = null;
+  function chime(){ return new Promise(r => { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      [[880,0],[660,.35]].forEach(([f,t]) => { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f;
+        g.gain.setValueAtTime(.0001, actx.currentTime + t); g.gain.exponentialRampToValueAtTime(.35, actx.currentTime + t + .03); g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + t + .6);
+        o.connect(g); g.connect(actx.destination); o.start(actx.currentTime + t); o.stop(actx.currentTime + t + .65); }); } catch(e) {} setTimeout(r, 1000); }); }
+  const thaiVoice = () => { try { return speechSynthesis.getVoices().filter(v => /^th/i.test(v.lang))[0] || null; } catch(e) { return null; } };
+  function speak(text, rate){ return new Promise(r => { if (!('speechSynthesis' in window)) return r();
+    try { const u = new SpeechSynthesisUtterance(text); u.lang = 'th-TH'; const v = thaiVoice(); if (v) u.voice = v; u.rate = rate || S.voice.rate || .9; u.onend = r; u.onerror = r; speechSynthesis.speak(u); setTimeout(r, 9000); } catch(e) { r(); } }); }
+  const speechQ = []; let speaking = false;
+  function announce(c){ speechQ.push(c); if (!speaking) runSpeech(); }
+  async function runSpeech(){ speaking = true;
+    while (speechQ.length) { const c = speechQ.shift();
+      await playCall(c, S.voice); await new Promise(r => setTimeout(r, 700)); }
+    speaking = false; }
+  const fillText = (tpl, c) => String(tpl || '').split('{คิว}').join(sayNo(c.queueNo)).split('{ห้อง}').join(c.say);
+  async function playCall(c, v){
+    const txt = fillText(c.place === S.doc.id ? v.doc : v.call, c);
+    await chime();
+    for (let i = 0; i < (Number(v.repeat) || 1); i++) { if (i) await new Promise(r => setTimeout(r, 500)); await speak(txt, Number(v.rate)); }
+  }
+  function unlockSound(){ S.soundOn = true;
+    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch(e) {}
+    try { speechSynthesis.getVoices(); } catch(e) {} }
+
+  /* ===== ตัวช่วย ===== */
+  const urgent = t => t === 'ER' || t === 'Ward';
+  const ptBadge = t => `<span class="badge ${urgent(t) ? 'badge-urgent' : (t === 'รถนั่ง' || t === 'รถนอน') ? 'bg-warning text-dark' : 'bg-success'} px-3 py-2 rounded-pill">${esc(t)}</span>`;
+  function catOf(txt){ const t = String(txt || '').trim().toLowerCase();
+    if (t.indexOf('ฟัน') > -1 || t.indexOf('dental') > -1) return 'dental';
+    if (!t || t.indexOf('general') > -1 || t.indexOf('x-ray') > -1 || t.indexOf('xray') > -1 || t.indexOf('ทั่วไป') > -1) return 'general';
+    return 'other:' + String(txt).trim(); }
+  const catLabel = c => c === 'dental' ? 'ห้องฟัน' : c === 'general' ? 'General' : c.replace('other:', '');
+  function allRooms(){ const extra = Array.from(new Set(S.exams.map(e => catOf(e.defaultRoom)).filter(c => c.indexOf('other:') === 0))).map(c => ({ id: c.slice(6), sub: '', say: c.slice(6), cat: c }));
+    return S.rooms.concat(extra); }
+  const roomsOfCat = cat => allRooms().filter(r => r.cat === cat);
+  const busyElsewhere = (q, roomId) => { const x = q.exams.filter(e => !e.done && e.actualRoom && e.actualRoom !== roomId)[0]; return x ? x.actualRoom : ''; };
+  function qr(el, text, size){ if (!el) return; el.innerHTML = ''; if (typeof QRCode === 'undefined') { el.innerHTML = '<div class="border rounded p-4 text-muted">QR</div>'; return; }
+    try { new QRCode(el, { text: text, width: size || 130, height: size || 130, correctLevel: QRCode.CorrectLevel.M }); } catch(e) {} }
+  const linkTo = q => (S.url || '') + q;
+  function confirmTap(btn){ if (btn.dataset.armed) return true; const old = btn.innerHTML; btn.dataset.armed = '1'; btn.innerHTML = 'แตะอีกครั้งเพื่อยืนยัน';
+    setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.innerHTML = old; } }, 3000); return false; }
+  const spinner = t => `<div class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>${t || 'กำลังโหลดข้อมูล...'}</div>`;
+
+  /* ===== PIN ===== */
+  function askPin(msg){
+    if ($('pinOv')) return;
+    const ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'pinOv';
+    ov.innerHTML = `<form class="popbox" id="pinForm"><i class="bi bi-shield-lock" style="font-size:2.2rem;color:var(--primary-teal)"></i>
+      <h5 class="fw-bold mt-2 mb-1">รหัสเจ้าหน้าที่</h5><p class="small text-muted mb-3">${esc(msg || 'ใส่รหัส 4 หลัก ครั้งเดียว เครื่องนี้จะจำไว้')}</p>
+      <input class="form-control pin mb-3" id="pinIn" inputmode="numeric" maxlength="8" autocomplete="off" type="password" required>
+      <button class="btn btn-teal w-100">เข้าใช้งาน</button>
+      <a class="d-block mt-3 small" href="${esc(linkTo('?view=check'))}" target="_blank" data-act="goCheck">ฉันเป็นคนไข้ ดูคิวของฉัน</a></form>`;
+    document.body.appendChild(ov); setTimeout(() => $('pinIn').focus(), 50);
+    $('pinForm').addEventListener('submit', e => { e.preventDefault(); S.pin = $('pinIn').value.trim(); store.set('qpin', S.pin); ov.remove(); init(); });
+  }
+
+  /* ===== เริ่ม ===== */
+  async function init(){
+    $('main').innerHTML = spinner('กำลังโหลด...');   // ไม่ต้องใส่รหัส เว้นแต่ตั้ง STAFF_PIN ไว้ในชีต
+    try { const d = await staff('queueInit');
+      Object.assign(S, { exams: d.exams || [], favs: d.favs || [], sets: d.sets || [], rooms: d.rooms || [], doc: d.doc || S.doc, title: d.title || S.title, url: d.url || S.url, voice: d.voice || S.voice });
+      switchTab(S.tab);
+    } catch(e) { console.error(e); $('main').innerHTML = '<div class="text-center py-5 text-muted">โหลดไม่สำเร็จ <button class="btn btn-sm btn-light border ms-2" data-act="reload">ลองใหม่</button></div>'; }
+  }
+  function switchTab(t){
+    S.tab = t; store.set('qtab', t);
+    document.querySelectorAll('.nav-item-btn').forEach(b => b.classList.toggle('active', b.dataset.v === t));
+    if (t === 'register') return renderRegister();
+    if (t === 'display') return renderDisplay(true);
+    $('main').innerHTML = spinner(); S.loading = false; refresh();
+  }
+  async function refresh(){
+    if (S.loading) return; S.loading = true;
+    try { const d = await staff('queueList'); S.queues = d.queues || []; if (S.tab === 'station') renderStation(); else if (S.tab === 'qa') renderQA(); }
+    catch(e) {} finally { S.loading = false; }
+  }
+
+  /* ===== หน้า 1: ออกคิว ===== */
+  const examById = code => { const c = String(code).trim().toLowerCase(); return S.exams.filter(e => e.id.toLowerCase() === c)[0]; };
+  function addExam(e, acc){ if (acc && S.sel.some(x => x.acc === acc && x.id === e.id)) { toast('สติกเกอร์นี้ยิงไปแล้ว'); return false; }
+    if (!acc && S.sel.some(x => x.id === e.id)) { toast('มี ' + e.name + ' ในรายการแล้ว'); return false; }
+    S.sel.push({ id: e.id, name: e.name, roomCategory: e.defaultRoom || 'General', acc: acc || '' }); return true; }
+  /** อ่านบาร์โค้ด "Accession-รหัส" หรือหลายรหัส เช่น ACC-xd302-xp101 หรือ ACC1-xd302,ACC2-xp101 */
+  function addFromText(v){
+    v = String(v || '').trim(); if (!v) return;
+    const chunks = v.split(/[,;|+\s]+/).filter(Boolean);
+    const codeLike = chunks.every(ch => ch.indexOf('-') > 0 || examById(ch));
+    let added = 0; const miss = [];
+    if (codeLike) chunks.forEach(ch => { const p = ch.split('-'); const acc = p.length > 1 ? p[0] : ''; (p.length > 1 ? p.slice(1) : p).forEach(code => { const e = examById(code); if (e) { if (addExam(e, acc)) added++; } else miss.push(code); }); });
+    else { const m = v.match(/^\[(.+?)\]/); const e = (m && examById(m[1])) || S.exams.filter(x => x.name.toLowerCase() === v.toLowerCase())[0];
+      if (e) addExam(e); else { S.sel.push({ id: '', name: v, roomCategory: 'General', acc: '' }); toast('เพิ่ม "' + v + '" (ไม่มีในชีต ExamList ใช้ห้อง General)'); } }
+    if (miss.length) toast('ไม่พบรหัส ' + miss.join(', ') + ' ในชีต ExamList', true); else if (codeLike && added) toast('เพิ่ม ' + added + ' รายการ');
+    renderSelected();
+  }
+  function renderSelected(){
+    const box = $('selectedExamsList'); if (!box) return;
+    $('examCount').textContent = S.sel.length;
+    box.innerHTML = S.sel.length ? S.sel.map((e, i) => `<div class="selected-exam-item"><div><span class="fw-bold">${esc(e.name)}</span>
+        <span class="badge bg-light text-secondary border ms-2">${esc(catLabel(catOf(e.roomCategory)))}</span>${e.acc ? `<span class="small text-muted ms-1">${esc(e.acc)}</span>` : ''}</div>
+        <button type="button" class="btn btn-sm btn-danger rounded-circle" data-act="rmEx" data-v="${i}"><i class="bi bi-x"></i></button></div>`).join('')
+      : '<div class="text-muted small text-center py-2">ยังไม่ได้เพิ่มรายการตรวจ</div>';
+  }
+  function renderRegister(){
+    const favs = S.favs.map(examById).filter(Boolean);
+    const TYPES = [['เดินได้','pt_walk','success','bi-person-walking','เดินได้'],['รถนั่ง','pt_wheelchair','primary','bi-person-wheelchair','รถนั่ง'],['รถนอน','pt_bed','warning','bi-hospital','รถนอน'],['Ward','pt_ward','danger','bi-bell-fill','Ward (เร่งด่วน)'],['ER','pt_er','danger','bi-exclamation-octagon-fill','ER (เร่งด่วน)']];
+    $('main').innerHTML = `
+    <div class="row justify-content-center"><div class="col-md-8"><div class="app-card">
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <div class="p-3 rounded-circle" style="background:var(--mint-light);color:var(--primary-teal)"><i class="bi bi-person-plus-fill fs-4"></i></div>
+        <div><h5 class="fw-bold mb-0">ออกบัตรคิวตรวจ</h5><small class="text-muted">ระบบบันทึกและสั่งพิมพ์บัตรคิว</small></div>
+      </div>
+      <form id="regForm" autocomplete="off">
+        <div class="row g-3 mb-3">
+          <div class="col-md-6"><label class="form-label small fw-bold text-muted">HN (กด Enter หรือค้นหา)</label>
+            <div class="input-group"><span class="input-group-text bg-light border-end-0"><i class="bi bi-upc-scan"></i></span>
+              <input type="text" id="hn" class="form-control border-start-0" placeholder="พิมพ์ HN เช่น 66001">
+              <button class="btn btn-outline-secondary" type="button" data-act="lookup"><i class="bi bi-search"></i></button></div>
+            <div id="hnHelpText" class="small text-muted mt-1"></div></div>
+          <div class="col-md-6"><label class="form-label small fw-bold text-muted">ชื่อ - นามสกุล ผู้ป่วย</label>
+            <input type="text" id="patientName" class="form-control" placeholder="ชื่อคนไข้จะขึ้นอัตโนมัติ" required></div>
+        </div>
+        <div class="mb-3"><label class="form-label small fw-bold text-muted">ประเภทผู้ป่วย / ความเร่งด่วน</label>
+          <div class="d-flex flex-wrap gap-2">${TYPES.map((t, i) => `<input type="radio" class="btn-check" name="patientType" id="${t[1]}" value="${t[0]}" ${i ? '' : 'checked'}>
+            <label class="btn btn-outline-${t[2]} btn-sm rounded-pill px-3" for="${t[1]}"><i class="bi ${t[3]}"></i> ${t[4]}</label>`).join('')}</div></div>
+        <hr class="my-3 text-muted">
+        <div class="mb-3"><label class="form-label small fw-bold text-muted">รายการตรวจที่ใช้บ่อย (แตะเพื่อเพิ่ม)</label>
+          <div class="d-flex flex-wrap gap-2">${favs.map(e => `<button type="button" class="quick-chip" data-act="addFav" data-v="${esc(e.id)}">${esc(e.name)}</button>`).join('')}
+            ${S.sets.map((s, i) => `<button type="button" class="quick-chip set" data-act="addSet" data-v="${i}"><i class="bi bi-collection"></i> ${esc(s.name)}</button>`).join('')}
+            ${favs.length || S.sets.length ? '' : '<span class="small text-muted">ยังไม่มีรายการในชีต ExamList</span>'}</div></div>
+        <div class="mb-3"><label class="form-label small fw-bold text-muted">ค้นหารายการตรวจ (พิมพ์รหัสหรือชื่อ / ยิงสติกเกอร์ใบสั่ง)</label>
+          <div class="row g-2 align-items-center"><div class="col-9 col-sm-10"><div class="input-group"><span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
+            <input type="text" id="examSearchInput" class="form-control" list="examDataList" placeholder="พิมพ์รหัสหรือชื่อรายการ..."><datalist id="examDataList">${S.exams.map(e => `<option value="[${esc(e.id)}] ${esc(e.name)}">`).join('')}</datalist></div></div>
+            <div class="col-3 col-sm-2"><button type="button" class="btn btn-outline-primary w-100" data-act="addTyped"><i class="bi bi-plus-lg"></i> เพิ่ม</button></div></div></div>
+        <div class="mb-3"><label class="form-label small fw-bold text-muted">รายการตรวจที่เลือกไว้ (<span id="examCount">0</span> รายการ):</label>
+          <div id="selectedExamsList" class="p-2 border rounded-3 bg-light"></div></div>
+        <div id="dupBox"></div>
+        <button type="submit" id="btnSubmitReg" class="btn btn-teal w-100 py-3 shadow-sm d-flex justify-content-center align-items-center gap-2"><i class="bi bi-printer-fill fs-5"></i> <span>ออกบัตรคิวและพิมพ์</span></button>
+      </form>
+      <div id="ticketPreviewCard"></div>
+    </div></div></div>`;
+    renderSelected(); renderTicketPreview();
+    $('hn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const v = $('hn').value.trim(); if (v.indexOf('-') > 0) { $('hn').value = ''; addFromText(v); } else { lookupHN(); $('examSearchInput').focus(); } } });
+    $('hn').addEventListener('blur', () => { const v = $('hn').value.trim(); if (v && v.indexOf('-') < 0) lookupHN(); });
+    $('examSearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addFromText(e.target.value); e.target.value = ''; } });
+    $('regForm').addEventListener('submit', e => { e.preventDefault(); register(false); });
+  }
+  let lastLookup = '';
+  async function lookupHN(){
+    const hn = $('hn').value.trim(); if (!hn || hn === lastLookup) return; lastLookup = hn;
+    $('hnHelpText').textContent = 'กำลังค้นหา...';
+    try { const r = await staff('queueLookupHN', hn);
+      if (r && r.found) { $('patientName').value = r.name; $('hnHelpText').textContent = ''; }
+      else $('hnHelpText').innerHTML = '<span class="text-danger">ไม่พบ HN นี้ในระบบ กรุณาพิมพ์ชื่อเอง</span>';
+    } catch(e) { $('hnHelpText').textContent = ''; }
+  }
+  async function register(force){
+    if (!S.sel.length) return toast('กรุณาเพิ่มรายการตรวจอย่างน้อย 1 รายการ', true);
+    const btn = $('btnSubmitReg'); btn.disabled = true; btn.innerHTML = 'กำลังบันทึก...';
+    const payload = { hn: $('hn').value.trim(), name: $('patientName').value.trim(), patientType: document.querySelector('input[name=patientType]:checked').value, examItems: S.sel, force: force };
+    try {
+      const r = await staff('queueRegister', payload);
+      if (r.duplicate) { $('dupBox').innerHTML = `<div class="alert alert-warning py-2 d-flex justify-content-between align-items-center gap-2">HN นี้มีคิว <b>${esc(r.queueNo)}</b> ที่ยังไม่เสร็จอยู่แล้ว<button type="button" class="btn btn-sm btn-warning" data-act="forceReg">ออกคิวใหม่อยู่ดี</button></div>`; return; }
+      S.lastTicket = r; S.sel = []; lastLookup = '';
+      $('regForm').reset(); $('dupBox').innerHTML = ''; $('hnHelpText').textContent = '';
+      renderSelected(); renderTicketPreview(); toast('ออกบัตรคิว ' + r.queueNo + ' แล้ว'); printTicket(r); $('hn').focus();
+    } catch(e) {} finally { btn.disabled = false; btn.innerHTML = '<i class="bi bi-printer-fill fs-5"></i> <span>ออกบัตรคิวและพิมพ์</span>'; }
+  }
+  function renderTicketPreview(){
+    const t = S.lastTicket, box = $('ticketPreviewCard'); if (!t || !box) return;
+    box.innerHTML = `<div class="mt-4 p-4 text-center rounded-4 border" style="background:#fff">
+      <h5 class="fw-bold mb-1">${esc(S.title)}</h5><div class="small text-muted mb-2">วันที่ ${esc(t.date)} เวลา ${esc(t.time)} น.</div>
+      <div class="border-top border-bottom py-2 my-2"><div class="display-3 fw-bold text-dark my-1">${esc(t.queueNo)}</div><div class="badge bg-danger rounded-pill px-3 py-1 fs-6">${esc(t.patientType)}</div></div>
+      <div class="text-start small mt-2"><div><b>ผู้ป่วย:</b> ${esc(t.name)}</div><div><b>HN:</b> ${esc(t.hn)}</div><div class="mt-1"><b>รายการตรวจ:</b></div>
+        <ul class="mb-1 ps-3">${(t.exams || []).map(e => `<li>${esc(e.name)}</li>`).join('')}</ul></div>
+      <div class="qrbox my-2" id="qrTicket"></div><div class="small text-muted">คนไข้สแกน QR เพื่อดูคิวของตัวเอง</div>
+      <div class="text-center text-muted small mt-3 border-top pt-2">กรุณารอฟังเสียงเรียกคิว ขอบคุณค่ะ</div>
+      <div class="d-flex gap-2 justify-content-center mt-3"><button type="button" class="btn btn-outline-secondary btn-sm px-4 rounded-pill" data-act="reprint"><i class="bi bi-printer"></i> สั่งพิมพ์ซ้ำ</button>
+        <a class="btn btn-outline-secondary btn-sm px-4 rounded-pill" href="${esc(linkTo('?t=' + t.token))}" target="_blank" data-act="openPatient" data-v="${esc(t.token)}"><i class="bi bi-phone"></i> หน้าที่คนไข้เห็น</a></div></div>`;
+    qr($('qrTicket'), linkTo('?t=' + t.token));
+  }
+  function printTicket(t){
+    const tmp = $('qrTmp'); qr(tmp, linkTo('?t=' + t.token), 180);
+    setTimeout(() => {
+      const c = tmp.querySelector('canvas'), im = tmp.querySelector('img'); let src = ''; try { src = c ? c.toDataURL('image/png') : (im ? im.src : ''); } catch(e) {}
+      const w = window.open('', '_blank', 'width=350,height=620');
+      if (!w) return toast('กรุณาอนุญาต Pop-up บนเบราว์เซอร์เพื่อทำการพิมพ์', true);
+      w.document.write(`<!DOCTYPE html><html><head><title>บัตรคิว - ${esc(t.queueNo)}</title><style>
+        @page{margin:0;size:80mm auto}body{font-family:'Prompt',Tahoma,sans-serif;margin:0;padding:12px;width:72mm;text-align:center;color:#000}
+        .title{font-size:16px;font-weight:bold;margin-bottom:2px}.date{font-size:12px;margin-bottom:8px}.queue-box{border-top:1px dashed #000;border-bottom:1px dashed #000;padding:8px 0;margin:6px 0}
+        .queue-no{font-size:38px;font-weight:bold;line-height:1;margin:4px 0}.type-badge{font-size:14px;font-weight:bold}.info{text-align:left;font-size:13px;margin-top:8px;line-height:1.4}
+        .exam-list{padding-left:18px;margin:4px 0}.qr img{width:32mm;height:32mm;margin-top:6px}.footer{font-size:12px;margin-top:10px;border-top:1px dashed #000;padding-top:6px}</style></head><body>
+        <div class="title">${esc(S.title)}</div><div class="date">วันที่ ${esc(t.date)} เวลา ${esc(t.time)} น.</div>
+        <div class="queue-box"><div class="queue-no">${esc(t.queueNo)}</div><div class="type-badge">[ ${esc(t.patientType)} ]</div></div>
+        <div class="info"><div><b>ผู้ป่วย:</b> ${esc(t.name)}</div><div><b>HN:</b> ${esc(t.hn)}</div><div><b>รายการตรวจ:</b></div><ul class="exam-list">${(t.exams || []).map(e => `<li>${esc(e.name)}</li>`).join('')}</ul></div>
+        ${src ? `<div class="qr"><img src="${src}"><div class="date">สแกนเพื่อดูคิวของคุณ</div></div>` : ''}
+        <div class="footer">กรุณารอฟังเสียงเรียกคิว ขอบคุณค่ะ</div></body></html>`);
+      w.document.close(); w.focus(); setTimeout(() => { try { w.print(); w.close(); } catch(e) {} }, 300);
+    }, 60);
+  }
+
+  /* ===== หน้า 2: จุดตรวจ ===== */
+  function renderStation(){
+    const rooms = allRooms(), sel = S.room;
+    const selRoom = rooms.filter(r => r.id === sel)[0];
+    const monitor = rooms.map(r => { const cur = S.queues.filter(q => q.exams.some(e => !e.done && e.actualRoom === r.id))[0];
+      return `<div class="col-6 col-md-3"><div class="room-monitor-pill"><span class="badge bg-secondary p-2 rounded-3">${esc(r.id)}</span>
+        <div class="text-truncate">${cur ? `<span class="badge bg-warning text-dark">คิว ${esc(cur.queueNo)}</span>` : '<span class="text-success"><i class="bi bi-circle-fill" style="font-size:8px"></i> ว่าง</span>'}</div></div></div>`; }).join('');
+    let list = S.queues.filter(q => q.status === 'Waiting' || q.status === 'In Progress');
+    if (selRoom) list = list.filter(q => q.exams.some(e => !e.done && (e.actualRoom === selRoom.id || (!e.actualRoom && e.cat === selRoom.cat))));
+    list.sort((a, b) => (urgent(b.type) - urgent(a.type)) || (a.row - b.row));
+    const rows = list.map(q => {
+      const b = selRoom ? busyElsewhere(q, selRoom.id) : '';
+      const inRoom = q.exams.filter(e => !e.done && e.actualRoom).map(e => e.actualRoom);
+      const shown = {};
+      const exams = q.exams.map((ex, idx) => {
+        if (ex.done) return `<div class="exam-subcard border-success bg-light text-success"><i class="bi bi-check-circle-fill"></i> ${esc(ex.name)} (เสร็จแล้ว)</div>`;
+        let ctl = '';
+        if (ex.actualRoom) {
+          if (!shown[ex.actualRoom]) { shown[ex.actualRoom] = 1;
+            ctl = `<div class="d-flex gap-1 flex-wrap justify-content-end">
+              <button class="btn btn-sm btn-success rounded-pill px-3" data-act="done" data-row="${q.row}" data-no="${esc(q.queueNo)}" data-room="${esc(ex.actualRoom)}"><i class="bi bi-check2"></i> เสร็จสิ้น</button>
+              <button class="btn btn-sm btn-light border rounded-pill" data-act="recall" data-row="${q.row}" data-no="${esc(q.queueNo)}" title="ประกาศซ้ำ"><i class="bi bi-megaphone"></i></button>
+              <button class="btn btn-sm btn-light border rounded-pill btn-mini" data-act="uncall" data-row="${q.row}" data-no="${esc(q.queueNo)}" data-room="${esc(ex.actualRoom)}" data-confirm="1">ไม่มา</button></div>`; }
+        } else if (inRoom.length) {
+          ctl = `<span class="badge bg-light text-muted border">รอออกจาก ${esc(inRoom[0])}</span>`;
+        } else if (selRoom) {
+          ctl = ex.cat === selRoom.cat ? `<button class="btn btn-sm btn-primary rounded-pill px-3" data-act="call" data-row="${q.row}" data-no="${esc(q.queueNo)}" data-room="${esc(selRoom.id)}"><i class="bi bi-box-arrow-in-right"></i> เรียกเข้า${esc(selRoom.id)}</button>` : '';
+        } else {
+          const opts = roomsOfCat(ex.cat);
+          ctl = opts.length > 1
+            ? `<div class="d-flex align-items-center gap-1"><span class="badge bg-secondary rounded-pill px-2 py-1">${esc(catLabel(ex.cat))}</span>
+                <select class="form-select form-select-sm w-auto rounded-pill" data-act-change="call" data-row="${q.row}" data-no="${esc(q.queueNo)}"><option value="">เลือกห้อง...</option>${opts.map(r => `<option value="${esc(r.id)}">${esc(r.id)}</option>`).join('')}</select></div>`
+            : opts.length ? `<button class="btn btn-sm btn-primary rounded-pill px-3" data-act="call" data-row="${q.row}" data-no="${esc(q.queueNo)}" data-room="${esc(opts[0].id)}"><i class="bi bi-box-arrow-in-right"></i> เข้า${esc(opts[0].id)}</button>` : '';
+        }
+        return `<div class="exam-subcard ${ex.actualRoom ? 'in-progress-card' : ''}"><div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+          <div><span class="fw-bold">${esc(ex.name)}</span> <span class="text-muted small">(${esc(catLabel(ex.cat))})</span></div><div>${ctl}</div></div>
+          <div class="small mt-1 text-muted">สถานะ: ${ex.actualRoom ? '<b class="text-warning-emphasis">กำลังตรวจที่ ' + esc(ex.actualRoom) + '</b>' : 'รอเรียกเข้าตรวจ'}</div></div>`;
+      }).join('');
+      return `<tr><td class="ps-3"><div class="queue-chip d-inline-block text-center">${esc(q.queueNo)}</div><div class="small text-muted mt-1">${esc(String(q.reg).slice(0, 5))} น.</div></td>
+        <td>${ptBadge(q.type)}</td><td><div class="fw-bold">${esc(q.name)}</div><div class="small text-muted">HN: ${esc(q.hn)}</div>
+          <button class="btn btn-link btn-sm p-0 small text-muted" data-act="reprintRow" data-row="${q.row}" data-no="${esc(q.queueNo)}"><i class="bi bi-printer"></i> พิมพ์บัตร</button>
+          <button class="btn btn-link btn-sm p-0 small text-danger ms-2" data-act="cancel" data-row="${q.row}" data-no="${esc(q.queueNo)}" data-confirm="1">ยกเลิกคิว</button></td>
+        <td>${exams}</td></tr>`;
+    }).join('');
+    $('main').innerHTML = `
+      <div class="d-flex justify-content-between align-items-center mb-2"><div><h5 class="fw-bold mb-0">จุดตรวจและติดตามรายการตรวจ</h5>
+        <small class="text-muted">เลือกห้องของคุณ เครื่องนี้จะจำไว้ · คิวที่ตรวจครบทุกห้องจะไปที่หน้า "ตรวจ QA"</small></div>
+        <button class="btn btn-light border rounded-pill px-3 py-2 btn-sm fw-medium shadow-sm" data-act="refresh"><i class="bi bi-arrow-clockwise me-1"></i> รีเฟรช</button></div>
+      <div class="room-filter"><button class="btn btn-sm btn-outline-secondary rounded-pill ${sel === 'all' ? 'active' : ''}" data-act="room" data-v="all">ทุกห้อง</button>
+        ${rooms.map(r => `<button class="btn btn-sm btn-outline-secondary rounded-pill ${sel === r.id ? 'active' : ''}" data-act="room" data-v="${esc(r.id)}">${esc(r.id)}${r.cat === 'dental' ? ' (ฟัน)' : ''}</button>`).join('')}</div>
+      <div class="row g-2 mb-3">${monitor}</div>
+      <div class="app-card p-2"><div class="table-responsive"><table class="table align-middle mb-0">
+        <thead><tr class="text-muted small" style="border-bottom:2px solid #EDF2F7"><th class="ps-3 py-3" style="width:110px">คิว</th><th style="width:110px">ประเภท</th><th style="width:230px">ข้อมูลผู้ป่วย</th><th>รายการตรวจและการจัดการ</th></tr></thead>
+        <tbody>${rows || `<tr><td colspan="4" class="text-center py-4 text-muted">ไม่มีคิวรอตรวจ${selRoom ? 'ของ' + esc(selRoom.id) : ''}</td></tr>`}</tbody></table></div></div>`;
+  }
+
+  /* ===== หน้า 3: QA ===== */
+  function renderQA(){
+    const list = S.queues.filter(q => q.status === 'Waiting QA' || q.status === 'Pick Up Doc');
+    const rows = list.map(q => {
+      const exams = q.exams.map((e, i) => q.status === 'Waiting QA'
+        ? `<span class="badge bg-light text-dark border me-1 mb-1 d-inline-flex align-items-center gap-1">${esc(e.name)} <button class="btn btn-outline-danger rounded-pill py-0 px-2" style="font-size:.72rem" data-act="retake" data-row="${q.row}" data-no="${esc(q.queueNo)}" data-v="${i}" data-confirm="1">ถ่ายใหม่</button></span>`
+        : `<span class="badge bg-light text-dark border me-1">${esc(e.name)}</span>`).join('');
+      const acts = q.status === 'Waiting QA'
+        ? `<button class="btn btn-primary btn-sm rounded-pill px-3" data-act="qaPass" data-row="${q.row}" data-no="${esc(q.queueNo)}"><i class="bi bi-check-circle-fill me-1"></i> ผ่าน QA (ส่งช่อง 8)</button>`
+        : `<span class="badge bg-info text-dark align-self-center">รอรับช่อง 8</span><button class="btn btn-light border btn-sm rounded-pill" data-act="recall" data-row="${q.row}" data-no="${esc(q.queueNo)}"><i class="bi bi-megaphone"></i> เรียกซ้ำ</button>`;
+      return `<tr><td class="ps-3"><div class="queue-chip d-inline-block text-center">${esc(q.queueNo)}</div></td><td>${ptBadge(q.type)}</td>
+        <td><div class="fw-bold">${esc(q.name)}</div><div class="small text-muted">HN: ${esc(q.hn)}</div></td><td>${exams}</td>
+        <td class="text-end pe-3"><div class="d-flex justify-content-end gap-1 flex-wrap">${acts}
+          <button class="btn btn-outline-success btn-sm rounded-pill px-3" data-act="finish" data-row="${q.row}" data-no="${esc(q.queueNo)}" data-confirm="1"><i class="bi bi-file-earmark-check-fill me-1"></i> คืนเอกสารแล้ว</button></div></td></tr>`;
+    }).join('');
+    $('main').innerHTML = `
+      <div class="d-flex justify-content-between align-items-center mb-3"><div><h5 class="fw-bold mb-0 text-primary"><i class="bi bi-images"></i> งานตรวจสอบคุณภาพภาพ (QA)</h5>
+        <small class="text-muted">คิวที่ถ่ายเอกซเรย์ครบแล้ว จะปรากฏที่นี่ · ภาพใช้ไม่ได้ กด "ถ่ายใหม่" เพื่อส่งกลับเข้าห้อง</small></div>
+        <button class="btn btn-light border rounded-pill px-3 py-2 btn-sm fw-medium shadow-sm" data-act="refresh"><i class="bi bi-arrow-clockwise me-1"></i> รีเฟรช</button></div>
+      <div class="app-card p-2"><div class="table-responsive"><table class="table align-middle mb-0">
+        <thead><tr class="text-muted small" style="border-bottom:2px solid #EDF2F7"><th class="ps-3 py-3" style="width:110px">คิว</th><th style="width:110px">ประเภท</th><th style="width:220px">ข้อมูลผู้ป่วย</th><th>รายการที่ถ่ายเสร็จแล้ว</th><th class="text-end pe-3">ดำเนินการ</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="5" class="text-center py-4 text-muted">ไม่มีคิวรอตรวจสอบ QA หรือรอคืนเอกสาร</td></tr>'}</tbody></table></div></div>`;
+  }
+
+  /* ===== หน้า 4: จอ TV ===== */
+  function renderDisplay(first){
+    if (first) {
+      S.lastCallId = null; S.tv = null;
+      $('main').innerHTML = `<div class="row g-4">
+        <div class="col-md-7"><div class="app-card border-0 shadow-sm h-100"><div class="d-flex align-items-center justify-content-between pb-3 mb-3 border-bottom">
+          <h5 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2"><i class="bi bi-volume-up-fill text-danger fs-4"></i> คิวกำลังรับบริการ (Calling)</h5>
+          <button class="btn btn-sm rounded-pill ${S.soundOn ? 'btn-success' : 'btn-outline-danger'}" id="btnTvSound" data-act="tvSound">${S.soundOn ? '<i class="bi bi-volume-up"></i> เสียงเปิดอยู่' : '<i class="bi bi-volume-mute"></i> แตะเพื่อเปิดเสียง'}</button></div>
+          <div id="displayCalling" class="d-flex flex-column gap-3">${spinner()}</div></div></div>
+        <div class="col-md-5"><div class="app-card border-0 shadow-sm h-100" style="background:#FAFAFA"><div class="d-flex align-items-center justify-content-between pb-3 mb-3 border-bottom">
+          <h5 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2"><i class="bi bi-clock-history text-secondary fs-4"></i> คิวรอรับบริการ (Waiting)</h5></div>
+          <div id="displayWaiting" class="d-flex flex-column gap-2"></div></div></div></div>`;
+      S.loading = false;
+    }
+    loadDisplay();
+  }
+  /* ===== ตั้งค่าเสียงประกาศ (Admin) — เปิดจากเมนู ☰ ===== */
+  const ADM = { a: null, rooms: [] };
+  try { const x = sessionStorage.getItem('qadm'); if (x) ADM.a = JSON.parse(x); } catch(e) {}
+  function voiceFromBox(){ return { call: $('vCall').value, doc: $('vDoc').value, repeat: +$('vRep').value, rate: +$('vRate').value,
+    say: ADM.rooms.map((r, i) => ({ id: r.id, say: $('vSay' + i).value })) }; }
+  document.addEventListener('input', e => { if (e.target.id === 'vRate') $('vRateTxt').textContent = e.target.value; });
+  function admOpen(){
+    if (typeof hxClose === 'function') hxClose();
+    const ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'admOv'; document.body.appendChild(ov);
+    if (ADM.a) return admLoad(ov);
+    ov.innerHTML = `<form class="popbox" id="admForm"><i class="bi bi-person-lock" style="font-size:2.2rem;color:var(--primary-teal)"></i>
+      <h5 class="fw-bold mt-2 mb-1">ผู้ดูแลระบบ</h5><p class="small text-muted mb-3">ใช้ ID และรหัส Admin เดียวกับระบบใบลา</p>
+      <input class="form-control mb-2" id="admId" placeholder="ID" value="Admin" autocomplete="username">
+      <input class="form-control mb-3" id="admPin" placeholder="รหัสผ่าน" type="password" autocomplete="current-password">
+      <button class="btn btn-teal w-100">เข้าสู่ระบบ</button><button type="button" class="btn btn-link small mt-2" data-act="admClose">ยกเลิก</button></form>`;
+    $('admForm').addEventListener('submit', e => { e.preventDefault(); ADM.a = { id: $('admId').value.trim(), p: $('admPin').value }; admLoad(ov); });
+  }
+  async function admLoad(ov){
+    ov.innerHTML = '<div class="popbox">' + spinner('กำลังตรวจสอบ...') + '</div>';
+    try { const d = await api('queueAdminVoice', ADM.a, null);
+      try { sessionStorage.setItem('qadm', JSON.stringify(ADM.a)); } catch(e) {}
+      ADM.rooms = d.say || []; admForm(ov, d);
+    } catch(e) { ADM.a = null; try { sessionStorage.removeItem('qadm'); } catch(x) {} ov.remove(); toast(String((e && e.message) || e).replace(/^Error:\s*/, ''), true); }
+  }
+  function admForm(ov, v){
+    ov.innerHTML = `<div class="popbox text-start" style="max-width:560px;max-height:92vh;overflow:auto">
+      <div class="d-flex justify-content-between align-items-center mb-2"><h5 class="fw-bold mb-0"><i class="bi bi-megaphone"></i> ตั้งค่าเสียงประกาศ</h5><button class="btn btn-light btn-sm rounded-circle" data-act="admClose"><i class="bi bi-x-lg"></i></button></div>
+      <label class="small fw-bold text-muted">ตอนเรียกเข้าห้องตรวจ</label><input class="form-control mb-2" id="vCall" value="${esc(v.call)}">
+      <label class="small fw-bold text-muted">ตอนเรียกรับเอกสาร</label><input class="form-control mb-2" id="vDoc" value="${esc(v.doc)}">
+      <div class="row g-2 mb-2"><div class="col-6"><label class="small fw-bold text-muted">ประกาศซ้ำ (รอบ)</label><select class="form-select" id="vRep">${[1,2,3].map(n => `<option ${n == v.repeat ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+        <div class="col-6"><label class="small fw-bold text-muted">ความเร็ว <span id="vRateTxt">${esc(v.rate)}</span></label><input type="range" class="form-range mt-2" id="vRate" min="0.6" max="1.2" step="0.05" value="${esc(v.rate)}"></div></div>
+      <label class="small fw-bold text-muted">คำอ่านชื่อห้อง</label>
+      <div class="row g-2 mb-2">${ADM.rooms.map((r, i) => `<div class="col-6"><div class="input-group input-group-sm"><span class="input-group-text">${esc(r.id)}</span><input class="form-control" id="vSay${i}" value="${esc(r.say)}"></div></div>`).join('')}</div>
+      <div class="small text-muted mb-3">ใช้ <b>{คิว}</b> แทนเลขคิว และ <b>{ห้อง}</b> แทนคำอ่านชื่อห้อง</div>
+      <div class="d-flex gap-2 mb-2"><button class="btn btn-outline-secondary flex-fill" data-act="testCall"><i class="bi bi-play-fill"></i> ทดสอบ: เรียกเข้าห้อง</button><button class="btn btn-outline-secondary flex-fill" data-act="testDoc"><i class="bi bi-play-fill"></i> ทดสอบ: รับเอกสาร</button></div>
+      <button class="btn btn-teal w-100" data-act="admSave"><i class="bi bi-save"></i> บันทึก (ใช้กับจอทีวีทุกเครื่อง)</button>
+      <button class="btn btn-link small w-100 mt-1 text-muted" data-act="admLogout">ออกจากระบบผู้ดูแล</button></div>`;
+  }
+  async function loadDisplay(){
+    if (S.loading) return; S.loading = true;
+    try {
+      const d = await api('queueDisplay', S.lastCallId == null ? 0 : S.lastCallId);
+      if (S.lastCallId == null) S.lastCallId = d.lastId;
+      else { if (d.calls.length) { S.flashNo = d.calls[d.calls.length - 1].queueNo; if (S.soundOn) d.calls.forEach(announce); } S.lastCallId = Math.max(S.lastCallId, d.lastId); }
+      if (d.voice) S.voice = d.voice; S.tv = d; drawDisplay();
+    } catch(e) {} finally { S.loading = false; }
+  }
+  function drawDisplay(){
+    const d = S.tv, A = $('displayCalling'), B = $('displayWaiting'); if (!d || !A || !B) return;
+    const latest = d.recent[0] ? d.recent[0].queueNo : '';
+    const cards = [];
+    d.rooms.forEach(r => { if (r.now) cards.push({ no: r.now, badge: `<div class="room-badge-big">เข้าห้อง: ${esc(r.id)}</div>`, cls: 'bg-white shadow-sm' }); });
+    d.pickup.forEach(n => cards.push({ no: n, badge: '<div class="room-badge-big bg-primary text-white mt-2">รับเอกสารที่ ช่อง 8</div>', cls: 'bg-light' }));
+    d.qa.forEach(n => cards.push({ no: n, badge: '<div class="room-badge-big bg-warning-subtle text-warning-emphasis border border-warning mt-2 fs-6">อยู่ระหว่างการตรวจสอบภาพเอกซเรย์</div>', cls: 'bg-white shadow-sm border-warning' }));
+    cards.sort((a, b) => (b.no === latest) - (a.no === latest));
+    A.innerHTML = cards.length ? cards.map(c => `<div class="d-flex justify-content-between align-items-center p-3 border rounded-4 ${c.cls} ${c.no === latest ? 'calling-now' : ''} ${c.no === S.flashNo ? 'flash' : ''}">
+        <div><div class="display-number-big">${esc(c.no)}</div></div><div class="text-end">${c.badge}</div></div>`).join('')
+      : '<div class="text-center py-5 text-muted">ยังไม่มีคิวเข้าตรวจ</div>';
+    B.innerHTML = d.waiting.length ? d.waiting.map(n => `<div class="d-flex justify-content-between align-items-center p-3 border-bottom"><span class="fs-3 fw-bold text-dark">${esc(n)}</span><span class="badge bg-secondary rounded-pill px-3 py-2 fs-6">รอเรียกคิว</span></div>`).join('')
+      : '<div class="text-center py-4 text-muted">ไม่มีคิวรอ</div>';
+    S.flashNo = '';
+  }
+
+  /* ===== หน้าคนไข้ (สแกน QR) ===== */
+  const STEP = { 'Waiting':1, 'In Progress':1, 'Waiting QA':2, 'Pick Up Doc':3, 'Completed':4 };
+  let lastPState = '';
+  function patientCard(p){
+    if (!p || !p.found) return '<div class="app-card text-center"><i class="bi bi-search fs-1 text-muted"></i><p class="mt-2 mb-0">ไม่พบคิวนี้ของวันนี้</p><p class="small text-muted">ดูได้เฉพาะวันที่ออกบัตร</p></div>';
+    const st = STEP[p.status] || 1; let head = '', color = 'var(--text-main)', extra = '';
+    if (p.status === 'In Progress') { head = 'ถึงคิวแล้ว เชิญที่ ' + p.room; color = 'var(--accent-coral)'; }
+    else if (p.status === 'Waiting') { head = p.doneCount ? 'รอเข้าห้องถัดไป' : 'รอเรียกเข้าห้องตรวจ';
+      extra = `<div class="small text-muted mt-3">รออีกประมาณ</div><div style="font-size:52px;font-weight:700;color:var(--accent-coral);line-height:1">${p.ahead} คิว</div>${p.next ? `<div class="small text-muted mt-1">ห้องถัดไป: ${esc(p.next)}</div>` : ''}`; }
+    else if (p.status === 'Waiting QA') head = 'ถ่ายภาพครบแล้ว กำลังตรวจสอบภาพ กรุณารอสักครู่';
+    else if (p.status === 'Pick Up Doc') { head = 'เชิญรับเอกสารที่ ' + p.room; color = 'var(--accent-coral)'; }
+    else if (p.status === 'Completed') head = 'เสร็จสิ้น ขอบคุณค่ะ';
+    else if (p.status === 'Cancelled') head = 'คิวนี้ถูกยกเลิก กรุณาติดต่อจุดออกคิว';
+    return `<div class="app-card text-center"><div class="small text-muted">หมายเลขคิวของคุณ</div><div class="display-number-big" style="font-size:4.6rem">${esc(p.queueNo)}</div>
+      <div class="fs-5 fw-semibold mt-2" style="color:${color}">${esc(head)}</div>${extra}
+      <div class="steps">${['ลงทะเบียน','เอกซเรย์','ตรวจภาพ','รับเอกสาร'].map((s, i) => `<div class="${i < st ? 'ok' : i === st ? 'at' : ''}">${s}</div>`).join('')}</div>
+      ${p.exams ? `<div class="text-start mt-3"><div class="small text-muted mb-1">รายการตรวจของคุณ</div>${p.exams.map(e => `<div>${e.done ? '<i class="bi bi-check-circle-fill text-success"></i>' : '<i class="bi bi-circle text-muted"></i>'} ${esc(e.name)}</div>`).join('')}</div>` : ''}
+      <div class="small text-muted mt-3">อัปเดตเองทุก 10 วินาที · เปิดหน้านี้ค้างไว้ได้</div></div>`;
+  }
+  function patientShell(sub){
+    document.body.classList.add('no-nav'); $('nav').classList.add('d-none'); $('hdrBtns').classList.add('d-none'); $('hbBtn').classList.add('d-none');
+    $('main').style.maxWidth = '480px';
+    $('main').innerHTML = (DEMO ? '<button class="btn btn-sm btn-light border rounded-pill mb-3" onclick="location.reload()"><i class="bi bi-arrow-left"></i> กลับหน้าเจ้าหน้าที่ (ตัวอย่าง)</button>' : '') +
+      `<div class="text-center mb-3"><div class="small text-muted">${esc(sub)}</div></div><div id="pBox">${spinner()}</div>`;
+  }
+  async function pollPatient(){
+    try { const p = BOOT.mode === 'patient' ? await api('queuePatient', BOOT.token) : await api('queuePatientByNo', S.checkNo);
+      const key = p && p.found ? p.status + '|' + p.room : '';
+      if (lastPState && key !== lastPState && /In Progress|Pick Up Doc/.test(key)) { try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch(e) {} }
+      lastPState = key; if ($('pBox')) $('pBox').innerHTML = patientCard(p);
+    } catch(e) {}
+  }
+  function startPatient(){ patientShell('สถานะคิวตรวจเอกซเรย์ของคุณ'); pollPatient(); setInterval(() => { if (!document.hidden) pollPatient(); }, 10000); }
+  function startCheck(){
+    patientShell('ดูสถานะคิวของฉัน'); $('pBox').innerHTML = '';
+    $('pBox').insertAdjacentHTML('beforebegin', `<form id="chkForm" class="d-flex gap-2 mb-3"><input id="chkIn" class="form-control form-control-lg" placeholder="เลขคิว เช่น A-012" autocomplete="off" style="text-transform:uppercase"><button class="btn btn-teal px-4">ดูคิว</button></form>`);
+    const saved = store.get('qcheck'); if (saved) { $('chkIn').value = saved; S.checkNo = saved; pollPatient(); }
+    $('chkForm').addEventListener('submit', e => { e.preventDefault(); let v = $('chkIn').value.trim().toUpperCase().replace(/\s/g, '');
+      if (/^\d+$/.test(v)) v = 'A-' + v.padStart(3, '0'); else if (/^[A-Z]+\d+$/.test(v)) v = v.replace(/^([A-Z]+)(\d+)$/, (m, a, b) => a + '-' + b.padStart(3, '0'));
+      $('chkIn').value = v; S.checkNo = v; store.set('qcheck', v); lastPState = ''; $('pBox').innerHTML = spinner(); pollPatient(); });
+    setInterval(() => { if (S.checkNo && !document.hidden) pollPatient(); }, 10000);
+  }
+  function startTVOnly(){
+    document.body.classList.add('no-nav'); $('nav').classList.add('d-none'); $('hdrBtns').classList.add('d-none'); $('hbBtn').classList.add('d-none');
+    $('main').classList.remove('container'); $('main').classList.add('container-fluid', 'px-4'); S.tab = 'display'; renderDisplay(true);
+  }
+
+  /* ===== QR ห้องรอ ===== */
+  function wallQR(){
+    const ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'qrOv';
+    ov.innerHTML = `<div class="popbox"><h5 class="fw-bold mb-1">QR ติดหน้าห้องรอ</h5><p class="small text-muted">คนไข้สแกนแล้วพิมพ์เลขคิว เพื่อดูว่าเหลืออีกกี่คิว</p>
+      <div class="qrbox my-3" id="qrWall"></div>
+      <a class="btn btn-light border btn-sm rounded-pill w-100 mb-2" href="${esc(linkTo('?view=check'))}" target="_blank" data-act="goCheck">เปิดหน้าดูคิวของคนไข้</a>
+      <a class="btn btn-light border btn-sm rounded-pill w-100 mb-3" href="${esc(linkTo('?view=tv'))}" target="_blank" data-act="goTV">ลิงก์จอทีวีอย่างเดียว</a>
+      <button class="btn btn-teal w-100" data-act="closeOv">ปิด</button></div>`;
+    document.body.appendChild(ov); qr($('qrWall'), linkTo('?view=check'));
+  }
+
+  /* ===== ปุ่มต่าง ๆ ===== */
+  const ROW_ACTS = { call:'queueCall', done:'queueDone', uncall:'queueUncall', recall:'queueRecall', qaPass:'queueQAPass', retake:'queueRetake', finish:'queueFinish', cancel:'queueCancel' };
+  const MSG = { call:'เรียกคิวแล้ว', done:'บันทึกตรวจเสร็จ', uncall:'คืนคิวกลับไปรอ', recall:'ประกาศซ้ำแล้ว', qaPass:'ส่งไปรับเอกสาร ช่อง 8', retake:'ส่งกลับไปถ่ายใหม่', finish:'ปิดคิวแล้ว', cancel:'ยกเลิกคิวแล้ว' };
+  async function rowAction(a, el, room){
+    const args = [+el.dataset.row, el.dataset.no];
+    if (a === 'call' || a === 'done' || a === 'uncall') args.push(room || el.dataset.room);
+    if (a === 'retake') args.push(+el.dataset.v);
+    el.disabled = true;
+    try { await staff(ROW_ACTS[a], ...args); toast(MSG[a] + (a === 'call' ? ' ' + el.dataset.no + ' → ' + (room || el.dataset.room) : '')); if (DEMO) demoVoice(); } catch(e) {}
+    S.loading = false; refresh();
+  }
+  document.addEventListener('change', ev => { const s = ev.target.closest('[data-act-change]'); if (s && s.value) rowAction('call', s, s.value); });
+  document.addEventListener('click', async ev => {
+    const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
+    const a = b.dataset.act, v = b.dataset.v;
+    if (b.dataset.confirm && !confirmTap(b)) return;
+    if (['goCheck','goTV','openPatient'].indexOf(a) > -1 && !DEMO) return;   // ลิงก์ปกติ เปิดแท็บใหม่
+    if (b.tagName === 'A') ev.preventDefault();
+    if (a === 'tab') return switchTab(v);
+    if (a === 'room') { S.room = v; store.set('qroom', v); return renderStation(); }
+    if (a === 'refresh') { S.loading = false; return refresh(); }
+    if (a === 'reload') return init();
+    if (a === 'lookup') return lookupHN();
+    if (a === 'addFav') { const e = examById(v); if (e) { addExam(e); renderSelected(); } return; }
+    if (a === 'addSet') { const s = S.sets[+v]; if (s) { s.ids.forEach(id => { const e = examById(id); if (e) addExam(e); }); renderSelected(); } return; }
+    if (a === 'addTyped') { addFromText($('examSearchInput').value); $('examSearchInput').value = ''; return; }
+    if (a === 'rmEx') { S.sel.splice(+v, 1); return renderSelected(); }
+    if (a === 'forceReg') return register(true);
+    if (a === 'reprint') return S.lastTicket ? printTicket(S.lastTicket) : toast('ยังไม่มีบัตรคิวให้พิมพ์ซ้ำ');
+    if (a === 'reprintRow') { try { printTicket(await staff('queueTicket', +b.dataset.row, b.dataset.no)); } catch(e) {} return; }
+    if (a === 'wallQR') return wallQR();
+    if (a === 'closeOv') { const o = $('qrOv'); if (o) o.remove(); return; }
+    if (a === 'logout') { store.del('qpin'); S.pin = ''; const o = $('qrOv'); if (o) o.remove(); return askPin(); }
+    if (a === 'testCall' || a === 'testDoc') { unlockSound(); const v = voiceFromBox(); const rs = v.say.filter(x => x.id !== S.doc.id);
+      const r = rs[1] || rs[0] || { id:'ห้อง 2', say:'ห้องสอง' }, dsay = (v.say.filter(x => x.id === S.doc.id)[0] || S.doc).say;
+      return playCall(a === 'testCall' ? { queueNo:'A-012', place:r.id, say:r.say } : { queueNo:'A-012', place:S.doc.id, say:dsay }, v); }
+    if (a === 'admClose') { const o = $('admOv'); if (o) o.remove(); return; }
+    if (a === 'admLogout') { ADM.a = null; try { sessionStorage.removeItem('qadm'); } catch(e) {} const o = $('admOv'); if (o) o.remove(); return toast('ออกจากระบบผู้ดูแลแล้ว'); }
+    if (a === 'admSave') { b.disabled = true; try { const d = await api('queueAdminVoice', ADM.a, voiceFromBox()); S.voice = d; S.doc.say = ((d.say || []).filter(x => x.id === S.doc.id)[0] || S.doc).say;
+        const o = $('admOv'); if (o) o.remove(); toast('บันทึกเสียงประกาศแล้ว'); } catch(e) { toast(String((e && e.message) || e).replace(/^Error:\s*/, ''), true); b.disabled = false; } return; }
+    if (a === 'tvSound') { unlockSound(); b.className = 'btn btn-sm rounded-pill btn-success'; b.innerHTML = '<i class="bi bi-volume-up"></i> เสียงเปิดอยู่'; speak('เปิดเสียงประกาศแล้วค่ะ'); return; }
+    if (a === 'demoSound') { unlockSound(); if (S.lastCallId == null) { try { S.lastCallId = (await api('queueDisplay', 0)).lastId; } catch(e) {} }
+      b.classList.add('btn-success'); b.querySelector('span').textContent = 'เสียงเปิดอยู่'; speak('เปิดเสียงประกาศแล้วค่ะ'); return; }
+    if (DEMO && a === 'openPatient') { BOOT.mode = 'patient'; BOOT.token = v; return startPatient(); }
+    if (DEMO && a === 'goCheck') { ['pinOv','qrOv'].forEach(id => { const o = $(id); if (o) o.remove(); }); BOOT.mode = 'check'; return startCheck(); }
+    if (DEMO && a === 'goTV') { const o = $('qrOv'); if (o) o.remove(); return switchTab('display'); }
+    if (ROW_ACTS[a]) return rowAction(a, b);
+  });
+  async function demoVoice(){ if (!S.soundOn || S.tab === 'display') return; try { const d = await api('queueDisplay', S.lastCallId || 0); d.calls.forEach(announce); S.lastCallId = d.lastId; } catch(e) {} }
+
+  /* ===== ดึงข้อมูลอัตโนมัติ ===== */
+  setInterval(() => {
+    if (document.hidden || BOOT.mode === 'patient' || BOOT.mode === 'check') return;
+    if (S.tab === 'display') return loadDisplay();
+    if ((S.tab === 'station' || S.tab === 'qa') && S.pin && !document.querySelector('select:focus')) refresh();
+  }, DEMO ? 3000 : 6000);
+
+  /* ===== เมนู ☰: เพิ่มหัวข้อผู้ดูแลระบบ ===== */
+  (function(){ const list = document.querySelector('#hxDr .hx-list'); if (!list || BOOT.mode !== 'staff') return;
+    const cap = document.createElement('div'); cap.className = 'hx-cap'; cap.style.marginTop = '18px'; cap.textContent = 'ผู้ดูแลระบบ';
+    const it = document.createElement('a'); it.className = 'hx-it hx-mint'; it.href = '#'; it.dataset.act = 'admin';
+    it.innerHTML = '<span class="hx-ic">⚙️</span><span class="hx-tx"><b>ตั้งค่าระบบคิว (Admin)</b><small>ข้อความเสียงประกาศ · ทดสอบเสียง</small></span>';
+    list.parentNode.appendChild(cap); list.parentNode.appendChild(it);
+    it.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); admOpen(); });
+  })();
+
+  /* ===== เริ่มทำงาน ===== */
+  if (DEMO) $('btnDemoSound').classList.remove('d-none');
+  if (BOOT.mode === 'patient') startPatient();
+  else if (BOOT.mode === 'check') startCheck();
+  else if (BOOT.mode === 'tv') startTVOnly();
+  else init();
+  })();
+  </script>
+</body>
+</html>
