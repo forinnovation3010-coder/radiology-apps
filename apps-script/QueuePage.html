@@ -321,8 +321,7 @@
 
   /* ===== เริ่ม ===== */
   async function init(){
-    if (!S.pin) return askPin();
-    $('main').innerHTML = spinner('กำลังโหลด...');
+    $('main').innerHTML = spinner('กำลังโหลด...');   // ไม่ต้องใส่รหัส เว้นแต่ตั้ง STAFF_PIN ไว้ในชีต
     try { const d = await staff('queueInit');
       Object.assign(S, { exams: d.exams || [], favs: d.favs || [], sets: d.sets || [], rooms: d.rooms || [], doc: d.doc || S.doc, title: d.title || S.title, url: d.url || S.url, voice: d.voice || S.voice });
       switchTab(S.tab);
