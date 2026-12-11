@@ -554,33 +554,56 @@
           <div id="displayCalling" class="d-flex flex-column gap-3">${spinner()}</div></div></div>
         <div class="col-md-5"><div class="app-card border-0 shadow-sm h-100" style="background:#FAFAFA"><div class="d-flex align-items-center justify-content-between pb-3 mb-3 border-bottom">
           <h5 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2"><i class="bi bi-clock-history text-secondary fs-4"></i> คิวรอรับบริการ (Waiting)</h5></div>
-          <div id="displayWaiting" class="d-flex flex-column gap-2"></div></div></div></div>
-        <details class="app-card mt-4 no-print" id="voiceBox"><summary class="fw-bold" style="cursor:pointer"><i class="bi bi-sliders"></i> ข้อความเสียงประกาศ / ทดสอบเสียง</summary>
-          <div class="row g-2 mt-2">
-            <div class="col-md-6"><label class="small fw-bold text-muted">ตอนเรียกเข้าห้องตรวจ</label><input class="form-control" id="vCall"></div>
-            <div class="col-md-6"><label class="small fw-bold text-muted">ตอนเรียกรับเอกสาร</label><input class="form-control" id="vDoc"></div>
-            <div class="col-6 col-md-3"><label class="small fw-bold text-muted">ประกาศซ้ำ (รอบ)</label><select class="form-select" id="vRep"><option>1</option><option>2</option><option>3</option></select></div>
-            <div class="col-6 col-md-3"><label class="small fw-bold text-muted">ความเร็ว <span id="vRateTxt"></span></label><input type="range" class="form-range mt-2" id="vRate" min="0.6" max="1.2" step="0.05"></div>
-            <div class="col-md-6 d-flex align-items-end gap-2"><button class="btn btn-teal flex-fill" data-act="testCall"><i class="bi bi-play-fill"></i> ทดสอบ: เรียกเข้าห้อง</button><button class="btn btn-outline-secondary flex-fill" data-act="testDoc"><i class="bi bi-play-fill"></i> ทดสอบ: รับเอกสาร</button></div>
-          </div>
-          <div class="small text-muted mt-2">ใช้ <b>{คิว}</b> แทนเลขคิว และ <b>{ห้อง}</b> แทนชื่อห้อง · ช่องนี้ใช้ทดลองฟังเท่านั้น ${DEMO ? '(ในหน้าตัวอย่าง ค่าที่แก้จะใช้กับการประกาศจริงด้วย)' : 'ค่าที่ใช้ประกาศจริงแก้ได้ที่ชีต <b>Settings</b> (CALL_TEXT, DOC_TEXT, CALL_REPEAT, CALL_RATE และคำอ่านชื่อห้อง SAY_…)'}</div>
-        </details>`;
-      fillVoiceBox();
+          <div id="displayWaiting" class="d-flex flex-column gap-2"></div></div></div></div>`;
       S.loading = false;
     }
     loadDisplay();
   }
-  function fillVoiceBox(){ if (!$('vCall')) return; $('vCall').value = S.voice.call; $('vDoc').value = S.voice.doc; $('vRep').value = String(S.voice.repeat); $('vRate').value = S.voice.rate; $('vRateTxt').textContent = S.voice.rate; }
-  function voiceFromBox(){ return { call: $('vCall').value, doc: $('vDoc').value, repeat: +$('vRep').value, rate: +$('vRate').value }; }
-  document.addEventListener('input', e => { if (e.target.id === 'vRate') $('vRateTxt').textContent = e.target.value;
-    if (DEMO && ['vCall','vDoc','vRep','vRate'].indexOf(e.target.id) > -1) { S.voice = voiceFromBox(); S.voiceLocked = true; } });
+  /* ===== ตั้งค่าเสียงประกาศ (Admin) — เปิดจากเมนู ☰ ===== */
+  const ADM = { a: null, rooms: [] };
+  try { const x = sessionStorage.getItem('qadm'); if (x) ADM.a = JSON.parse(x); } catch(e) {}
+  function voiceFromBox(){ return { call: $('vCall').value, doc: $('vDoc').value, repeat: +$('vRep').value, rate: +$('vRate').value,
+    say: ADM.rooms.map((r, i) => ({ id: r.id, say: $('vSay' + i).value })) }; }
+  document.addEventListener('input', e => { if (e.target.id === 'vRate') $('vRateTxt').textContent = e.target.value; });
+  function admOpen(){
+    if (typeof hxClose === 'function') hxClose();
+    const ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'admOv'; document.body.appendChild(ov);
+    if (ADM.a) return admLoad(ov);
+    ov.innerHTML = `<form class="popbox" id="admForm"><i class="bi bi-person-lock" style="font-size:2.2rem;color:var(--primary-teal)"></i>
+      <h5 class="fw-bold mt-2 mb-1">ผู้ดูแลระบบ</h5><p class="small text-muted mb-3">ใช้ ID และรหัส Admin เดียวกับระบบใบลา</p>
+      <input class="form-control mb-2" id="admId" placeholder="ID" value="Admin" autocomplete="username">
+      <input class="form-control mb-3" id="admPin" placeholder="รหัสผ่าน" type="password" autocomplete="current-password">
+      <button class="btn btn-teal w-100">เข้าสู่ระบบ</button><button type="button" class="btn btn-link small mt-2" data-act="admClose">ยกเลิก</button></form>`;
+    $('admForm').addEventListener('submit', e => { e.preventDefault(); ADM.a = { id: $('admId').value.trim(), p: $('admPin').value }; admLoad(ov); });
+  }
+  async function admLoad(ov){
+    ov.innerHTML = '<div class="popbox">' + spinner('กำลังตรวจสอบ...') + '</div>';
+    try { const d = await api('queueAdminVoice', ADM.a, null);
+      try { sessionStorage.setItem('qadm', JSON.stringify(ADM.a)); } catch(e) {}
+      ADM.rooms = d.say || []; admForm(ov, d);
+    } catch(e) { ADM.a = null; try { sessionStorage.removeItem('qadm'); } catch(x) {} ov.remove(); toast(String((e && e.message) || e).replace(/^Error:\s*/, ''), true); }
+  }
+  function admForm(ov, v){
+    ov.innerHTML = `<div class="popbox text-start" style="max-width:560px;max-height:92vh;overflow:auto">
+      <div class="d-flex justify-content-between align-items-center mb-2"><h5 class="fw-bold mb-0"><i class="bi bi-megaphone"></i> ตั้งค่าเสียงประกาศ</h5><button class="btn btn-light btn-sm rounded-circle" data-act="admClose"><i class="bi bi-x-lg"></i></button></div>
+      <label class="small fw-bold text-muted">ตอนเรียกเข้าห้องตรวจ</label><input class="form-control mb-2" id="vCall" value="${esc(v.call)}">
+      <label class="small fw-bold text-muted">ตอนเรียกรับเอกสาร</label><input class="form-control mb-2" id="vDoc" value="${esc(v.doc)}">
+      <div class="row g-2 mb-2"><div class="col-6"><label class="small fw-bold text-muted">ประกาศซ้ำ (รอบ)</label><select class="form-select" id="vRep">${[1,2,3].map(n => `<option ${n == v.repeat ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+        <div class="col-6"><label class="small fw-bold text-muted">ความเร็ว <span id="vRateTxt">${esc(v.rate)}</span></label><input type="range" class="form-range mt-2" id="vRate" min="0.6" max="1.2" step="0.05" value="${esc(v.rate)}"></div></div>
+      <label class="small fw-bold text-muted">คำอ่านชื่อห้อง</label>
+      <div class="row g-2 mb-2">${ADM.rooms.map((r, i) => `<div class="col-6"><div class="input-group input-group-sm"><span class="input-group-text">${esc(r.id)}</span><input class="form-control" id="vSay${i}" value="${esc(r.say)}"></div></div>`).join('')}</div>
+      <div class="small text-muted mb-3">ใช้ <b>{คิว}</b> แทนเลขคิว และ <b>{ห้อง}</b> แทนคำอ่านชื่อห้อง</div>
+      <div class="d-flex gap-2 mb-2"><button class="btn btn-outline-secondary flex-fill" data-act="testCall"><i class="bi bi-play-fill"></i> ทดสอบ: เรียกเข้าห้อง</button><button class="btn btn-outline-secondary flex-fill" data-act="testDoc"><i class="bi bi-play-fill"></i> ทดสอบ: รับเอกสาร</button></div>
+      <button class="btn btn-teal w-100" data-act="admSave"><i class="bi bi-save"></i> บันทึก (ใช้กับจอทีวีทุกเครื่อง)</button>
+      <button class="btn btn-link small w-100 mt-1 text-muted" data-act="admLogout">ออกจากระบบผู้ดูแล</button></div>`;
+  }
   async function loadDisplay(){
     if (S.loading) return; S.loading = true;
     try {
       const d = await api('queueDisplay', S.lastCallId == null ? 0 : S.lastCallId);
       if (S.lastCallId == null) S.lastCallId = d.lastId;
       else { if (d.calls.length) { S.flashNo = d.calls[d.calls.length - 1].queueNo; if (S.soundOn) d.calls.forEach(announce); } S.lastCallId = Math.max(S.lastCallId, d.lastId); }
-      if (d.voice && !S.voiceLocked) { const first = !S.tv; S.voice = d.voice; if (first) fillVoiceBox(); } S.tv = d; drawDisplay();
+      if (d.voice) S.voice = d.voice; S.tv = d; drawDisplay();
     } catch(e) {} finally { S.loading = false; }
   }
   function drawDisplay(){
@@ -690,8 +713,13 @@
     if (a === 'wallQR') return wallQR();
     if (a === 'closeOv') { const o = $('qrOv'); if (o) o.remove(); return; }
     if (a === 'logout') { store.del('qpin'); S.pin = ''; const o = $('qrOv'); if (o) o.remove(); return askPin(); }
-    if (a === 'testCall' || a === 'testDoc') { unlockSound(); const r = S.rooms.filter(x => x.cat === 'general')[0] || { id:'ห้อง 2', say:'ห้องสอง' };
-      return playCall(a === 'testCall' ? { queueNo:'A-012', place:r.id, say:r.say } : { queueNo:'A-012', place:S.doc.id, say:S.doc.say }, voiceFromBox()); }
+    if (a === 'testCall' || a === 'testDoc') { unlockSound(); const v = voiceFromBox(); const rs = v.say.filter(x => x.id !== S.doc.id);
+      const r = rs[1] || rs[0] || { id:'ห้อง 2', say:'ห้องสอง' }, dsay = (v.say.filter(x => x.id === S.doc.id)[0] || S.doc).say;
+      return playCall(a === 'testCall' ? { queueNo:'A-012', place:r.id, say:r.say } : { queueNo:'A-012', place:S.doc.id, say:dsay }, v); }
+    if (a === 'admClose') { const o = $('admOv'); if (o) o.remove(); return; }
+    if (a === 'admLogout') { ADM.a = null; try { sessionStorage.removeItem('qadm'); } catch(e) {} const o = $('admOv'); if (o) o.remove(); return toast('ออกจากระบบผู้ดูแลแล้ว'); }
+    if (a === 'admSave') { b.disabled = true; try { const d = await api('queueAdminVoice', ADM.a, voiceFromBox()); S.voice = d; S.doc.say = ((d.say || []).filter(x => x.id === S.doc.id)[0] || S.doc).say;
+        const o = $('admOv'); if (o) o.remove(); toast('บันทึกเสียงประกาศแล้ว'); } catch(e) { toast(String((e && e.message) || e).replace(/^Error:\s*/, ''), true); b.disabled = false; } return; }
     if (a === 'tvSound') { unlockSound(); b.className = 'btn btn-sm rounded-pill btn-success'; b.innerHTML = '<i class="bi bi-volume-up"></i> เสียงเปิดอยู่'; speak('เปิดเสียงประกาศแล้วค่ะ'); return; }
     if (a === 'demoSound') { unlockSound(); if (S.lastCallId == null) { try { S.lastCallId = (await api('queueDisplay', 0)).lastId; } catch(e) {} }
       b.classList.add('btn-success'); b.querySelector('span').textContent = 'เสียงเปิดอยู่'; speak('เปิดเสียงประกาศแล้วค่ะ'); return; }
@@ -708,6 +736,15 @@
     if (S.tab === 'display') return loadDisplay();
     if ((S.tab === 'station' || S.tab === 'qa') && S.pin && !document.querySelector('select:focus')) refresh();
   }, DEMO ? 3000 : 6000);
+
+  /* ===== เมนู ☰: เพิ่มหัวข้อผู้ดูแลระบบ ===== */
+  (function(){ const list = document.querySelector('#hxDr .hx-list'); if (!list || BOOT.mode !== 'staff') return;
+    const cap = document.createElement('div'); cap.className = 'hx-cap'; cap.style.marginTop = '18px'; cap.textContent = 'ผู้ดูแลระบบ';
+    const it = document.createElement('a'); it.className = 'hx-it hx-mint'; it.href = '#'; it.dataset.act = 'admin';
+    it.innerHTML = '<span class="hx-ic">⚙️</span><span class="hx-tx"><b>ตั้งค่าระบบคิว (Admin)</b><small>ข้อความเสียงประกาศ · ทดสอบเสียง</small></span>';
+    list.parentNode.appendChild(cap); list.parentNode.appendChild(it);
+    it.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); admOpen(); });
+  })();
 
   /* ===== เริ่มทำงาน ===== */
   if (DEMO) $('btnDemoSound').classList.remove('d-none');

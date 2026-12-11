@@ -113,6 +113,29 @@ function qSettings_() {
   return out;
 }
 
+/** หน้าตั้งค่าของ Admin (เมนู ☰): ใช้ ID/รหัส Admin เดียวกับระบบใบลา  v = null → แค่อ่านค่า */
+function queueAdminVoice(a, v) {
+  const u = auth_(a);                      // อยู่ใน Leave.gs
+  if (!u.admin) throw new Error('สำหรับผู้ดูแลระบบเท่านั้น');
+  if (v) {
+    const set = { CALL_TEXT: String(v.call || '').slice(0, 200), DOC_TEXT: String(v.doc || '').slice(0, 200),
+                  CALL_REPEAT: String(Math.min(3, Math.max(1, Number(v.repeat) || 2))), CALL_RATE: String(Math.min(1.5, Math.max(0.5, Number(v.rate) || 0.9))) };
+    (v.say || []).forEach(x => { if (x && x.id && String(x.say || '').trim()) set['SAY_' + String(x.id).slice(0, 30)] = String(x.say).trim().slice(0, 80); });
+    qLock_(() => {
+      qSettings_();
+      const sh = qss_().getSheetByName(QS_SETTINGS), vals = sh.getDataRange().getValues();
+      Object.keys(set).forEach(k => {
+        const i = vals.findIndex((r, n) => n > 0 && String(r[0]).trim() === k);
+        if (i > 0) sh.getRange(i + 1, 2).setValue("'" + set[k]); else sh.appendRow([k, "'" + set[k], '']);
+      });
+      CacheService.getScriptCache().remove('q_settings');
+    });
+  }
+  const out = qVoice_();
+  out.say = Q_ROOMS.map(r => ({ id: r.id, say: qRoomSay_(r.id) })).concat([{ id: Q_DOC.id, say: qRoomSay_(Q_DOC.id) }]);
+  return out;
+}
+
 /** ตั้งค่าเสียงประกาศ (ส่งให้จอทีวี) */
 function qVoice_() {
   const st = qSettings_();

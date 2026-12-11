@@ -54,7 +54,7 @@ const API_FUNCS = [
   'qaInit', 'qaGetDay', 'qaSave', 'qaGetMonth',
   'saveEmergencyShiftCheck', 'exportEmergencyMonth',
   'queueInit', 'queueLookupHN', 'queueRegister', 'queueList', 'queueCall', 'queueRecall', 'queueUncall', 'queueDone',
-  'queueQAPass', 'queueRetake', 'queueFinish', 'queueCancel', 'queueTicket', 'queueDisplay', 'queuePatient', 'queuePatientByNo'
+  'queueQAPass', 'queueRetake', 'queueFinish', 'queueCancel', 'queueTicket', 'queueDisplay', 'queuePatient', 'queuePatientByNo', 'queueAdminVoice'
 ];
 
 function doPost(e) {
