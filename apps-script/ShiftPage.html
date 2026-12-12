@@ -530,7 +530,7 @@ function relief(d, s, i, name, g){
   if (name && name === cur) return;
   const b = name && name !== NO ? busy(name, d) : [], t = slotTime(s, who, d);
   askPin(name === NO ? dn(who)+' '+SLOTS[s].why+' — ไม่ต้องแทน' : name ? name+' แทน '+dn(who)+' ('+t+')' : 'ล้างคนแทน '+dn(who),
-    (b.length ? '⚠ '+name+' '+b.join(', ')+' · ' : '')+'ใส่รหัสพนักงาน 4 หลัก',
+    (b.length ? '⚠ '+name+' '+b.join(', ')+' · ' : '')+'ใส่รหัส PIN 4 หลัก (รหัสแก้ไขกลาง)',
     pin => api('reliefSet', pin, { ym, day:d, group:g, slot:s, i, field:'cover', name, other:who }).then(r => { setData(r); toast('บันทึกแล้ว ✓'); }));
 }
 // คนที่แทนคนลาได้: ปุ่มสำหรับคนในช่อง "แทน" (กลุ่มเดียวกับคนลา) + รายการเลือกคนอื่นที่ทำงานวันนั้น
@@ -553,7 +553,7 @@ function setCover(d, person, name){
   if (name && name === cur) return;
   const b = name && name !== NO ? busy(name, d) : [];
   askPin(name === NO ? dn(person)+' — ไม่ต้องหาคนแทน' : name ? name+' แทน '+dn(person)+' วันที่ '+d : 'ล้างคนแทน '+dn(person),
-    (b.length ? '⚠ '+name+' '+b.join(', ')+' · ' : '')+'ใส่รหัสพนักงาน 4 หลัก',
+    (b.length ? '⚠ '+name+' '+b.join(', ')+' · ' : '')+'ใส่รหัส PIN 4 หลัก (รหัสแก้ไขกลาง)',
     pin => api('leaveCoverSet', pin, { date:key(d), leaver:person, name }).then(r => { setData(r); toast('บันทึกแล้ว ✓'); }));
 }
 function leaveCover(i, name){
@@ -561,7 +561,7 @@ function leaveCover(i, name){
   if (name && name === cur) return;
   const b = name && name !== NO ? busy(name, day) : [];
   askPin(name === NO ? dn(l.name)+' ลา — ไม่ต้องแทน' : name ? name+' แทน '+dn(l.name)+' วันที่ '+day : 'ล้างคนแทน '+dn(l.name),
-    (b.length ? '⚠ '+name+' '+b.join(', ')+' · ' : '')+'ใส่รหัสพนักงาน 4 หลัก',
+    (b.length ? '⚠ '+name+' '+b.join(', ')+' · ' : '')+'ใส่รหัส PIN 4 หลัก (รหัสแก้ไขกลาง)',
     pin => api('leaveCoverSet', pin, { date:key(day), leaver:l.name, name }).then(r => { setData(r); toast('บันทึกแล้ว ✓'); }));
 }
 
@@ -611,7 +611,7 @@ function goSwapGrid(){
   const r = checkGrid();
   if (!r.ok) { toast(r.t); P2 = null; renderGrid(); return; }
   const a = P1, b = P2;
-  askPin('สลับจุดงาน วันที่ '+a.day, a.name+' ('+G().posts[a.col]+') ⇄ '+b.name+' ('+G().posts[b.col]+')'+(r.c==='warn' ? ' · '+r.t : '')+' · ใส่รหัสพนักงาน 4 หลัก',
+  askPin('สลับจุดงาน วันที่ '+a.day, a.name+' ('+G().posts[a.col]+') ⇄ '+b.name+' ('+G().posts[b.col]+')'+(r.c==='warn' ? ' · '+r.t : '')+' · ใส่รหัส PIN 4 หลัก (รหัสแก้ไขกลาง)',
     pin => api('shiftSwap', pin, { ym, group:grp, a, b }).then(s => { setData(s); toast('แลกเวรเรียบร้อย ✓'); }),
     () => { P2 = null; renderGrid(); });
 }
@@ -684,14 +684,14 @@ function setDuty(d, name){
   const g = grp, cur = dutyOf(d)[g];
   const f = name ? postsOf(name, d, g).filter(x => { const h = ruleHit(name, d, x.i, g, true); return h && /เวรเที่ยง/.test(h.when); }) : [];
   askPin(name ? name+' อยู่เวรเที่ยง'+ROLE[g]+' วันที่ '+d : 'ยกเลิกเวรเที่ยง '+cur+' วันที่ '+d,
-    (name && real(cur) ? 'แทน '+cur+' · ' : '')+(f.length ? '⚠ วันนี้อยู่ '+f.map(x=>x.p).join(', ')+' (ผิดเงื่อนไขเวรเที่ยง) · ' : '')+'ใส่รหัสพนักงาน 4 หลัก',
+    (name && real(cur) ? 'แทน '+cur+' · ' : '')+(f.length ? '⚠ วันนี้อยู่ '+f.map(x=>x.p).join(', ')+' (ผิดเงื่อนไขเวรเที่ยง) · ' : '')+'ใส่รหัส PIN 4 หลัก (รหัสแก้ไขกลาง)',
     pin => api('dutySet', pin, { ym, role:g, day:d, name }).then(s => { setData(s); toast('บันทึกแล้ว ✓'); }));
 }
 function goSwapDuty(){
   const r = checkDuty();
   if (!r.ok) { toast(r.t); Q2 = null; renderGrid(); return; }
   const a = Q1, b = Q2, role = a.role;
-  askPin('แลกเวรเที่ยง'+ROLE[role]+' ข้ามวัน', a.name+' (วันที่ '+a.day+') ⇄ '+b.name+' (วันที่ '+b.day+')'+(r.c==='warn' ? ' · '+r.t : '')+' · ใส่รหัสพนักงาน 4 หลัก',
+  askPin('แลกเวรเที่ยง'+ROLE[role]+' ข้ามวัน', a.name+' (วันที่ '+a.day+') ⇄ '+b.name+' (วันที่ '+b.day+')'+(r.c==='warn' ? ' · '+r.t : '')+' · ใส่รหัส PIN 4 หลัก (รหัสแก้ไขกลาง)',
     pin => api('dutySwap', pin, { ym, role, a, b }).then(s => { setData(s); toast('แลกเวรเรียบร้อย ✓'); }),
     () => { Q2 = null; renderGrid(); });
 }
@@ -746,7 +746,7 @@ function confirmPick(){
   if (!Q1) return;
   const r = checkDuty(); if (!r.ok) return renderSheet();
   const a = Q1, to = $('giveSel').value, role = a.role;
-  askPin('ยกเวรเที่ยง'+ROLE[role]+'ให้', a.name+' ยกเวรวันที่ '+a.day+' ให้ '+to+(r.c==='warn' ? ' · '+r.t : '')+' · ใส่รหัสพนักงาน 4 หลัก',
+  askPin('ยกเวรเที่ยง'+ROLE[role]+'ให้', a.name+' ยกเวรวันที่ '+a.day+' ให้ '+to+(r.c==='warn' ? ' · '+r.t : '')+' · ใส่รหัส PIN 4 หลัก (รหัสแก้ไขกลาง)',
     pin => api('dutySwap', pin, { ym, role, a, to }).then(s => { setData(s); toast('ยกเวรเรียบร้อย ✓'); }));
 }
 
@@ -791,7 +791,7 @@ function renderLeaveM(){
 /* ---------- ผู้ดูแล ---------- */
 function adminBtn(){
   if (editMode) { editMode = false; render(); return; }
-  askPin('ผู้ดูแล: แก้ตาราง', 'ใส่รหัสผู้ดูแลระบบ 4 หลัก (ไม่ใช่รหัสพนักงาน)', pin => api('shiftAdmin', pin).then(url => { adminPin = pin; editMode = true; $('sheetLink').href = url; P1=P2=Q1=Q2=null; render(); }));
+  askPin('ผู้ดูแล: แก้ตาราง', 'ใส่รหัสผู้ดูแลระบบ 4 หลัก (ไม่ใช่รหัสแก้ไขกลาง)', pin => api('shiftAdmin', pin).then(url => { adminPin = pin; editMode = true; $('sheetLink').href = url; P1=P2=Q1=Q2=null; render(); }));
 }
 function openAuto(){ $('autoT').textContent = 'ตารางงาน'+G().label+' · '+$('mTitle').textContent; $('autoE').textContent = ''; $('autoR').innerHTML = ''; $('autoM').classList.remove('hidden'); }
 function runAuto(overwrite){

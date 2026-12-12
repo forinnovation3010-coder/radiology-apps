@@ -252,10 +252,14 @@ details.fold input,details.fold select{background:#fff}
 
 <div id="lg" style="display:none;position:fixed;inset:0;background:#0007;z-index:45;align-items:center;justify-content:center">
   <div class="card" style="width:min(340px,92%)">
-    <b>🔐 เข้าสู่ระบบ</b>
-    <input id="ln" type="hidden" value="">
-    <label>รหัส 4 หลัก (รหัสพนักงาน หรือรหัสผู้ดูแล)</label><input id="lp" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" style="font-size:28px;letter-spacing:18px;text-align:center">
-    <div style="margin-top:10px"><button class="btn" id="lgo">เข้าสู่ระบบ</button><button class="btn s" id="lcn">ยกเลิก</button></div>
+    <b>🔐 ใส่รหัส PIN</b>
+    <p style="margin:4px 0 10px;font-size:13px;color:var(--mu)">รหัสสำหรับแก้ไข/ลบใบลา หรือรหัสผู้ดูแลระบบ</p>
+    <style>.pdots{display:flex;justify-content:center;gap:14px;margin:6px 0 14px}.pdots i{width:16px;height:16px;border-radius:50%;border:2px solid #b7a6ff;display:block}.pdots i.on{background:#7C5CFF;border-color:#7C5CFF}
+      .ppad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.ppad button{height:58px;border-radius:18px;border:0;background:#f4f1ff;font-size:24px;font-weight:600;color:#2A2550;font-family:inherit;cursor:pointer}
+      .ppad button:active{transform:scale(.96);background:#e6dfff}.ppad .pk-x{background:transparent;font-size:15px;color:#94a3b8}.pshake{animation:psh .35s}@keyframes psh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}</style>
+    <input id="lp" type="hidden"><div class="pdots" id="pdots"><i></i><i></i><i></i><i></i></div>
+    <div class="ppad" id="ppad"><button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" class="pk-x" id="lcn">ยกเลิก</button><button type="button" data-k="0">0</button><button type="button" class="pk-x" data-k="del">⌫</button></div>
+    <button class="btn" id="lgo" style="display:none">เข้าสู่ระบบ</button>
   </div>
 </div>
 
@@ -359,7 +363,7 @@ details.fold input,details.fold select{background:#fff}
       <div><label>ประเภทบุคลากร</label><select id="pt"><option>ข้าราชการ</option><option>พนักงานราชการ</option><option>ลูกจ้างประจำ</option><option>พนักงานกระทรวงสาธารณสุข</option><option>ลูกจ้างชั่วคราว</option></select></div>
       <div><label>วันลาพักผ่อนสะสม</label><input id="pc" type="number" value="0"></div><div><label>เบอร์ติดต่อ / ที่อยู่ระหว่างลา</label><input id="pk"></div>
     </div>
-    <input id="pw" type="hidden" value="">
+    <input id="pw" type="hidden">
     <button class="btn" id="ps2">บันทึกข้อมูล</button><button class="btn s" id="pcl">ล้างฟอร์ม</button>
   </div>
   <div class="card" id="plist"></div>
@@ -389,12 +393,6 @@ details.fold input,details.fold select{background:#fff}
     </div>
     <textarea id="hol" style="display:none"></textarea>
     <button class="btn" id="cs">💾 บันทึกการตั้งค่าทั้งหมด</button>
-  </div>
-  <div class="card">
-    <b>🔑 รหัสพนักงาน (ใช้ร่วมกันทุกคน)</b>
-    <p style="color:var(--mu);font-size:13px;margin:6px 0">ใช้แก้ไข/ยกเลิกใบลา แก้ข้อมูลบุคลากร และยืนยันการแลกเวรในหน้าตารางเวร · รหัสผู้ดูแลใช้ได้ทุกอย่างเหมือนเดิม</p>
-    <label>ตั้งรหัสพนักงานใหม่ (ตัวเลข 4 หลัก)</label><input id="spin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password">
-    <button class="btn" id="spinSave">💾 บันทึกรหัสพนักงาน</button>
   </div>
 </section>
 </main>
@@ -450,11 +448,11 @@ function getEx(t){const keys=t==='abroad'?EX_ABROAD:(t==='ord'?EX_ORD:[]),o={};k
 function setEx(o){o=o||{};[...EX_ABROAD,...EX_ORD].forEach(k=>{const el=$('x_'+k);el.value=o[k]!=null?o[k]:(k==='first'?'new':(k==='lk'?'vac':''))})}
 
 function openLeaveModal(leaveData,mode='create'){
-  if((mode==='edit'||mode==='cancel')&&leaveData){if(!U)return askLogin(()=>openLeaveModal(leaveData,mode))}
+  if((mode==='edit'||mode==='cancel')&&leaveData){if(!U)return askLogin(()=>openLeaveModal(leaveData,mode));if(!U.admin&&!U.any&&U.n!==leaveData.name)return alert('แก้ไขได้เฉพาะใบลาของตนเอง (เข้าสู่ระบบด้วยชื่อ '+leaveData.name+')')}
   tg(0);$('pdfPreviewWrap').classList.add('hidden');
   if((mode==='edit'||mode==='printleave')&&leaveData){editingLeaveId=leaveData.id;$('formModalTitle').textContent='✏️ แก้ไขข้อมูลใบลา';$('sv').textContent='💾 บันทึกการแก้ไขใบลา';$('ty').value=leaveData.type;$('cty').value=leaveData.cty||'sick';$('nm2').value=leaveData.name;$('s').value=leaveData.s;$('e').value=leaveData.e;$('dy').value=leaveData.days;$('dt').value=leaveData.dt||iso(new Date());$('rs').value=leaveData.rs;$('ctc').value=leaveData.ctc;$('sb').value=leaveData.sb;setEx(parseEx(leaveData.ex))}
   else if(mode==='cancel'&&leaveData){editingLeaveId=null;$('formModalTitle').textContent='📄 ทำใบยกเลิกวันลา';$('sv').textContent='💾 บันทึกใบยกเลิกวันลา';$('ty').value='cancel';$('cty').value=leaveData.type==='cancel'?(leaveData.cty||'vac'):effType(leaveData);$('nm2').value=leaveData.name;$('s').value=leaveData.s;$('e').value=leaveData.e;$('dy').value=leaveData.days;$('dt').value=iso(new Date());$('rs').value='';$('ctc').value=leaveData.ctc||'';$('sb').value=leaveData.sb||'';setEx({})}
-  else{editingLeaveId=null;$('formModalTitle').textContent='📝 กรอกข้อมูลใบลา';$('sv').textContent='💾 บันทึกใบลา';$('clrForm').click();if(sel){$('s').value=sel;$('e').value=sel;calc()}}
+  else{editingLeaveId=null;$('formModalTitle').textContent='📝 กรอกข้อมูลใบลา';$('sv').textContent='💾 บันทึกใบลา';$('clrForm').click();if(U&&!U.admin){$('nm2').value=U.n;$('nm2').oninput()}if(sel){$('s').value=sel;$('e').value=sel;calc()}}
   if(mode==='printleave'||mode==='edit'){$('f_pos').value='';$('f_dept').value=(leaveData&&leaveData.dept)||'กลุ่มงานรังสีวิทยา';$('f_type').value='';$('f_carry').value=''}
   fillFromPerson();
   if(mode==='printleave')$('formModalTitle').textContent='🖨️ พิมพ์ใบลา';
@@ -470,8 +468,8 @@ $('topLeaveBtn').onclick=()=>openLeaveModal(null,'create');$('closeLeaveModal').
 
 let cm=new Date();cm.setDate(1);let sel=iso(new Date());
 const on=(l,d)=>l.type!=='cancel'&&!l.cancelled&&l.s&&l.e&&l.s<=d&&d<=l.e;
-function renderLeaveRow(l){const p=person(l.name),posTxt=p&&p.pos?p.pos:(l.dept||'');return`<div class="row"><div>${esc(l.name)}<span class="tag t-${l.type}">${TY[l.type]||l.type}</span><br><small style="color:var(--mu)">${esc(posTxt)} · ${th(l.s)} – ${th(l.e)} (${esc(l.days)} วัน)</small></div><div style="display:flex;gap:4px"><button class="btn s" style="margin:0;padding:6px 12px" data-print="${esc(l.id)}">🖨️ พิมพ์</button>${true?`<button class="btn s" style="margin:0;padding:6px 12px" data-edit="${esc(l.id)}">✏️ แก้ไข</button><button class="btn d" style="margin:0;padding:6px 12px" data-del="${esc(l.id)}">🗑️ ลบ</button>`:''}</div></div>`}
-function bindLeaveRowActions(c){c.querySelectorAll('[data-print]').forEach(b=>b.onclick=()=>{const l=S.leaves.find(x=>x.id===b.dataset.print);if(l)openLeaveModal(l,'printleave')});c.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openLeaveModal(S.leaves.find(x=>x.id===b.dataset.edit),'edit'));c.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const l=S.leaves.find(x=>x.id===b.dataset.del);if(!l)return;if(!U)return askLogin(()=>b.click());targetDelLeave=l;$('delChoiceDesc').innerHTML=`ใบลาของ <b>${esc(l.name)}</b> (${TY[l.type]||l.type} วันที่ ${th(l.s)} – ${th(l.e)})<br>คุณต้องการทำ <b>"ใบยกเลิกวันลา"</b> หรือลบข้อมูลทิ้งถาวร?`;$('delChoiceModal').style.display='flex'})}
+function renderLeaveRow(l){const p=person(l.name),posTxt=p&&p.pos?p.pos:(l.dept||'');return`<div class="row"><div>${esc(l.name)}<span class="tag t-${l.type}">${TY[l.type]||l.type}</span><br><small style="color:var(--mu)">${esc(posTxt)} · ${th(l.s)} – ${th(l.e)} (${esc(l.days)} วัน)</small></div><div style="display:flex;gap:4px"><button class="btn s" style="margin:0;padding:6px 12px" data-print="${esc(l.id)}">🖨️ พิมพ์</button>${!U||U.admin||U.n===l.name?`<button class="btn s" style="margin:0;padding:6px 12px" data-edit="${esc(l.id)}">✏️ แก้ไข</button><button class="btn d" style="margin:0;padding:6px 12px" data-del="${esc(l.id)}">🗑️ ลบ</button>`:''}</div></div>`}
+function bindLeaveRowActions(c){c.querySelectorAll('[data-print]').forEach(b=>b.onclick=()=>{const l=S.leaves.find(x=>x.id===b.dataset.print);if(l)openLeaveModal(l,'printleave')});c.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openLeaveModal(S.leaves.find(x=>x.id===b.dataset.edit),'edit'));c.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const l=S.leaves.find(x=>x.id===b.dataset.del);if(!l)return;if(!U)return askLogin(()=>b.click());if(!U.admin&&U.n!==l.name)return alert('ลบได้เฉพาะใบลาของตนเอง');targetDelLeave=l;$('delChoiceDesc').innerHTML=`ใบลาของ <b>${esc(l.name)}</b> (${TY[l.type]||l.type} วันที่ ${th(l.s)} – ${th(l.e)})<br>คุณต้องการทำ <b>"ใบยกเลิกวันลา"</b> หรือลบข้อมูลทิ้งถาวร?`;$('delChoiceModal').style.display='flex'})}
 
 // วาดปฏิทิน: วนใบลาครั้งเดียวต่อเดือน
 function cal(){
@@ -519,7 +517,7 @@ $('clrForm').onclick=()=>{$('f_pos').value='';$('f_dept').value='กลุ่ม
 
 // บันทึกใบลาแบบทันที: หน้าจอเปลี่ยนก่อน แล้วส่งเซิร์ฟเวอร์เบื้องหลัง ถ้าพลาดจะย้อนกลับและแจ้งเตือน
 $('sv').onclick=()=>{
-  const n=$('nm2').value.trim(),s=$('s').value,e=$('e').value;if(!n||!s||!e)return alert('กรอกชื่อ วันที่เริ่มและวันที่สิ้นสุดก่อน');if(!U&&$('ty').value==='cancel')return askLogin(()=>$('sv').click());if(!U&&editingLeaveId)return askLogin(()=>$('sv').click());
+  const n=$('nm2').value.trim(),s=$('s').value,e=$('e').value;if(!n||!s||!e)return alert('กรอกชื่อ วันที่เริ่มและวันที่สิ้นสุดก่อน');if(!U&&$('ty').value==='cancel')return askLogin(()=>$('sv').click());if(!U&&editingLeaveId)return askLogin(()=>$('sv').click());if(U&&!U.admin&&n!==U.n)return alert('บันทึกได้เฉพาะใบลาของตนเอง');
   const p=person(n)||{},t=$('ty').value,isEdit=!!editingLeaveId,leaveId=isEdit?editingLeaveId:('l'+Date.now());
   const l={id:leaveId,name:n,dept:$('f_dept').value.trim()||p.dept||'',type:t,cty:$('cty').value,s,e,days:$('dy').value,dt:$('dt').value,rs:$('rs').value,ctc:$('ctc').value,sb:$('sb').value,cancelled:false,ex:(t==='abroad'||t==='ord')?JSON.stringify(getEx(t)):''};
   const prev=S.leaves,next=prev.map(x=>(t==='cancel'&&x.id!==leaveId&&x.name===n&&effType(x)===l.cty&&x.s<=e&&x.e>=s&&!x.cancelled)?Object.assign({},x,{cancelled:true}):x),idx=next.findIndex(x=>x.id===leaveId);
@@ -761,24 +759,23 @@ async function generateFilledPdfBlob(){
 $('btnPrintPdf').onclick=async()=>{const b=$('btnPrintPdf'),o=b.textContent;b.textContent='⏳ กำลังเตรียมพิมพ์...';b.disabled=true;try{const url=URL.createObjectURL(await generateFilledPdfBlob()),f=$('pdfFrame');$('pdfPreviewWrap').classList.remove('hidden');f.onload=()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){window.open(url,'_blank')}};f.src=url}catch(e){alert(e.message||e)}finally{b.textContent=o;b.disabled=false}};
 $('btnDownloadPdf').onclick=async()=>{const b=$('btnDownloadPdf'),o=b.textContent;b.textContent='⏳ กำลังเตรียมไฟล์...';b.disabled=true;try{const url=URL.createObjectURL(await generateFilledPdfBlob()),a=document.createElement('a');a.href=url;a.download=`${TY[$('ty').value]}_${$('nm2').value||'โรงพยาบาลระยอง'}_${$('s').value||iso(new Date())}.pdf`;document.body.appendChild(a);a.click();a.remove()}catch(e){alert(e.message||e)}finally{b.textContent=o;b.disabled=false}};
 
-function plist(){$('pl').innerHTML=S.people.map(p=>`<option value="${esc(p.name)}">`).join('');if(!U)return;const ld=S.people;$('plist').innerHTML='<b>รายชื่อบุคลากร ('+ld.length+')</b>'+ld.map(p=>`<div class="row"><div>${esc(p.name)}<span class="tag">${esc(p.type)}</span><br><small style="color:var(--mu)">ID: ${esc(p.id)} · ${esc(p.pos)} · ${esc(p.dept)}</small></div><div><button class="btn s" style="margin:0;padding:6px 12px" data-e="${esc(p.id)}">แก้ไข</button>${U.admin?`<button class="btn d" style="margin:0 0 0 4px;padding:6px 12px" data-r="${esc(p.id)}">ลบ</button>`:''}</div></div>`).join('');$('plist').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{fillP(S.people.find(x=>x.id===b.dataset.e));scrollTo(0,0)});$('plist').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{if(!confirm('ลบรายชื่อนี้?'))return;const id=b.dataset.r;api('deletePerson',A(),id).then(()=>{S.people=S.people.filter(x=>x.id!==id);plist();cal();toast('ลบรายชื่อแล้ว ✓')}).catch(e=>alert(e.message||e))})}
-$('ps2').onclick=()=>{const n=$('pn').value.trim();if(!n)return;const id=$('pid').value.trim();if(!id)return alert('กรอกรหัสพนักงาน (ID)');const b=$('ps2'),p={id,name:n,pos:$('pp').value,dept:$('pd').value,type:$('pt').value,carry:+$('pc').value||0,contact:$('pk').value,sub:''},i=S.people.findIndex(x=>x.id===id);b.disabled=true;b.textContent='⏳ กำลังบันทึก...';api('savePerson',A(),p).then(()=>{i<0?S.people.push(p):S.people[i]=Object.assign(S.people[i],p);$('pcl').click();plist();cal();toast('บันทึกข้อมูลเรียบร้อย ✓')}).catch(e=>alert(e.message||e)).finally(()=>{b.disabled=false;b.textContent='บันทึกข้อมูล'})};
+function plist(){$('pl').innerHTML=S.people.map(p=>`<option value="${esc(p.name)}">`).join('');if(!U)return;const ld=(U.admin||U.any)?S.people:S.people.filter(p=>p.name===U.n);$('plist').innerHTML='<b>รายชื่อบุคลากร ('+ld.length+')</b>'+ld.map(p=>`<div class="row"><div>${esc(p.name)}<span class="tag">${esc(p.type)}</span><br><small style="color:var(--mu)">ID: ${esc(p.id)} · ${esc(p.pos)} · ${esc(p.dept)}</small></div><div><button class="btn s" style="margin:0;padding:6px 12px" data-e="${esc(p.id)}">แก้ไข</button>${U.admin?`<button class="btn d" style="margin:0 0 0 4px;padding:6px 12px" data-r="${esc(p.id)}">ลบ</button>`:''}</div></div>`).join('');$('plist').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{fillP(S.people.find(x=>x.id===b.dataset.e));scrollTo(0,0)});$('plist').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{if(!confirm('ลบรายชื่อนี้?'))return;const id=b.dataset.r;api('deletePerson',A(),id).then(()=>{S.people=S.people.filter(x=>x.id!==id);plist();cal();toast('ลบรายชื่อแล้ว ✓')}).catch(e=>alert(e.message||e))})}
+$('ps2').onclick=()=>{const n=$('pn').value.trim();if(!n)return;const id=$('pid').value.trim();if(!id)return alert('กรอกรหัสพนักงาน (ID)');const b=$('ps2'),p={id,name:n,pos:$('pp').value,dept:$('pd').value,type:$('pt').value,carry:+$('pc').value||0,contact:$('pk').value,sub:''},i=S.people.findIndex(x=>x.id===id);b.disabled=true;b.textContent='⏳ กำลังบันทึก...';api('savePerson',A(),Object.assign({newPin:$('pw').value},p)).then(()=>{i<0?S.people.push(p):S.people[i]=Object.assign(S.people[i],p);$('pcl').click();plist();cal();if(U&&!U.admin)fillP(person(U.n));toast('บันทึกข้อมูลเรียบร้อย ✓')}).catch(e=>alert(e.message||e)).finally(()=>{b.disabled=false;b.textContent='บันทึกข้อมูล'})};
 $('pcl').onclick=()=>{['pid','pn','pp','pk','pw'].forEach(i=>$(i).value='');$('pd').value='กลุ่มงานรังสีวิทยา';$('pc').value=0;$('pid').readOnly=false;$('pn').readOnly=false};
 function fillP(p){if(!p)return;$('pid').value=p.id;$('pn').value=p.name;$('pp').value=p.pos;$('pd').value=p.dept;$('pt').value=p.type;$('pc').value=p.carry;$('pk').value=p.contact;$('pw').value='';$('pid').readOnly=true;$('pn').readOnly=true}
 
-const askLogin=v=>{nxt=v||'';$('lp').value='';$('lg').style.display='flex';setTimeout(()=>$('lp').focus(),50)};
-function applyU(){const isG=!U,isA=!!(U&&U.admin),isU=!!(U&&!U.admin);$('topLogin').textContent=isG?'🔐 เข้าสู่ระบบ':'🚪 ออกจากระบบ';$('topLogin').classList.toggle('out',!isG);$('us').textContent=isG?'ยังไม่ได้เข้าสู่ระบบ':(isA?'👑 ผู้ดูแลระบบ':'👤 เจ้าหน้าที่');$('usSub').textContent=isG?'ดูปฏิทินได้ · ใส่รหัสเพื่อแก้ไขใบลา':(isA?'แก้ไขบุคลากรและการตั้งค่าได้':'แก้ไขใบลาและข้อมูลบุคลากรได้');$('nav-ppl').textContent=isA?'👥 จัดการบุคลากร':'👥 ข้อมูลบุคลากร';$('nav-set').classList.toggle('hidden',!isA);$('pn').disabled=isU;$('pc').disabled=isU;$('nm2').readOnly=false;$('pplTitle').textContent=isA?'➕ เพิ่ม / แก้ไขบุคลากร':'✏️ แก้ไขข้อมูลบุคลากร (เลือกจากรายชื่อด้านล่าง)';$('pcl').classList.toggle('hidden',!isA);$('plist').classList.toggle('hidden',isG);if(isG){$('nm2').value='';$('pcl').click()}plist();list();updateFormUI()}
-$('lgo').onclick=()=>{const b=$('lgo'),id='',p=$('lp').value;if(!p)return alert('กรอกรหัสผ่าน');b.disabled=true;b.textContent='⏳ กำลังตรวจสอบ...';api('login',{id,p}).then(r=>{U={id:r.id,n:r.name,p,admin:r.admin};$('lg').style.display='none';$('ln').value='';applyU();const go=nxt;nxt='';if(typeof go==='function')go();else if(go==='MODAL_LEAVE')openLeaveModal(null,'create');else if(go)switchView(go)}).catch(e=>alert(e.message||e)).finally(()=>{b.disabled=false;b.textContent='เข้าสู่ระบบ'})};
-['lp'].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter')$('lgo').click()}));
-// ใส่ครบ 4 หลักแล้วเข้าสู่ระบบอัตโนมัติ
-$('lp').addEventListener('input',()=>{const v=$('lp').value.replace(/\D/g,'').slice(0,4);$('lp').value=v;if(v.length===4&&!$('lgo').disabled)$('lgo').click()});
+const pdraw=()=>{const n=$('lp').value.length;$('pdots').querySelectorAll('i').forEach((d,i)=>d.classList.toggle('on',i<n))};
+const askLogin=v=>{nxt=v||'';$('lp').value='';pdraw();$('lg').style.display='flex'};
+$('ppad').onclick=e=>{const b=e.target.closest('[data-k]');if(!b||$('lgo').disabled)return;const k=b.dataset.k,p=$('lp');if(k==='del')p.value=p.value.slice(0,-1);else if(p.value.length<4)p.value+=k;pdraw();if(p.value.length===4)$('lgo').click()};
+document.addEventListener('keydown',e=>{if($('lg').style.display!=='flex')return;if(/^[0-9]$/.test(e.key))$('ppad').querySelector(`[data-k="${e.key}"]`).click();else if(e.key==='Backspace')$('ppad').querySelector('[data-k=del]').click();else if(e.key==='Escape')$('lcn').click()});
+function applyU(){const isG=!U,isA=!!(U&&U.admin),isE=!!(U&&U.any&&!U.admin),isU=!!(U&&!U.admin&&!U.any);$('topLogin').textContent=isG?'🔐 เข้าสู่ระบบ':'🚪 ออกจากระบบ';$('topLogin').classList.toggle('out',!isG);$('us').textContent=isG?'ยังไม่ได้เข้าสู่ระบบ':(isA?'👑 ผู้ดูแลระบบ':isE?'✏️ โหมดแก้ไข':'👤 '+U.n);$('usSub').textContent=isG?'ดูปฏิทินได้ · เข้าสู่ระบบเพื่อบันทึกใบลา':(isA?'แก้ไขบุคลากรและการตั้งค่าได้':isE?'แก้ไข/ลบใบลาของทุกคนได้':'แก้ไขข้อมูลของตัวเองได้');$('nav-ppl').textContent=(isA||isE)?'👥 จัดการบุคลากร':'👤 ข้อมูลส่วนตัว';$('nav-set').classList.toggle('hidden',!isA);$('pn').disabled=isU;$('pc').disabled=isU;$('nm2').readOnly=isU;$('pplTitle').textContent=(isA||isE)?'➕ เพิ่ม / แก้ไขบุคลากร':'👤 ข้อมูลส่วนตัวของฉัน';$('pcl').classList.toggle('hidden',!(isA||isE));$('plist').classList.toggle('hidden',!(isA||isE));if(isU){$('nm2').value=U.n;$('nm2').oninput();fillP(person(U.n))}else if(isG){$('nm2').value='';$('pcl').click()}plist();list();updateFormUI()}
+$('lgo').onclick=()=>{const b=$('lgo'),p=$('lp').value;if(p.length<4)return;b.disabled=true;b.textContent='⏳ กำลังตรวจสอบ...';api('login',{id:'',p}).then(r=>{U={id:r.id,n:r.name,p,admin:r.admin,any:r.any};$('lg').style.display='none';applyU();const go=nxt;nxt='';if(typeof go==='function')go();else if(go==='MODAL_LEAVE')openLeaveModal(null,'create');else if(go)switchView(go)}).catch(e=>{const c=$('lg').querySelector('.card');c.classList.remove('pshake');void c.offsetWidth;c.classList.add('pshake');$('lp').value='';pdraw();toast(e.message||String(e))}).finally(()=>{b.disabled=false;b.textContent='เข้าสู่ระบบ'})};
 $('lcn').onclick=()=>{nxt='';$('lg').style.display='none'};
 const handleAuthBtn=()=>{tg(0);pop(0);if(U){U=null;applyU();$('leaveModal').style.display='none';switchView('home')}else askLogin('')};
 $('topLogin').onclick=handleAuthBtn;
 
 function uploadPdf(key,input){const file=input.files[0];if(!file)return;const r=new FileReader();r.onload=()=>{toast('กำลังอัปโหลด...');api('uploadPdfTemplate',A(),key,r.result.split(',')[1],file.name).then(id=>{$('pdf_'+key).value=id;alert('อัปโหลดไฟล์ PDF สำเร็จ! อย่าลืมกด "บันทึกการตั้งค่าทั้งหมด"')}).catch(e=>alert(e.message||e))};r.readAsDataURL(file)}
 function fillCfg(){['c1','c2','c3','c4','c5','c6','c7','c8'].forEach((k,i)=>$(k).value=(S.cfg.c&&S.cfg.c[i])||'');$('hol').value=S.cfg.hol||'';const pdf=Object.assign({},DEF_PDF,S.cfg.pdf||{});['vac','sick','abroad','ord','cancel'].forEach(k=>$('pdf_'+k).value=pdf[k]||'');$('off_x').value=pdf.ox||0;$('off_y').value=pdf.oy||0;$('pdf_sn').checked=!(pdf.sn===0||pdf.sn==='0'||pdf.sn===false)}
-$('spinSave').onclick=()=>{const v=$('spin').value.trim(),b=$('spinSave');if(!/^\d{4}$/.test(v))return alert('รหัสพนักงานต้องเป็นตัวเลข 4 หลัก');b.disabled=true;api('setStaffPin',A(),v).then(()=>{$('spin').value='';toast('ตั้งรหัสพนักงานแล้ว ✓ แจ้งรหัสใหม่ให้ทุกคน')}).catch(e=>alert(e.message||e)).finally(()=>{b.disabled=false})};
 $('cs').onclick=()=>{const b=$('cs');S.cfg.c=['c1','c2','c3','c4','c5','c6','c7','c8'].map(k=>$(k).value);S.cfg.hol=$('hol').value;S.cfg.pdf={vac:$('pdf_vac').value.trim(),sick:$('pdf_sick').value.trim(),abroad:$('pdf_abroad').value.trim(),ord:$('pdf_ord').value.trim(),cancel:$('pdf_cancel').value.trim(),ox:Number($('off_x').value)||0,oy:Number($('off_y').value)||0,sn:$('pdf_sn').checked?1:0};b.disabled=true;api('saveConfig',A(),S.cfg).then(()=>toast('บันทึกการตั้งค่าทั้งหมดแล้ว ✓')).catch(e=>alert(e.message||e)).finally(()=>{b.disabled=false})};
 
 // วาดปฏิทินเปล่าก่อนทันที หน้าจะไม่ขาวค้าง แล้วค่อยโหลดข้อมูลจริง

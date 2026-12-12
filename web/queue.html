@@ -712,12 +712,16 @@
     if (typeof hxClose === 'function') hxClose();
     const ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'admOv'; document.body.appendChild(ov);
     if (ADM.a) return admLoad(ov);
-    ov.innerHTML = `<form class="popbox" id="admForm"><i class="bi bi-person-lock" style="font-size:2.2rem;color:var(--primary-teal)"></i>
-      <h5 class="fw-bold mt-2 mb-1">ผู้ดูแลระบบ</h5><p class="small text-muted mb-3">ใช้ ID และรหัส Admin เดียวกับระบบใบลา</p>
-      <input class="form-control mb-2" id="admId" placeholder="ID" value="Admin" autocomplete="username">
-      <input class="form-control mb-3" id="admPin" placeholder="รหัสผ่าน" type="password" autocomplete="current-password">
-      <button class="btn btn-teal w-100">เข้าสู่ระบบ</button><button type="button" class="btn btn-link small mt-2" data-act="admClose">ยกเลิก</button></form>`;
-    $('admForm').addEventListener('submit', e => { e.preventDefault(); ADM.a = { id: $('admId').value.trim(), p: $('admPin').value }; admLoad(ov); });
+    ov.innerHTML = `<div class="popbox" id="admBox"><i class="bi bi-person-lock" style="font-size:2.2rem;color:var(--primary-teal)"></i>
+      <h5 class="fw-bold mt-2 mb-1">รหัสผู้ดูแลระบบ</h5><p class="small text-muted mb-2">กดรหัส PIN 4 หลัก (รหัส Admin เดียวกับระบบใบลา)</p>
+      <div class="d-flex justify-content-center gap-3 my-3" id="admDots">${[0,1,2,3].map(() => '<span style="width:16px;height:16px;border-radius:50%;border:2px solid var(--primary-teal);display:inline-block"></span>').join('')}</div>
+      <div class="d-grid gap-2" style="grid-template-columns:repeat(3,1fr)" id="admPad">${[1,2,3,4,5,6,7,8,9].map(n => `<button type="button" class="btn btn-light border fs-4 fw-semibold" style="height:56px;border-radius:16px" data-k="${n}">${n}</button>`).join('')}
+        <button type="button" class="btn btn-link text-muted" data-act="admClose">ยกเลิก</button><button type="button" class="btn btn-light border fs-4 fw-semibold" style="height:56px;border-radius:16px" data-k="0">0</button><button type="button" class="btn btn-link text-muted fs-5" data-k="del">⌫</button></div></div>`;
+    let pin = '';
+    const dots = () => $('admDots').querySelectorAll('span').forEach((d, i) => d.style.background = i < pin.length ? 'var(--primary-teal)' : 'transparent');
+    $('admPad').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k;
+      pin = k === 'del' ? pin.slice(0, -1) : (pin.length < 4 ? pin + k : pin); dots();
+      if (pin.length === 4) { ADM.a = { id: '', p: pin }; admLoad(ov); } });
   }
   async function admLoad(ov){
     ov.innerHTML = '<div class="popbox">' + spinner('กำลังตรวจสอบ...') + '</div>';

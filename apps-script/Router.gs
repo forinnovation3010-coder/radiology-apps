@@ -49,7 +49,7 @@ function getScriptUrl() { return ScriptApp.getService().getUrl(); }
 // หน้าเว็บบน github.io เรียกฟังก์ชันผ่าน fetch (ไม่ส่งคุกกี้) จึงไม่เจอปัญหาล็อกอิน Google หลายบัญชี
 // เรียกได้เฉพาะฟังก์ชันในรายการนี้ (ชุดเดียวกับที่หน้าเว็บเรียกผ่าน google.script.run อยู่แล้ว)
 const API_FUNCS = [
-  'login', 'setStaffPin', 'getData', 'savePerson', 'deletePerson', 'saveLeave', 'deleteLeave', 'saveConfig',
+  'login', 'getData', 'savePerson', 'deletePerson', 'saveLeave', 'deleteLeave', 'saveConfig',
   'uploadPdfTemplate', 'getPdfTemplateBase64',
   'getAppData', 'processStockTransaction', 'returnFromSterile', 'deleteInventoryItem',
   'linkBarcode', 'unlinkBarcode', 'getHistory', 'saveEmergencyCheck', 'getEmergencyLogs',

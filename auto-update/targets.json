@@ -6,7 +6,7 @@
       "dir": "apps-script",
       "scriptId": "",
       "deploymentId": "AKfycbxAFHfMwW_2rIuu4WTVpXhDxJfyp8MUlMkOG56onP9SHURg9g0G4Y4zuTdbKcmpNLdOpA",
-      "keep": { "Leave": ["^const ADMIN_PIN\\b.*$"] }
+      "keep": { "Leave": ["^const ADMIN_PIN\\b.*$", "^const EDIT_PIN\\b.*$"] }
     },
     {
       "name": "Intervention Device",

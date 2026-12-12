@@ -8,4 +8,4 @@
 - `build_static.js` → สร้างหน้าเว็บใน `../web/` (GitHub Pages) จากไฟล์ HTML ชุดนี้: `node apps-script/build_static.js`
 
 แก้โค้ดแล้วต้องทำ 2 อย่าง: วางโค้ดใน Apps Script + Deploy เวอร์ชันใหม่ (รายการเดิม) และรัน build_static.js แล้ว push
-หมายเหตุ: ADMIN_PIN ใน Leave.gs ของจริงตั้งไว้ใน Apps Script — สำเนานี้ใส่ค่าแทนไว้
+หมายเหตุ: ADMIN_PIN และ EDIT_PIN ใน Leave.gs ของจริงตั้งไว้ใน Apps Script — สำเนานี้ใส่ค่าแทนไว้ (ไม่มีรหัสรายคนแล้ว ใช้กด PIN: ADMIN_PIN = ผู้ดูแล, EDIT_PIN = แก้ไข/ลบใบลา)
