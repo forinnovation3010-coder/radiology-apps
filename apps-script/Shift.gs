@@ -482,7 +482,7 @@ function dutySwap(pin, r) {
     const okDay = x => x && x.day >= 1 && x.day <= M.days && D.rowOf[x.day];
     if (!okDay(A) || (B && !okDay(B))) throw new Error('เลือกวันไม่ถูกต้อง');
     const cur = x => D.list[x.day - 1][role];
-    const stale = x => { if (cur(x) !== x.name) throw new Error('ตารางเวรเปลี่ยนไปแล้ว (วันที่ ' + x.day + ' ตอนนี้เป็น "' + (cur(x) || 'ว่าง') + '") กดรีเฟรชแล้วลองใหม่'); };
+    const stale = x => { if (cur(x) !== x.name) throw new Error('ตารางงานเปลี่ยนไปแล้ว (วันที่ ' + x.day + ' ตอนนี้เป็น "' + (cur(x) || 'ว่าง') + '") กดรีเฟรชแล้วลองใหม่'); };
     stale(A);
     if (!A.name) throw new Error('วันนั้นยังไม่มีชื่อเวร');
     const put = (day, name) => D.sh.getRange(D.rowOf[day], D.col[role]).setNumberFormat('@').setValue(name);
