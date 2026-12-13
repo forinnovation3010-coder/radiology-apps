@@ -268,9 +268,28 @@
       [[880,0],[660,.35]].forEach(([f,t]) => { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f;
         g.gain.setValueAtTime(.0001, actx.currentTime + t); g.gain.exponentialRampToValueAtTime(.35, actx.currentTime + t + .03); g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + t + .6);
         o.connect(g); g.connect(actx.destination); o.start(actx.currentTime + t); o.stop(actx.currentTime + t + .65); }); } catch(e) {} setTimeout(r, 1000); }); }
+  // เสียงพูด: ใช้เสียงไทยในเครื่องก่อน ถ้าเครื่องไม่มี (มือถือหลายรุ่น / เบราว์เซอร์ในแอป) ใช้เสียงไทยจากอินเทอร์เน็ตแทน
   const thaiVoice = () => { try { return speechSynthesis.getVoices().filter(v => /^th/i.test(v.lang))[0] || null; } catch(e) { return null; } };
-  function speak(text, rate){ return new Promise(r => { if (!('speechSynthesis' in window)) return r();
-    try { const u = new SpeechSynthesisUtterance(text); u.lang = 'th-TH'; const v = thaiVoice(); if (v) u.voice = v; u.rate = rate || S.voice.rate || .9; u.onend = r; u.onerror = r; speechSynthesis.speak(u); setTimeout(r, 9000); } catch(e) { r(); } }); }
+  function voicesReady(){ return new Promise(r => { try { if (!('speechSynthesis' in window)) return r(); if (speechSynthesis.getVoices().length) return r();
+    speechSynthesis.onvoiceschanged = () => r(); setTimeout(r, 1200); } catch(e) { r(); } }); }
+  let ttsAudio = null;
+  function netSpeak(text, rate){ return new Promise(r => { try {
+      ttsAudio = ttsAudio || new Audio();
+      ttsAudio.src = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=th&q=' + encodeURIComponent(String(text).slice(0, 190));
+      ttsAudio.playbackRate = Math.min(1.5, Math.max(.6, Number(rate) / .9 || 1));
+      ttsAudio.onended = () => r(true); ttsAudio.onerror = () => r(false);
+      const p = ttsAudio.play(); if (p && p.catch) p.catch(() => r(false)); setTimeout(() => r(true), 12000);
+    } catch(e) { r(false); } }); }
+  async function speak(text, rate){
+    await voicesReady();
+    const v = thaiVoice();
+    if (!v) return netSpeak(text, rate || S.voice.rate);
+    return new Promise(r => { let done = false; const fin = ok => { if (!done) { done = true; r(ok); } };
+      try { const u = new SpeechSynthesisUtterance(text); u.lang = 'th-TH'; u.voice = v; u.rate = rate || S.voice.rate || .9;
+        u.onend = () => fin(true); u.onerror = () => netSpeak(text, rate).then(fin); speechSynthesis.cancel(); speechSynthesis.speak(u); setTimeout(() => fin(true), 9000);
+      } catch(e) { netSpeak(text, rate).then(fin); } });
+  }
+  window.qVoiceMode = () => thaiVoice() ? 'เสียงไทยในเครื่อง' : 'เสียงจากอินเทอร์เน็ต';
   const speechQ = []; let speaking = false;
   function announce(c){ speechQ.push(c); if (!speaking) runSpeech(); }
   async function runSpeech(){ speaking = true;
@@ -285,7 +304,8 @@
   }
   function unlockSound(){ S.soundOn = true;
     try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch(e) {}
-    try { speechSynthesis.getVoices(); } catch(e) {} }
+    try { speechSynthesis.getVoices(); } catch(e) {}
+    try { ttsAudio = ttsAudio || new Audio(); ttsAudio.muted = true; const p = ttsAudio.play(); if (p && p.catch) p.catch(() => {}); ttsAudio.muted = false; } catch(e) {} }
 
   /* ===== ตัวช่วย ===== */
   const urgent = t => t === 'ER' || t === 'Ward';
@@ -584,7 +604,7 @@
     ov.innerHTML = '<div class="popbox">' + spinner('กำลังตรวจสอบ...') + '</div>';
     try { const d = await api('queueAdminVoice', ADM.a, null);
       try { sessionStorage.setItem('qadm', JSON.stringify(ADM.a)); } catch(e) {}
-      ADM.rooms = d.say || []; admForm(ov, d);
+      ADM.rooms = d.say || []; admForm(ov, d); voicesReady().then(() => { if ($('vMode')) $('vMode').textContent = qVoiceMode(); });
     } catch(e) { ADM.a = null; try { sessionStorage.removeItem('qadm'); } catch(x) {} ov.remove(); toast(String((e && e.message) || e).replace(/^Error:\s*/, ''), true); }
   }
   function admForm(ov, v){
@@ -596,7 +616,7 @@
         <div class="col-6"><label class="small fw-bold text-muted">ความเร็ว <span id="vRateTxt">${esc(v.rate)}</span></label><input type="range" class="form-range mt-2" id="vRate" min="0.6" max="1.2" step="0.05" value="${esc(v.rate)}"></div></div>
       <label class="small fw-bold text-muted">คำอ่านชื่อห้อง</label>
       <div class="row g-2 mb-2">${ADM.rooms.map((r, i) => `<div class="col-6"><div class="input-group input-group-sm"><span class="input-group-text">${esc(r.id)}</span><input class="form-control" id="vSay${i}" value="${esc(r.say)}"></div></div>`).join('')}</div>
-      <div class="small text-muted mb-3">ใช้ <b>{คิว}</b> แทนเลขคิว และ <b>{ห้อง}</b> แทนคำอ่านชื่อห้อง</div>
+      <div class="small text-muted mb-3">ใช้ <b>{คิว}</b> แทนเลขคิว และ <b>{ห้อง}</b> แทนคำอ่านชื่อห้อง · เครื่องนี้ใช้: <b id="vMode">…</b></div>
       <div class="d-flex gap-2 mb-2"><button class="btn btn-outline-secondary flex-fill" data-act="testCall"><i class="bi bi-play-fill"></i> ทดสอบ: เรียกเข้าห้อง</button><button class="btn btn-outline-secondary flex-fill" data-act="testDoc"><i class="bi bi-play-fill"></i> ทดสอบ: รับเอกสาร</button></div>
       <button class="btn btn-teal w-100" data-act="admSave"><i class="bi bi-save"></i> บันทึก (ใช้กับจอทีวีทุกเครื่อง)</button>
       <button class="btn btn-link small w-100 mt-1 text-muted" data-act="admLogout">ออกจากระบบผู้ดูแล</button></div>`;
@@ -717,7 +737,7 @@
     if (a === 'wallQR') return wallQR();
     if (a === 'closeOv') { const o = $('qrOv'); if (o) o.remove(); return; }
     if (a === 'logout') { store.del('qpin'); S.pin = ''; const o = $('qrOv'); if (o) o.remove(); return askPin(); }
-    if (a === 'testCall' || a === 'testDoc') { unlockSound(); const v = voiceFromBox(); const rs = v.say.filter(x => x.id !== S.doc.id);
+    if (a === 'testCall' || a === 'testDoc') { unlockSound(); voicesReady().then(() => { if ($('vMode')) $('vMode').textContent = qVoiceMode(); }); const v = voiceFromBox(); const rs = v.say.filter(x => x.id !== S.doc.id);
       const r = rs[1] || rs[0] || { id:'ห้อง 2', say:'ห้องสอง' }, dsay = (v.say.filter(x => x.id === S.doc.id)[0] || S.doc).say;
       return playCall(a === 'testCall' ? { queueNo:'A-012', place:r.id, say:r.say } : { queueNo:'A-012', place:S.doc.id, say:dsay }, v); }
     if (a === 'admClose') { const o = $('admOv'); if (o) o.remove(); return; }
