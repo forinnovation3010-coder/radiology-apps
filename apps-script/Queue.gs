@@ -136,6 +136,22 @@ function queueAdminVoice(a, v) {
   return out;
 }
 
+/** เสียงพูดภาษาไทยจากเซิร์ฟเวอร์ (ใช้เมื่อเครื่องไม่มีเสียงไทย) — คืนค่า mp3 แบบ base64, เก็บแคชไว้ 6 ชม. */
+function queueTts(text) {
+  text = String(text || '').trim().slice(0, 190);
+  if (!text) return '';
+  const key = 'qtts_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, text, Utilities.Charset.UTF_8));
+  const cache = CacheService.getScriptCache(), hit = cache.get(key);
+  if (hit) return hit;
+  const res = UrlFetchApp.fetch('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=th&q=' + encodeURIComponent(text),
+    { muteHttpExceptions: true, headers: { 'User-Agent': 'Mozilla/5.0', 'Referer': 'https://translate.google.com/' } });
+  if (res.getResponseCode() !== 200 || String(res.getHeaders()['Content-Type'] || '').indexOf('audio') < 0) return '';
+  const b64 = Utilities.base64Encode(res.getContent());
+  if (b64.length < 95000) cache.put(key, b64, 21600);
+  return b64;
+}
+function queueTtsTest() { const b = queueTts('ขอเชิญหมายเลข เอ 12 ที่ ห้องสอง ค่ะ'); Logger.log(b ? '✅ ได้เสียง ' + b.length + ' ตัวอักษร' : '❌ ดึงเสียงไม่ได้'); }
+
 /** ตั้งค่าเสียงประกาศ (ส่งให้จอทีวี) */
 function qVoice_() {
   const st = qSettings_();
