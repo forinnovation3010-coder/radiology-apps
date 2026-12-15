@@ -196,6 +196,18 @@
       </a>
       
     </div>
+    
+    <div class="hx-cap" style="margin-top:18px">ผู้ดูแลระบบ</div>
+    <div class="hx-list">
+      
+      <a class="hx-it hx-mint" href="./admin.html" target="_top" data-act="0">
+        <span class="hx-ic">⚙️</span>
+        <span class="hx-tx"><b>Admin</b><small>ตั้งค่าทุกระบบ · ใช้รหัสผู้ดูแล</small></span>
+        
+      </a>
+      
+    </div>
+    
   </div>
   <div class="hx-ft">รพ.ระยอง · กลุ่มงานรังสีวิทยา</div>
 </aside>
@@ -300,20 +312,26 @@ const thDate = s => { const p = s.split('-').map(Number); return p[2] + ' ' + TH
 function toast(msg, ms){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'), ms||2200); }
 function store(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v);}catch(e){ return null; } }
 
-/* ---------- โหลดครั้งเดียว ---------- */
+/* ---------- โหลดครั้งเดียว (เปิดเร็ว: ใช้ข้อมูลวันนี้ที่จำไว้ในเครื่องก่อน แล้วค่อยอัปเดต) ---------- */
+let qaShown = false;
+function qaApply(d){
+  if (qaShown && $('vHome').classList.contains('hidden')) { S = d; return; }   // ผู้ใช้เข้าไปเช็กห้องแล้ว ไม่ต้องเปลี่ยนหน้า
+  qaShown = true; S = d;
+  $('loading').classList.add('hidden');
+  $('vHome').classList.remove('hidden');
+  $('todayText').textContent = 'วันนี้ ' + thDate(d.today) + ' — เลือกห้องที่จะเช็ก';
+  const hr = $('hRoom').value; $('hRoom').innerHTML = d.rooms.map(r => '<option>'+esc(r)+'</option>').join(''); if (hr) $('hRoom').value = hr;
+  if (!$('hMonth').value) $('hMonth').value = d.today.slice(0,7);
+  renderRooms();
+  const by = $('cBy').value;
+  $('cBy').innerHTML = '<option value="">— เลือกชื่อเจ้าหน้าที่ —</option>' + (d.staff||[]).map(n => '<option>'+esc(n)+'</option>').join('');
+  setBy(by || store('qa_by'));
+}
+try { const m = JSON.parse(localStorage.getItem('qa_init') || 'null'); const t = new Date(), k = t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+  if (m && m.today === k) qaApply(m); } catch(e) {}
 google.script.run
-  .withSuccessHandler(d => {
-    S = d;
-    $('loading').classList.add('hidden');
-    $('vHome').classList.remove('hidden');
-    $('todayText').textContent = 'วันนี้ ' + thDate(d.today) + ' — เลือกห้องที่จะเช็ก';
-    $('hRoom').innerHTML = d.rooms.map(r => '<option>'+esc(r)+'</option>').join('');
-    $('hMonth').value = d.today.slice(0,7);
-    renderRooms();
-    $('cBy').innerHTML = '<option value="">— เลือกชื่อเจ้าหน้าที่ —</option>' + (d.staff||[]).map(n => '<option>'+esc(n)+'</option>').join('');
-    setBy(store('qa_by'));
-  })
-  .withFailureHandler(e => { $('loading').textContent = 'โหลดไม่สำเร็จ: ' + e.message; })
+  .withSuccessHandler(d => { try { localStorage.setItem('qa_init', JSON.stringify(d)); } catch(e) {} qaApply(d); })
+  .withFailureHandler(e => { if (!qaShown) $('loading').textContent = 'โหลดไม่สำเร็จ: ' + e.message; })
   .qaInit();
 
 // เลือกชื่อผู้เช็ก (ถ้าชื่อเก่าไม่อยู่ในรายชื่อเจ้าหน้าที่ ให้เพิ่มเข้าไปเพื่อแสดง)

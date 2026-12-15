@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · ตั้งค่าทุกระบบ</title>
+<link rel="icon" type="image/png" href="../xray/favicon.png">
+<link rel="manifest" href="../xray/manifest.json">
+<link rel="apple-touch-icon" href="../xray/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="X-ray General">
+<meta name="theme-color" content="#FDE9BE">
+<script>
+// ใช้แทน google.script.run: เรียก Apps Script ผ่าน fetch แบบไม่ส่งคุกกี้ (เลี่ยงปัญหาล็อกอินหลายบัญชี)
+(function(){
+  var API = "https://script.google.com/macros/s/AKfycbxAFHfMwW_2rIuu4WTVpXhDxJfyp8MUlMkOG56onP9SHURg9g0G4Y4zuTdbKcmpNLdOpA/exec";
+  function mk(ok, no){
+    return new Proxy({}, { get: function(_, k){
+      if (k === 'withSuccessHandler') return function(h){ return mk(h, no); };
+      if (k === 'withFailureHandler') return function(h){ return mk(ok, h); };
+      if (k === 'withUserObject') return function(){ return mk(ok, no); };
+      return function(){
+        var args = Array.prototype.slice.call(arguments);
+        var fail = function(e){ if (no) no(e); else console.error(e); };
+        fetch(API, { method: 'POST', body: JSON.stringify({ fn: k, args: args }), credentials: 'omit', redirect: 'follow' })
+          .then(function(r){ return r.json(); })
+          .then(function(j){ if (j.ok) { if (ok) ok(j.result); } else fail(new Error(j.error)); })
+          .catch(function(){ fail(new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง')); });
+      };
+    }});
+  }
+  window.google = { script: { run: mk() } };
+})();
+</script>
+
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · ตั้งค่าทุกระบบ</title>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{ --bg:#fbf7ff; --card:#fff; --line:#eee6fb; --ink:#3d3550; --mute:#756d8c; --violet:#7c5cd6; --violet-soft:#efe7ff;
+    --pink-soft:#fde9f0; --peach-soft:#fff1e6; --ok:#2e8a66; --bad:#c2385a; }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:'Prompt',sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+  header{position:sticky;top:0;z-index:6;background:linear-gradient(120deg,var(--violet-soft),var(--pink-soft) 60%,var(--peach-soft));
+    padding:12px 14px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+  .hb{border:0;background:#fff;color:var(--violet);font-size:18px;width:40px;height:40px;border-radius:14px;cursor:pointer;flex:none;box-shadow:0 6px 16px -10px rgba(80,60,160,.35)}
+  header h1{margin:0;font-size:18px;font-weight:600;flex:1}
+  .out{border:0;background:#fff;color:var(--mute);font:inherit;font-size:13px;padding:8px 12px;border-radius:12px;cursor:pointer}
+  main{max-width:720px;margin:0 auto;padding:14px 12px 80px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+  details.sec{background:var(--card);border:1px solid var(--line);border-radius:18px;margin-bottom:12px;overflow:hidden}
+  details.sec>summary{list-style:none;cursor:pointer;padding:14px 16px;display:flex;align-items:center;gap:12px}
+  details.sec>summary::-webkit-details-marker{display:none}
+  details.sec>summary .ic{width:40px;height:40px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:19px;flex:none}
+  details.sec>summary b{display:block;font-size:15px;font-weight:600} details.sec>summary small{display:block;font-size:12px;color:var(--mute)}
+  details.sec>summary .t{flex:1;min-width:0} details.sec>summary i{color:var(--mute);font-style:normal;transition:.2s}
+  details.sec[open]>summary i{transform:rotate(90deg)}
+  .body{padding:0 16px 16px;border-top:1px solid var(--line)}
+  h3{font-size:14px;font-weight:600;margin:16px 0 6px;color:var(--violet)}
+  label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+  input,select,textarea{width:100%;font:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#fdfbff;color:var(--ink)}
+  input[type=file]{font-size:12px;padding:6px;margin-top:4px;background:#fff}
+  input[type=checkbox]{width:auto;margin-right:6px}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px} @media(max-width:520px){.g2{grid-template-columns:1fr}}
+  .btn{border:0;border-radius:14px;padding:12px 16px;font:inherit;font-weight:500;cursor:pointer;min-height:46px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+  .btn.main{background:linear-gradient(120deg,var(--violet),#e88fb0);color:#fff;width:100%;margin-top:14px}
+  .btn.ghost{background:var(--violet-soft);color:var(--violet)} .btn.line{background:#fff;border:1px solid var(--line);color:var(--ink)}
+  .btn.del{background:#ffeef1;color:var(--bad)} .btn.s{min-height:36px;padding:7px 12px;font-size:13px;border-radius:11px}
+  .btn:disabled{opacity:.55}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px} .row>.btn{flex:1}
+  .hint{color:var(--mute);font-size:13px;margin:8px 0 0}
+  .wait{color:var(--mute);font-size:14px;text-align:center;padding:18px 0}
+  .pl{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)} .pl:first-child{border-top:0}
+  .pl div{flex:1;min-width:0} .pl small{display:block;color:var(--mute);font-size:12px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .chip{background:var(--violet-soft);color:var(--violet);border-radius:20px;padding:5px 6px 5px 12px;font-size:13px;display:inline-flex;align-items:center;gap:4px}
+  .chip.x{background:#f1f1f4;color:var(--mute)} .chip button{border:0;background:none;color:inherit;font-size:15px;cursor:pointer;padding:0 4px}
+  .say{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px} .say label{margin:6px 0 2px}
+  .lock{max-width:360px;margin:30px auto;text-align:center}
+  .dots{display:flex;justify-content:center;gap:16px;margin:18px 0 6px}
+  .dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--violet);display:block} .dots i.on{background:var(--violet)}
+  .dots.bad{animation:shake .35s} @keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+  .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+  .pad button{height:58px;border:0;border-radius:16px;background:#f6f1ff;font:inherit;font-size:22px;color:var(--ink);cursor:pointer}
+  .pad button:active{background:var(--violet-soft)} .pad button.k2{font-size:15px;background:transparent;color:var(--mute)}
+  .pad.busy{opacity:.5;pointer-events:none}
+  .err{color:var(--bad);font-size:13px;font-weight:600;margin-top:8px;min-height:1em}
+  .toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;max-width:90%;opacity:0;transition:.25s;pointer-events:none;text-align:center}
+  .toast.show{opacity:1}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<!-- ===== เมนูขีด 3 ขีด ใช้ร่วมกันทุกหน้า (สไตล์แบบเว็บ Intervention) =====
+     ใส่ในหน้าเว็บด้วยคำสั่ง include('Nav', ...) ในแท็กสคริปต์เล็ต (ดูบรรทัดแรกหลัง <body> ของ Leave.html)
+     เปิด/ปิดด้วย hxOpen() / hxClose()  คลาสทั้งหมดขึ้นต้นด้วย hx- จะได้ไม่ชนกับสไตล์ของแต่ละหน้า -->
+<style>
+.hx-ov{position:fixed;inset:0;background:rgba(15,23,42,.4);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);z-index:900;opacity:0;pointer-events:none;transition:opacity .25s}
+.hx-ov.hx-on{opacity:1;pointer-events:auto}
+.hx-dr{position:fixed;top:0;left:0;bottom:0;width:288px;max-width:86%;background:#fff;z-index:901;box-shadow:0 25px 50px -12px rgba(76,52,170,.35);
+  border-right:1px solid #F0ECFC;border-radius:0 28px 28px 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom,0px));padding-top:calc(20px + env(safe-area-inset-top,0px));
+  display:flex;flex-direction:column;justify-content:space-between;transform:translateX(-105%);transition:transform .3s ease-in-out;will-change:transform;
+  font-family:'Prompt','Sarabun',system-ui,sans-serif;color:#334155;box-sizing:border-box;overflow-y:auto}
+.hx-dr.hx-on{transform:none}
+.hx-dr *{box-sizing:border-box}
+.hx-hd{display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid #f1f5f9;margin-bottom:18px}
+.hx-brand{display:flex;align-items:center;gap:10px}
+.hx-logo{width:40px;height:40px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:20px;background:linear-gradient(135deg,#EDE8FF,#FFE4EC);box-shadow:inset 0 1px 0 #fff,0 4px 10px rgba(147,129,255,.18)}
+.hx-brand b{display:block;font-size:14px;color:#2A2550;line-height:1.2}
+.hx-brand small{display:block;font-size:11px;color:#94a3b8}
+.hx-x{border:0;background:transparent;color:#94a3b8;font-size:26px;line-height:1;cursor:pointer;padding:4px 6px;border-radius:10px}
+.hx-x:hover{color:#475569;background:#f8fafc}
+.hx-cap{font-size:11px;font-weight:700;color:#a5a0c8;letter-spacing:.04em;margin:0 4px 8px}
+.hx-list{display:flex;flex-direction:column;gap:8px}
+.hx-it{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:18px;text-decoration:none;color:#475569;transition:background .15s,transform .1s;-webkit-tap-highlight-color:transparent}
+.hx-it:hover{background:#f8f7ff}
+.hx-it:active{transform:scale(.98)}
+.hx-ic{width:40px;height:40px;flex:none;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:19px;box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}
+.hx-violet .hx-ic{background:#EDE8FF}.hx-peach .hx-ic{background:#FFE9DA}.hx-mint .hx-ic{background:#DDF7EE}.hx-sky .hx-ic{background:#DCEBFF}
+.hx-tx{min-width:0;flex:1}
+.hx-tx b{display:block;font-size:14px;font-weight:700;color:#1e293b}
+.hx-tx small{display:block;font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hx-it.hx-act{background:linear-gradient(100deg,#7C5CFF 0%,#B57BFF 52%,#FF9EB0 100%);box-shadow:0 8px 18px -6px rgba(139,108,255,.55)}
+.hx-it.hx-act .hx-ic{background:rgba(255,255,255,.28);box-shadow:none}
+.hx-it.hx-act .hx-tx b,.hx-it.hx-act .hx-tx small{color:#fff}
+.hx-dot{width:8px;height:8px;border-radius:50%;background:#fff;flex:none;box-shadow:0 0 0 3px rgba(255,255,255,.35)}
+.hx-ft{font-size:11px;color:#94a3b8;text-align:center;margin-top:20px}
+.hx-load{display:none;position:fixed;inset:0;z-index:950;align-items:center;justify-content:center;background:rgba(255,255,255,.55)}
+.hx-load.hx-on{display:flex}
+.hx-spin{width:38px;height:38px;border-radius:50%;border:4px solid #EDE8FF;border-top-color:#7C5CFF;animation:hxs .8s linear infinite}
+@keyframes hxs{to{transform:rotate(360deg)}}
+</style>
+
+<div class="hx-ov" id="hxOv" onclick="hxClose()"></div>
+<aside class="hx-dr" id="hxDr" aria-hidden="true">
+  <div>
+    <div class="hx-hd">
+      <div class="hx-brand">
+        <span class="hx-logo">🏥</span>
+        <span><b>งานรังสีวิทยา</b><small>โรงพยาบาลระยอง</small></span>
+      </div>
+      <button type="button" class="hx-x" onclick="hxClose()" aria-label="ปิดเมนู">&times;</button>
+    </div>
+    <div class="hx-cap">เลือกระบบ</div>
+    <div class="hx-list">
+      
+      <a class="hx-it hx-violet" href="./" target="_top" data-act="0">
+        <span class="hx-ic">📅</span>
+        <span class="hx-tx"><b>ระบบใบลา</b><small>ปฏิทินการลา · พิมพ์ใบลา PDF</small></span>
+        
+      </a>
+      
+      <a class="hx-it hx-peach" href="./xray.html" target="_top" data-act="0">
+        <span class="hx-ic">📦</span>
+        <span class="hx-tx"><b>คลังสินค้า X-ray</b><small>รับเข้า · เบิกใช้ · ของรออบ</small></span>
+        
+      </a>
+      
+      <a class="hx-it hx-mint" href="./qa.html" target="_top" data-act="0">
+        <span class="hx-ic">✅</span>
+        <span class="hx-tx"><b>Daily QA ห้อง X-ray</b><small>เช็กเครื่องรายวัน · ดูย้อนหลัง</small></span>
+        
+      </a>
+      
+      <a class="hx-it hx-sky" href="./shift.html" target="_top" data-act="0">
+        <span class="hx-ic">🗓️</span>
+        <span class="hx-tx"><b>ตารางงาน</b><small>ตารางทำงาน · เวรเที่ยง · ใครแทน · แลกเวร</small></span>
+        
+      </a>
+      
+      <a class="hx-it hx-sky" href="./queue.html" target="_top" data-act="0">
+        <span class="hx-ic">🎫</span>
+        <span class="hx-tx"><b>ระบบคิวตรวจ</b><small>ออกคิว · ห้องตรวจ · QA · จอ TV</small></span>
+        
+      </a>
+      
+    </div>
+    
+    <div class="hx-cap" style="margin-top:18px">ผู้ดูแลระบบ</div>
+    <div class="hx-list">
+      
+      <a class="hx-it hx-mint hx-act" href="./admin.html" target="_top" data-act="1">
+        <span class="hx-ic">⚙️</span>
+        <span class="hx-tx"><b>Admin</b><small>ตั้งค่าทุกระบบ · ใช้รหัสผู้ดูแล</small></span>
+        <span class="hx-dot"></span>
+      </a>
+      
+    </div>
+    
+  </div>
+  <div class="hx-ft">รพ.ระยอง · กลุ่มงานรังสีวิทยา</div>
+</aside>
+<div class="hx-load" id="hxLoad"><div class="hx-spin"></div></div>
+
+<script>
+(function () {
+  var dr = document.getElementById('hxDr'), ov = document.getElementById('hxOv');
+  window.hxOpen = function () { dr.classList.add('hx-on'); ov.classList.add('hx-on'); dr.setAttribute('aria-hidden', 'false'); };
+  window.hxClose = function () { dr.classList.remove('hx-on'); ov.classList.remove('hx-on'); dr.setAttribute('aria-hidden', 'true'); };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hxClose(); });
+  // กดระบบที่เปิดอยู่แล้ว = แค่ปิดเมนู / กดระบบอื่น = แสดงวงหมุนระหว่างเปลี่ยนหน้า
+  dr.addEventListener('click', function (e) {
+    var a = e.target.closest('.hx-it');
+    if (!a) return;
+    if (a.dataset.act === '1') { e.preventDefault(); hxClose(); return; }
+    document.getElementById('hxLoad').classList.add('hx-on');
+  });
+  // ปัดซ้ายเพื่อปิดเมนู (มือถือ)
+  var sx = null;
+  dr.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; }, { passive: true });
+  dr.addEventListener('touchend', function (e) { if (sx !== null && sx - e.changedTouches[0].clientX > 60) hxClose(); sx = null; });
+  // กลับมาหน้าเดิมด้วยปุ่ม Back ของเบราว์เซอร์ ให้ซ่อนวงหมุน
+  window.addEventListener('pageshow', function () { document.getElementById('hxLoad').classList.remove('hx-on'); });
+})();
+</script>
+
+<header>
+  <button class="hb" onclick="hxOpen()" aria-label="เมนู">☰</button>
+  <h1>⚙️ Admin</h1>
+  <button class="out hidden" id="outBtn" onclick="logout()">ออกจากระบบ</button>
+</header>
+
+<main>
+  <!-- ใส่รหัสผู้ดูแล -->
+  <div class="card lock" id="lock">
+    <div style="font-size:34px">🔐</div>
+    <b style="font-size:17px">ตั้งค่าทุกระบบ (ผู้ดูแล)</b>
+    <p class="hint">กดรหัสผู้ดูแลระบบ 4 หลัก</p>
+    <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+    <div class="err" id="pinE"></div>
+    <div class="pad" id="pad">
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <span></span><button data-k="0">0</button><button class="k2" data-k="del" aria-label="ลบ">⌫</button>
+    </div>
+  </div>
+
+  <div id="app" class="hidden">
+    <!-- ใบลา -->
+    <details class="sec">
+      <summary><span class="ic" style="background:#EDE8FF">📅</span><span class="t"><b>ระบบใบลา</b><small>หัวหน้างาน · ไฟล์ PDF แบบฟอร์ม · วันหยุด</small></span><i>›</i></summary>
+      <div class="body" id="lvBody"><div class="wait">กำลังโหลด…</div></div>
+    </details>
+
+    <!-- บุคลากร -->
+    <details class="sec">
+      <summary><span class="ic" style="background:#FFE4EC">👥</span><span class="t"><b>บุคลากร</b><small>เพิ่ม · แก้ไข · ลบรายชื่อ (ใช้กับทุกระบบ)</small></span><i>›</i></summary>
+      <div class="body" id="ppBody"><div class="wait">กำลังโหลด…</div></div>
+    </details>
+
+    <!-- ตารางงาน -->
+    <details class="sec">
+      <summary><span class="ic" style="background:#DCEBFF">🗓️</span><span class="t"><b>ตารางงาน</b><small>แก้ตารางทีละช่อง · จัดตารางอัตโนมัติ · เปิดชีต</small></span><i>›</i></summary>
+      <div class="body">
+        <div class="g2">
+          <div><label>เดือน</label><input type="month" id="shYm"></div>
+          <div><label>ตาราง</label><select id="shG"><option value="tech">รังสีเทคนิค (เทค)</option><option value="asst">ผู้ช่วย</option></select></div>
+        </div>
+        <div class="row">
+          <button class="btn main" style="margin-top:4px" onclick="openShift()">✏️ แก้ตาราง / จัดอัตโนมัติ</button>
+        </div>
+        <p class="hint">เปิดหน้าตารางงานในโหมดผู้ดูแลเลย (ไม่ต้องใส่รหัสซ้ำ) แตะช่องเพื่อแก้ชื่อ · ปุ่ม 🪄 จัดตารางอัตโนมัติ อยู่เหนือตาราง</p>
+        <div class="row"><a class="btn line hidden" id="shSheet" target="_blank" rel="noopener">📗 เปิดชีตตาราง (แก้เงื่อนไข / ตั้งค่า)</a></div>
+      </div>
+    </details>
+
+    <!-- ระบบคิว -->
+    <details class="sec">
+      <summary><span class="ic" style="background:#DDF7EE">🎫</span><span class="t"><b>ระบบคิว</b><small>ข้อความเสียงประกาศ · ทดสอบเสียง</small></span><i>›</i></summary>
+      <div class="body" id="qBody"><div class="wait">กำลังโหลด…</div></div>
+    </details>
+
+    <p class="hint" style="text-align:center">คลัง X-ray และ Daily QA ยังไม่มีการตั้งค่าสำหรับผู้ดูแล</p>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function api(fn, ...a){ return new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a)); }
+function toast(m, ms){ const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms || 2400); }
+const msg = e => String((e && e.message) || e).replace(/^Error:\s*/, '');
+const STATIC = /github\.io$/.test(location.hostname) || location.protocol === 'file:';
+const BASE = "./";
+const pageUrl = (key, q) => STATIC ? './' + key + '.html' + (q ? '?' + q : '') : BASE + '?page=' + key + (q ? '&' + q : '');
+
+/* ---------- รหัสผู้ดูแล (จำไว้ในแท็บนี้จนกว่าจะปิด) ---------- */
+let A = null, pin = '';
+try { A = JSON.parse(sessionStorage.getItem('qadm') || 'null'); } catch(e) {}
+const dots = () => [...$('dots').children].forEach((x, i) => x.classList.toggle('on', i < pin.length));
+$('pad').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) key(b.dataset.k); });
+document.addEventListener('keydown', e => { if ($('lock').classList.contains('hidden')) return; if (/^[0-9]$/.test(e.key)) key(e.key); else if (e.key === 'Backspace') key('del'); });
+function key(k){
+  if ($('pad').classList.contains('busy')) return;
+  pin = k === 'del' ? pin.slice(0, -1) : (pin.length < 4 ? pin + k : pin); $('pinE').textContent = ''; dots();
+  if (pin.length === 4) check({ id: '', p: pin });
+}
+function check(a){
+  $('pad').classList.add('busy'); $('pinE').style.color = 'var(--mute)'; $('pinE').textContent = 'กำลังตรวจสอบ…';
+  api('login', a).then(r => {
+    if (!r.admin) throw new Error('รหัสนี้ไม่ใช่รหัสผู้ดูแลระบบ');
+    A = a; try { sessionStorage.setItem('qadm', JSON.stringify(a)); } catch(e) {}
+    start();
+  }).catch(e => {
+    A = null; try { sessionStorage.removeItem('qadm'); } catch(x) {}
+    pin = ''; dots(); $('pinE').style.color = ''; $('pinE').textContent = msg(e);
+    $('dots').classList.remove('bad'); void $('dots').offsetWidth; $('dots').classList.add('bad');
+  }).finally(() => $('pad').classList.remove('busy'));
+}
+function logout(){ A = null; pin = ''; try { sessionStorage.removeItem('qadm'); } catch(e) {} location.reload(); }
+
+/* ---------- เริ่ม: โหลดทุกส่วนพร้อมกัน ---------- */
+let S = null, V = null;
+function start(){
+  $('lock').classList.add('hidden'); $('app').classList.remove('hidden'); $('outBtn').classList.remove('hidden');
+  const now = new Date(); $('shYm').value = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  try { if (localStorage.getItem('sh_grp') === 'asst') $('shG').value = 'asst'; } catch(e) {}
+  api('getData').then(d => { S = JSON.parse(d); S.cfg = S.cfg || {}; drawLeave(); drawPeople(); })
+    .catch(e => { $('lvBody').innerHTML = $('ppBody').innerHTML = '<div class="wait">โหลดไม่สำเร็จ: ' + esc(msg(e)) + '</div>'; });
+  api('queueAdminVoice', A, null).then(v => { V = v; drawQueue(); })
+    .catch(e => { $('qBody').innerHTML = '<div class="wait">โหลดไม่สำเร็จ: ' + esc(msg(e)) + '</div>'; });
+  api('shiftAdmin', A.p).then(url => { $('shSheet').href = url; $('shSheet').classList.remove('hidden'); }).catch(() => {});
+}
+
+/* ---------- ใบลา ---------- */
+const PDFS = [['vac','1. ใบลาพักผ่อน'],['sick','2. ใบลาป่วย/กิจ/คลอด/ช่วยภรรยาคลอด'],['abroad','3. ใบลาไปต่างประเทศ'],['ord','4. ใบลาอุปสมบท'],['cancel','5. ใบยกเลิกวันลา']];
+const HEADS = [['ชื่อหัวหน้างาน','ตำแหน่ง'],['ชื่อหัวหน้ากลุ่มงาน','ตำแหน่ง'],['ผู้รักษาการแทนหัวหน้างาน','ตำแหน่ง'],['ผู้รักษาการแทนหัวหน้ากลุ่มงาน','ตำแหน่ง']];
+const FIX = ['01-01','04-06','04-13','04-14','04-15','05-01','05-04','06-03','07-28','08-12','10-13','10-23','12-05','12-10','12-31'];
+const TH_M = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const thD = k => { const p = k.split('-').map(Number); return p[2] + ' ' + TH_M[p[1] - 1] + ' ' + (p[0] + 543); };
+let HOL = [];
+function drawLeave(){
+  const c = S.cfg.c || [], pdf = Object.assign({ ox: 0, oy: 0, sn: 1 }, S.cfg.pdf || {});
+  HOL = String(S.cfg.hol || '').split(/\s+/).filter(Boolean);
+  $('lvBody').innerHTML =
+    '<h3>หัวหน้างาน / หัวหน้ากลุ่มงานรังสีวิทยา</h3><div class="g2">' +
+      HEADS.map((h, i) => '<div><label>' + h[0] + '</label><input id="c' + (i*2+1) + '" value="' + esc(c[i*2]) + '"></div><div><label>' + h[1] + '</label><input id="c' + (i*2+2) + '" value="' + esc(c[i*2+1]) + '"></div>').join('') +
+    '</div>' +
+    '<h3>📄 ไฟล์ PDF แบบฟอร์มใบลาต้นฉบับ</h3>' +
+      PDFS.map(([k, t]) => '<label>' + t + ' (Drive File ID)</label><input id="pdf_' + k + '" value="' + esc(pdf[k]) + '"><input type="file" accept="application/pdf" onchange="upPdf(\'' + k + '\',this)">').join('') +
+    '<label>เลื่อนตำแหน่งข้อความทั้งหมด (X, Y)</label><div class="g2"><input id="off_x" type="number" step="0.5" value="' + esc(pdf.ox || 0) + '"><input id="off_y" type="number" step="0.5" value="' + esc(pdf.oy || 0) + '"></div>' +
+    '<label style="color:var(--ink)"><input type="checkbox" id="pdf_sn"' + ((pdf.sn === 0 || pdf.sn === '0' || pdf.sn === false) ? '' : ' checked') + '>พิมพ์ชื่อผู้ลงนามลงบนบรรทัด (ลงชื่อ) — ปิดไว้ถ้าจะเซ็นมือ</label>' +
+    '<h3>🎌 วันหยุด</h3><p class="hint" style="margin:0">วันหยุดประจำปีมีให้อยู่แล้ว เพิ่มเฉพาะวันหยุดพิเศษ หรือยกเลิกวันหยุดประจำปีบางวัน</p>' +
+    '<div class="g2"><div><label>เลือกวันที่</label><input type="date" id="holD"></div><div style="display:flex;align-items:flex-end;gap:6px"><button class="btn ghost s" style="flex:1;min-height:44px" onclick="holAdd(false)">＋ เพิ่มวันหยุด</button><button class="btn line s" style="flex:1;min-height:44px" onclick="holAdd(true)">ไม่หยุดวันนี้</button></div></div>' +
+    '<div class="chips" id="holList"></div>' +
+    '<button class="btn main" id="lvSave" onclick="saveLeave()">💾 บันทึกการตั้งค่าใบลา</button>';
+  drawHol();
+}
+function drawHol(){
+  const list = HOL.slice().sort((a, b) => a.replace('-', '') < b.replace('-', '') ? -1 : 1);
+  $('holList').innerHTML = list.length ? list.map(t => t[0] === '-'
+      ? '<span class="chip x">ไม่หยุด ' + esc(thD(t.slice(1))) + '<button onclick="holDel(\'' + esc(t) + '\')">×</button></span>'
+      : '<span class="chip">🎌 ' + esc(thD(t)) + '<button onclick="holDel(\'' + esc(t) + '\')">×</button></span>').join('')
+    : '<span class="hint" style="margin:0">ยังไม่มีวันหยุดพิเศษ</span>';
+}
+function holAdd(off){
+  const k = $('holD').value; if (!k) return toast('เลือกวันที่ก่อน');
+  HOL = HOL.filter(x => x !== k && x !== '-' + k);
+  if (off) { if (!FIX.includes(k.slice(5))) return toast('วันนี้ไม่ใช่วันหยุดประจำปีอยู่แล้ว'); HOL.push('-' + k); }
+  else { if (FIX.includes(k.slice(5))) return toast('วันนี้เป็นวันหยุดประจำปีอยู่แล้ว'); HOL.push(k); }
+  drawHol(); toast('อย่าลืมกด "บันทึกการตั้งค่าใบลา"');
+}
+function holDel(t){ HOL = HOL.filter(x => x !== t); drawHol(); }
+function upPdf(k, input){
+  const f = input.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { toast('กำลังอัปโหลด…', 8000);
+    api('uploadPdfTemplate', A, k, r.result.split(',')[1], f.name).then(id => { $('pdf_' + k).value = id; toast('อัปโหลดแล้ว ✓ กด "บันทึก" ด้วย'); })
+      .catch(e => alert(msg(e))); };
+  r.readAsDataURL(f);
+}
+function saveLeave(){
+  const b = $('lvSave'); b.disabled = true; b.textContent = '⏳ กำลังบันทึก…';
+  const cfg = Object.assign({}, S.cfg, {
+    c: [1,2,3,4,5,6,7,8].map(i => $('c' + i).value),
+    hol: HOL.join('\n'),
+    pdf: Object.assign({}, S.cfg.pdf || {}, { vac: $('pdf_vac').value.trim(), sick: $('pdf_sick').value.trim(), abroad: $('pdf_abroad').value.trim(),
+      ord: $('pdf_ord').value.trim(), cancel: $('pdf_cancel').value.trim(), ox: Number($('off_x').value) || 0, oy: Number($('off_y').value) || 0, sn: $('pdf_sn').checked ? 1 : 0 })
+  });
+  api('saveConfig', A, cfg).then(() => { S.cfg = cfg; try { localStorage.removeItem('lv_data'); } catch(e) {} toast('บันทึกการตั้งค่าใบลาแล้ว ✓'); })
+    .catch(e => alert(msg(e))).finally(() => { b.disabled = false; b.textContent = '💾 บันทึกการตั้งค่าใบลา'; });
+}
+
+/* ---------- บุคลากร ---------- */
+const TYPES = ['ข้าราชการ','พนักงานราชการ','ลูกจ้างประจำ','พนักงานกระทรวงสาธารณสุข','ลูกจ้างชั่วคราว'];
+let editId = null;
+function drawPeople(){
+  $('ppBody').innerHTML =
+    '<h3 id="pfT">➕ เพิ่มบุคลากร</h3><div class="g2">' +
+      '<div><label>รหัสพนักงาน (ID)</label><input id="pid"></div><div><label>ชื่อ-สกุล</label><input id="pn"></div>' +
+      '<div><label>ตำแหน่ง</label><input id="pp"></div><div><label>กลุ่มงาน/ฝ่าย</label><input id="pd" value="กลุ่มงานรังสีวิทยา"></div>' +
+      '<div><label>ประเภทบุคลากร</label><select id="pt">' + TYPES.map(t => '<option>' + t + '</option>').join('') + '</select></div>' +
+      '<div><label>วันลาพักผ่อนสะสม</label><input id="pc" type="number" value="0"></div>' +
+      '<div><label>เบอร์ติดต่อ / ที่อยู่ระหว่างลา</label><input id="pk"></div>' +
+    '</div><div class="row"><button class="btn main" style="margin:0;flex:2" id="pSave" onclick="savePerson()">💾 บันทึก</button><button class="btn line" onclick="clearP()">ล้างฟอร์ม</button></div>' +
+    '<h3>รายชื่อ (<span id="pCount"></span>)</h3><div id="pList"></div>';
+  listP();
+}
+function listP(){
+  const ps = (S.people || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'th'));
+  $('pCount').textContent = ps.length;
+  $('pList').innerHTML = ps.map(p => '<div class="pl"><div><b>' + esc(p.name) + '</b><small>' + esc(p.pos || '') + ' · ' + esc(p.type || '') + ' · ID ' + esc(p.id) + '</small></div>' +
+    '<button class="btn ghost s" onclick="editP(\'' + esc(p.id) + '\')">แก้ไข</button><button class="btn del s" onclick="delP(\'' + esc(p.id) + '\',this)">ลบ</button></div>').join('') || '<div class="wait">ยังไม่มีรายชื่อ</div>';
+}
+function editP(id){
+  const p = S.people.find(x => String(x.id) === String(id)); if (!p) return;
+  editId = p.id; $('pfT').textContent = '✏️ แก้ไข: ' + p.name;
+  $('pid').value = p.id; $('pid').readOnly = true; $('pn').value = p.name; $('pp').value = p.pos || ''; $('pd').value = p.dept || '';
+  $('pt').value = p.type || TYPES[0]; $('pc').value = p.carry || 0; $('pk').value = p.contact || '';
+  $('pfT').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function clearP(){ editId = null; $('pfT').textContent = '➕ เพิ่มบุคลากร'; ['pid','pn','pp','pk'].forEach(k => $(k).value = ''); $('pid').readOnly = false; $('pd').value = 'กลุ่มงานรังสีวิทยา'; $('pt').value = TYPES[0]; $('pc').value = 0; }
+function savePerson(){
+  const id = $('pid').value.trim(), n = $('pn').value.trim();
+  if (!id || !n) return toast('กรอกรหัสพนักงานและชื่อก่อน');
+  const old = S.people.find(x => String(x.id) === id) || {};
+  const p = { id, name: n, pos: $('pp').value, dept: $('pd').value, type: $('pt').value, carry: +$('pc').value || 0, contact: $('pk').value, sub: old.sub || '' };
+  const b = $('pSave'); b.disabled = true;
+  api('savePerson', A, Object.assign({ newPin: '' }, p)).then(() => {
+    const i = S.people.findIndex(x => String(x.id) === id); i < 0 ? S.people.push(p) : Object.assign(S.people[i], p);
+    try { localStorage.removeItem('lv_data'); } catch(e) {}
+    clearP(); listP(); toast('บันทึกแล้ว ✓');
+  }).catch(e => alert(msg(e))).finally(() => b.disabled = false);
+}
+function delP(id, b){
+  if (b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'ยืนยันลบ?'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'ลบ'; }, 3500); return; }
+  b.disabled = true;
+  api('deletePerson', A, id).then(() => { S.people = S.people.filter(x => String(x.id) !== String(id)); try { localStorage.removeItem('lv_data'); } catch(e) {} listP(); toast('ลบรายชื่อแล้ว'); })
+    .catch(e => { alert(msg(e)); b.disabled = false; });
+}
+
+/* ---------- ตารางงาน ---------- */
+function openShift(){
+  try { localStorage.setItem('sh_grp', $('shG').value); } catch(e) {}
+  location.href = pageUrl('shift', 'edit=1&ym=' + encodeURIComponent($('shYm').value) + '&g=' + $('shG').value);
+}
+
+/* ---------- ระบบคิว: เสียงประกาศ ---------- */
+function drawQueue(){
+  $('qBody').innerHTML =
+    '<label>ตอนเรียกเข้าห้องตรวจ</label><input id="vCall" value="' + esc(V.call) + '">' +
+    '<label>ตอนเรียกรับเอกสาร</label><input id="vDoc" value="' + esc(V.doc) + '">' +
+    '<div class="g2"><div><label>ประกาศซ้ำ (รอบ)</label><select id="vRep">' + [1,2,3].map(n => '<option' + (n == V.repeat ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></div>' +
+    '<div><label>ความเร็ว <b id="vRateTxt">' + esc(V.rate) + '</b></label><input type="range" id="vRate" min="0.6" max="1.2" step="0.05" value="' + esc(V.rate) + '" oninput="$(\'vRateTxt\').textContent=this.value" style="padding:0;border:0;background:none"></div></div>' +
+    '<h3>คำอ่านชื่อห้อง</h3><div class="say">' + (V.say || []).map((r, i) => '<div><label>' + esc(r.id) + '</label><input id="vSay' + i + '" value="' + esc(r.say) + '"></div>').join('') + '</div>' +
+    '<p class="hint">ใช้ <b>{คิว}</b> แทนเลขคิว และ <b>{ห้อง}</b> แทนคำอ่านชื่อห้อง</p>' +
+    '<div class="row"><button class="btn line" onclick="testVoice(0)">▶ ทดสอบ: เรียกเข้าห้อง</button><button class="btn line" onclick="testVoice(1)">▶ ทดสอบ: รับเอกสาร</button></div>' +
+    '<button class="btn main" id="qSave" onclick="saveQueue()">💾 บันทึก (ใช้กับจอทีวีทุกเครื่อง)</button>';
+}
+const voiceBox = () => ({ call: $('vCall').value, doc: $('vDoc').value, repeat: +$('vRep').value, rate: +$('vRate').value,
+  say: (V.say || []).map((r, i) => ({ id: r.id, say: $('vSay' + i).value })) });
+function saveQueue(){
+  const b = $('qSave'); b.disabled = true;
+  api('queueAdminVoice', A, voiceBox()).then(v => { V = v; try { localStorage.removeItem('q_init'); } catch(e) {} toast('บันทึกเสียงประกาศแล้ว ✓'); })
+    .catch(e => alert(msg(e))).finally(() => b.disabled = false);
+}
+// เสียงทดสอบ: ใช้เสียงไทยในเครื่องก่อน ถ้าไม่มีใช้เสียงจากเซิร์ฟเวอร์
+const thaiVoice = () => { try { return speechSynthesis.getVoices().filter(v => /^th/i.test(v.lang))[0] || null; } catch(e) { return null; } };
+function waitVoices(){ return new Promise(r => { try { if (speechSynthesis.getVoices().length) return r(); speechSynthesis.onvoiceschanged = () => r(); setTimeout(r, 1200); } catch(e) { r(); } }); }
+let au = null;
+async function say1(text, rate){
+  await waitVoices(); const v = thaiVoice();
+  if (v) return new Promise(r => { const u = new SpeechSynthesisUtterance(text); u.lang = 'th-TH'; u.voice = v; u.rate = rate; u.onend = u.onerror = () => r(); speechSynthesis.cancel(); speechSynthesis.speak(u); setTimeout(r, 9000); });
+  let b64 = ''; try { b64 = await api('queueTts', String(text).slice(0, 190)); } catch(e) {}
+  if (!b64) return toast('เล่นเสียงไม่ได้');
+  return new Promise(r => { au = au || new Audio(); au.src = 'data:audio/mpeg;base64,' + b64; au.playbackRate = Math.min(1.5, Math.max(.6, rate / .9 || 1)); au.onended = au.onerror = () => r(); const p = au.play(); if (p && p.catch) p.catch(() => r()); setTimeout(r, 15000); });
+}
+async function testVoice(doc){
+  try { au = au || new Audio(); speechSynthesis && speechSynthesis.getVoices(); } catch(e) {}
+  const v = voiceBox(), rooms = v.say, last = rooms[rooms.length - 1] || { id: 'ช่อง 8', say: 'ช่องแปด' }, room = rooms[1] || rooms[0] || { say: 'ห้องสอง' };
+  const txt = String(doc ? v.doc : v.call).split('{คิว}').join('เอ 12').split('{ห้อง}').join(doc ? last.say : room.say);
+  toast(thaiVoice() ? '🔊 เสียงไทยในเครื่อง' : '🔊 เสียงจากอินเทอร์เน็ต');
+  for (let i = 0; i < (v.repeat || 1); i++) { if (i) await new Promise(r => setTimeout(r, 500)); await say1(txt, v.rate || .9); }
+}
+
+if (A && A.p) { pin = A.p; dots(); check(A); }
+</script>
+</body>
+</html>

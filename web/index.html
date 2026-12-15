@@ -203,6 +203,18 @@ details.fold input,details.fold select{background:#fff}
       </a>
       
     </div>
+    
+    <div class="hx-cap" style="margin-top:18px">ผู้ดูแลระบบ</div>
+    <div class="hx-list">
+      
+      <a class="hx-it hx-mint" href="./admin.html" target="_top" data-act="0">
+        <span class="hx-ic">⚙️</span>
+        <span class="hx-tx"><b>Admin</b><small>ตั้งค่าทุกระบบ · ใช้รหัสผู้ดูแล</small></span>
+        
+      </a>
+      
+    </div>
+    
   </div>
   <div class="hx-ft">รพ.ระยอง · กลุ่มงานรังสีวิทยา</div>
 </aside>
@@ -245,7 +257,6 @@ details.fold input,details.fold select{background:#fff}
 <div class="pop" id="pop">
   <div class="pop-hd"><b id="us">ยังไม่ได้เข้าสู่ระบบ</b><span id="usSub">ดูปฏิทินได้ · เข้าสู่ระบบเพื่อบันทึกใบลา</span></div>
   <button data-v="ppl" id="nav-ppl">👤 ข้อมูลส่วนตัว</button>
-  <button data-v="set" id="nav-set">🛠️ ตั้งค่าผู้ดูแลระบบ</button>
   <button id="topLogin">🔐 เข้าสู่ระบบ</button>
 </div>
 
@@ -369,37 +380,6 @@ details.fold input,details.fold select{background:#fff}
   <div class="card" id="plist"></div>
 </section>
 
-<section class="v" id="v-set">
-  <button class="back" data-home>‹ กลับไปปฏิทิน</button>
-  <div class="card">
-    <b>🛠️ ตั้งค่าผู้ดูแลระบบ</b>
-    <p style="color:var(--mu);margin:6px 0 0;font-size:13px">รวมทุกอย่างของผู้ดูแลไว้ที่นี่ · ตั้ง/ยกเลิกวันหยุด: แตะวันที่ในปฏิทินแล้วกดปุ่ม 🎌</p>
-    <button class="btn s" id="setPpl">👥 จัดการบุคลากร (เพิ่ม / แก้ไข / ลบ)</button>
-  </div>
-  <div class="card">
-    <b>📄 ตั้งค่าไฟล์ PDF แบบฟอร์มใบลาต้นฉบับ</b>
-    <div class="g2">
-      <div><label>1. ใบลาพักผ่อน (Drive File ID)</label><input id="pdf_vac"><input type="file" accept="application/pdf" onchange="uploadPdf('vac',this)" style="margin-top:4px;font-size:12px"></div>
-      <div><label>2. ใบลาป่วย/กิจ/คลอด/ช่วยภรรยาคลอด (Drive File ID)</label><input id="pdf_sick"><input type="file" accept="application/pdf" onchange="uploadPdf('sick',this)" style="margin-top:4px;font-size:12px"></div>
-      <div><label>3. ใบลาไปต่างประเทศ (Drive File ID)</label><input id="pdf_abroad"><input type="file" accept="application/pdf" onchange="uploadPdf('abroad',this)" style="margin-top:4px;font-size:12px"></div>
-      <div><label>4. ใบลาอุปสมบท (Drive File ID)</label><input id="pdf_ord"><input type="file" accept="application/pdf" onchange="uploadPdf('ord',this)" style="margin-top:4px;font-size:12px"></div>
-      <div><label>5. ใบยกเลิกวันลา (Drive File ID)</label><input id="pdf_cancel"><input type="file" accept="application/pdf" onchange="uploadPdf('cancel',this)" style="margin-top:4px;font-size:12px"></div>
-      <div><label>เลื่อนตำแหน่งข้อความทั้งหมด (X, Y)</label><div class="g2"><input id="off_x" type="number" step="0.5" value="0"><input id="off_y" type="number" step="0.5" value="0"></div></div>
-    </div>
-    <label style="margin-top:12px"><input type="checkbox" id="pdf_sn" checked>พิมพ์ชื่อผู้ลงนาม (หัวหน้างาน/หัวหน้ากลุ่มงาน) ลงบนบรรทัด (ลงชื่อ) — ปิดไว้ถ้าต้องการเซ็นด้วยมือ</label>
-  </div>
-  <div class="card">
-    <b>หัวหน้างาน / หัวหน้ากลุ่มงานรังสีวิทยา</b>
-    <div class="g2">
-      <div><label>ชื่อหัวหน้างาน</label><input id="c1"></div><div><label>ตำแหน่ง</label><input id="c2"></div>
-      <div><label>ชื่อหัวหน้ากลุ่มงาน</label><input id="c3"></div><div><label>ตำแหน่ง</label><input id="c4"></div>
-      <div><label>ผู้รักษาการแทนหัวหน้างาน</label><input id="c5"></div><div><label>ตำแหน่ง</label><input id="c6"></div>
-      <div><label>ผู้รักษาการแทนหัวหน้ากลุ่มงาน</label><input id="c7"></div><div><label>ตำแหน่ง</label><input id="c8"></div>
-    </div>
-    <textarea id="hol" style="display:none"></textarea>
-    <button class="btn" id="cs">💾 บันทึกการตั้งค่าทั้งหมด</button>
-  </div>
-</section>
 </main>
 <div id="toast"></div>
 
@@ -435,17 +415,16 @@ const effType=l=>l.type==='abroad'?(parseEx(l.ex).lk||'vac'):l.type;
 // ซิงค์ข้อมูลเบื้องหลัง (ไม่รบกวนหน้าจอ และไม่ดึงซ้ำถี่เกินไป)
 function sync(force){
   if(pend>0||(!force&&Date.now()-lastSync<60000))return;
-  api('getData').then(d=>{if(pend>0)return;const n=JSON.parse(d);S.leaves=normalizeLeaves(n.leaves);S.people=n.people;lastSync=Date.now();cal();plist()}).catch(()=>{})
+  api('getData').then(d=>{if(pend>0)return;try{localStorage.setItem('lv_data',d)}catch(e){}const n=JSON.parse(d);S.leaves=normalizeLeaves(n.leaves);S.people=n.people;lastSync=Date.now();cal();plist()}).catch(()=>{})
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 
 const pop=o=>{$('pop').classList.toggle('on',!!o);$('popBg').classList.toggle('on',!!o)};
 $('gearBtn').onclick=()=>pop(!$('pop').classList.contains('on'));$('popBg').onclick=()=>pop(0);
 document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>switchView('home'));
-function switchView(v){if(v==='set'&&!(U&&U.admin)){toast('หน้านี้ต้องใช้รหัสผู้ดูแลระบบ');return}pop(0);document.querySelectorAll('.v').forEach(el=>el.classList.toggle('on',el.id==='v-'+v));if(v==='home'){cal();sync()}tg(0);scrollTo(0,0)}
-document.querySelectorAll('#pop button[data-v]').forEach(b=>b.onclick=()=>{pop(0);const v=b.dataset.v;if(v==='ppl'&&!U){tg(0);return askLogin('ppl')}if(v==='set'&&(!U||!U.admin)){tg(0);return askLogin('set')}switchView(v)});
+function switchView(v){pop(0);document.querySelectorAll('.v').forEach(el=>el.classList.toggle('on',el.id==='v-'+v));if(v==='home'){cal();sync()}tg(0);scrollTo(0,0)}
+document.querySelectorAll('#pop button[data-v]').forEach(b=>b.onclick=()=>{pop(0);const v=b.dataset.v;if(v==='ppl'&&!U){tg(0);return askLogin('ppl')}switchView(v)});
 // เมนูขีด 3 ขีด = เมนูรวมของทุกระบบ (อยู่ในไฟล์ Nav.html)
-$('setPpl').onclick=()=>switchView('ppl');
 const tg=o=>{if(window.hxOpen)o?hxOpen():hxClose()};$('hb').onclick=()=>tg(1);
 
 // ข้อมูลเพิ่มเติมของใบลาต่างประเทศ / อุปสมบท (เก็บในคอลัมน์ ex ของชีต Leaves)
@@ -494,15 +473,13 @@ function cal(){
 $('cal').onclick=e=>{const d=e.target.closest('.day');if(!d)return;sel=d.dataset.d;const o=$('cal').querySelector('.day.sel');if(o)o.classList.remove('sel');d.classList.add('sel');list()};
 function list(){
   const ls=S.leaves.filter(l=>on(l,sel));
-  $('dl').innerHTML=`<b>${th(sel)}</b> <span class="big">${ls.length}</span> คนลา`+(U&&U.admin?`<button class="btn s" id="th" style="float:right;margin:0;padding:6px 12px;font-size:13px">${hols().has(sel)?'❌ ยกเลิกวันหยุด':'🎌 ตั้งเป็นวันหยุด'}</button>`:'')+(ls.length?'':'<p style="color:var(--mu);margin:8px 0 0">ไม่มีผู้ลาในวันนี้</p>')+ls.map(renderLeaveRow).join('');
+  $('dl').innerHTML=`<b>${th(sel)}</b> <span class="big">${ls.length}</span> คนลา`+(ls.length?'':'<p style="color:var(--mu);margin:8px 0 0">ไม่มีผู้ลาในวันนี้</p>')+ls.map(renderLeaveRow).join('');
   bindLeaveRowActions($('dl'));
 }
 $('btnMakeCancelForm').onclick=()=>{$('delChoiceModal').style.display='none';if(targetDelLeave)openLeaveModal(targetDelLeave,'cancel')};
 // ลบแบบทันที (อัปเดตหน้าจอก่อน แล้วค่อยส่งไปเซิร์ฟเวอร์ ถ้าพลาดจะย้อนกลับ)
 $('btnHardDelete').onclick=()=>{$('delChoiceModal').style.display='none';if(!targetDelLeave)return;const id=targetDelLeave.id,prev=S.leaves;S.leaves=prev.filter(l=>l.id!==id);cal();toast('กำลังลบ...');pend++;let ok=false;api('deleteLeave',A(),id).then(()=>{ok=true;toast('ลบเรียบร้อย ✓')}).catch(e=>{S.leaves=prev;cal();alert(e.message||e)}).finally(()=>{pend--;if(!ok)sync(true)})};
 $('pm').onclick=()=>{cm.setMonth(cm.getMonth()-1);cal()};$('nm').onclick=()=>{cm.setMonth(cm.getMonth()+1);cal()};
-function togHol(){const k=sel,h=hols().has(k),t=(S.cfg.hol||'').split(/\s+/).filter(x=>x&&x!==k&&x!=='-'+k),fix=FIX.includes(k.slice(5)),old=S.cfg.hol;if(!h){if(!fix)t.push(k)}else if(fix)t.push('-'+k);S.cfg.hol=t.join('\n');cal();api('saveConfig',A(),S.cfg).then(()=>{$('hol').value=S.cfg.hol;toast('บันทึกวันหยุดแล้ว ✓')}).catch(e=>{S.cfg.hol=old;cal();alert(e.message||e)})}
-$('dl').addEventListener('click',e=>{if(e.target.id==='th')togHol()});
 
 const fy=s=>{const d=pd(s);return d.getFullYear()+(d.getMonth()>=9?1:0)};
 function used(p,type,s,before){return S.leaves.filter(l=>!l.cancelled&&l.id!==editingLeaveId&&l.name===p&&effType(l)===type&&l.type!=='ord'&&fy(l.s)===fy(s)&&(!before||l.s<before)).reduce((a,l)=>a+(+l.days||0),0)}
@@ -780,9 +757,6 @@ $('lcn').onclick=()=>{nxt='';$('lg').style.display='none'};
 const handleAuthBtn=()=>{tg(0);pop(0);if(U){U=null;applyU();$('leaveModal').style.display='none';switchView('home')}else askLogin('')};
 $('topLogin').onclick=handleAuthBtn;
 
-function uploadPdf(key,input){const file=input.files[0];if(!file)return;const r=new FileReader();r.onload=()=>{toast('กำลังอัปโหลด...');api('uploadPdfTemplate',A(),key,r.result.split(',')[1],file.name).then(id=>{$('pdf_'+key).value=id;alert('อัปโหลดไฟล์ PDF สำเร็จ! อย่าลืมกด "บันทึกการตั้งค่าทั้งหมด"')}).catch(e=>alert(e.message||e))};r.readAsDataURL(file)}
-function fillCfg(){['c1','c2','c3','c4','c5','c6','c7','c8'].forEach((k,i)=>$(k).value=(S.cfg.c&&S.cfg.c[i])||'');$('hol').value=S.cfg.hol||'';const pdf=Object.assign({},DEF_PDF,S.cfg.pdf||{});['vac','sick','abroad','ord','cancel'].forEach(k=>$('pdf_'+k).value=pdf[k]||'');$('off_x').value=pdf.ox||0;$('off_y').value=pdf.oy||0;$('pdf_sn').checked=!(pdf.sn===0||pdf.sn==='0'||pdf.sn===false)}
-$('cs').onclick=()=>{const b=$('cs');S.cfg.c=['c1','c2','c3','c4','c5','c6','c7','c8'].map(k=>$(k).value);S.cfg.hol=$('hol').value;S.cfg.pdf={vac:$('pdf_vac').value.trim(),sick:$('pdf_sick').value.trim(),abroad:$('pdf_abroad').value.trim(),ord:$('pdf_ord').value.trim(),cancel:$('pdf_cancel').value.trim(),ox:Number($('off_x').value)||0,oy:Number($('off_y').value)||0,sn:$('pdf_sn').checked?1:0};b.disabled=true;api('saveConfig',A(),S.cfg).then(()=>toast('บันทึกการตั้งค่าทั้งหมดแล้ว ✓')).catch(e=>alert(e.message||e)).finally(()=>{b.disabled=false})};
 
 // วาดปฏิทินเปล่าก่อนทันที หน้าจะไม่ขาวค้าง แล้วค่อยโหลดข้อมูลจริง
 $('dt').value=iso(new Date());
@@ -790,13 +764,18 @@ setEx({});
 applyU();
 cal();
 
-api('getData').then(d=>{
+// เปิดเร็ว: แสดงข้อมูลชุดล่าสุดที่จำไว้ในเครื่องทันที แล้วค่อยอัปเดตจากเซิร์ฟเวอร์
+function putData(d){
   S=JSON.parse(d);
   S.leaves=normalizeLeaves(S.leaves);
   S.cfg=Object.assign({c:['','','','','','','',''],hol:''},S.cfg);
   S.cfg.pdf=Object.assign({},DEF_PDF,S.cfg.pdf||{});
-  lastSync=Date.now();
-  fillCfg();applyU();cal();
+  applyU();cal();
+}
+try{const m=localStorage.getItem('lv_data');if(m)putData(m)}catch(e){}
+api('getData').then(d=>{
+  putData(d);lastSync=Date.now();
+  try{localStorage.setItem('lv_data',d)}catch(e){}
   if($('statusBanner'))$('statusBanner').remove();
 }).catch(err=>{
   if($('statusBanner'))$('statusBanner').innerHTML='⚠️ โหลดข้อมูลไม่สำเร็จ: '+(err.message||err)+' <button class="btn s" style="margin:0 0 0 6px;padding:4px 10px" onclick="location.reload()">ลองใหม่</button>';

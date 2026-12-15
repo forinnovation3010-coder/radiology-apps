@@ -251,6 +251,18 @@
       </a>
       
     </div>
+    
+    <div class="hx-cap" style="margin-top:18px">ผู้ดูแลระบบ</div>
+    <div class="hx-list">
+      
+      <a class="hx-it hx-mint" href="./admin.html" target="_top" data-act="0">
+        <span class="hx-ic">⚙️</span>
+        <span class="hx-tx"><b>Admin</b><small>ตั้งค่าทุกระบบ · ใช้รหัสผู้ดูแล</small></span>
+        
+      </a>
+      
+    </div>
+    
   </div>
   <div class="hx-ft">รพ.ระยอง · กลุ่มงานรังสีวิทยา</div>
 </aside>
@@ -296,7 +308,6 @@
   <div class="tabs" id="tabsRow">
     <button id="t-day" class="on" onclick="tab('day')">รายวัน</button>
     <button id="t-grid" onclick="tab('grid')">ตารางงาน</button>
-    <button id="t-set" onclick="tab('set')">⚙️ ตั้งค่า</button>
   </div>
   <div id="loading" class="loading">กำลังโหลด…</div>
 
@@ -316,7 +327,11 @@
   <section id="v-grid" class="hidden">
     <p class="hint" id="gridHint"></p>
     <div id="gridWarn"></div>
-    <div class="adm hidden" id="editBar" style="margin:0 0 8px"><button class="btn ghost" onclick="adminBtn()">✅ เสร็จสิ้นการแก้</button></div>
+  <div class="adm hidden" style="margin:0 0 10px" id="admBox">
+    <button class="btn ghost" id="admBtn" onclick="adminBtn()">✅ เสร็จสิ้นการแก้</button>
+    <button class="btn ghost hidden" id="autoBtn" onclick="openAuto()">🪄 จัดตารางอัตโนมัติ</button>
+    <a id="sheetLink" class="hidden" href="#" target="_blank" rel="noopener">📗 เปิดชีตตาราง</a>
+  </div>
     <div class="tw" id="tw"></div>
     <div class="legend">
       <span style="background:var(--pink-soft);color:var(--bad)">ลา (จากระบบใบลา)</span>
@@ -327,17 +342,6 @@
 
 
 
-  <section id="v-set" class="hidden">
-    <h2>ผู้ดูแลระบบ</h2>
-    <div class="card">
-      <p class="hint" id="setHint" style="margin:0"></p>
-      <div class="adm" id="admBox">
-        <button class="btn ghost" id="admBtn" onclick="adminBtn()">🔧 แก้ตาราง</button>
-        <button class="btn ghost hidden" id="autoBtn" onclick="openAuto()">🪄 จัดตารางอัตโนมัติ</button>
-        <a id="sheetLink" class="hidden" href="#" target="_blank" rel="noopener">📗 เปิดชีตตาราง</a>
-      </div>
-    </div>
-  </section>
 </main>
 
 <div class="sheet hidden" id="sheet">
@@ -533,11 +537,16 @@ function swapCands(d, col, g){
 function load(m){
   $('loading').textContent = 'กำลังโหลด…'; $('loading').classList.remove('hidden');
   ['day','grid'].forEach(v=>$('v-'+v).classList.add('hidden'));
-  api('shiftGetMonth', m||ym).then(setData).catch(e => { $('loading').textContent = 'โหลดไม่สำเร็จ: '+(e.message||e); });
+  m = m || ym; const tk = load._t = (load._t||0) + 1;
+  // เปิดเร็ว: มีข้อมูลเดือนนี้จำไว้ในเครื่อง แสดงก่อนเลย แล้วค่อยอัปเดตจากเซิร์ฟเวอร์
+  let mem = null; try { mem = JSON.parse(store('sh_m') || 'null'); } catch(e) {}
+  if (mem && mem.ym === m) { try { setData(mem.s); } catch(e) {} }
+  api('shiftGetMonth', m).then(s => { if (tk === load._t) setData(s); }).catch(e => { if (!mem || mem.ym !== m) $('loading').textContent = 'โหลดไม่สำเร็จ: '+(e.message||e); });
 }
 function setData(s){
   const keep = P1 && !P2 ? P1 : null, keepQ = Q1 && !Q2 ? Q1 : null;
   D = JSON.parse(s); applyCfg(D.cfg); ym = D.ym; P1 = P2 = Q1 = Q2 = null;
+  if (ym === todayKey.slice(0,7)) store('sh_m', JSON.stringify({ ym, s }));
   if (keep && D.groups[grp].grid[keep.day-1][keep.col] === keep.name) P1 = keep;
   if (keepQ && dutyOf(keepQ.day)[keepQ.role] === keepQ.name) Q1 = keepQ; renderDay._s = 0;
   if (day > D.days) day = D.days;
@@ -552,13 +561,12 @@ function setGrp(g){ P1=P2=Q1=Q2=null; grp = g; store('sh_grp', g); renderGrid._y
 function setMe(n){ store('sh_me', n); render(); }
 function render(){
   if (!D) return;
-  ['tech','asst'].forEach(g=>$('g-'+g).classList.toggle('on', g===grp)); ['day','grid','set'].forEach(x=>$('t-'+x).classList.toggle('on', x===view));
-  ['day','grid','set'].forEach(x=>$('v-'+x).classList.toggle('hidden', x!==view));
-  $('editBar').classList.toggle('hidden', !editMode);
-  $('admBtn').textContent = editMode ? '✅ เสร็จสิ้นการแก้' : '🔧 แก้ตาราง (ใส่รหัสผู้ดูแล)';
+  ['tech','asst'].forEach(g=>$('g-'+g).classList.toggle('on', g===grp)); ['day','grid'].forEach(x=>$('t-'+x).classList.toggle('on', x===view));
+  ['day','grid'].forEach(x=>$('v-'+x).classList.toggle('hidden', x!==view));
+  $('admBox').classList.toggle('hidden', view!=='grid' || !editMode);
+  $('admBtn').textContent = editMode ? '✅ เสร็จสิ้นการแก้' : '🔧 ผู้ดูแล: แก้ตาราง';
   $('sheetLink').classList.toggle('hidden', !editMode); $('autoBtn').classList.toggle('hidden', !editMode);
-  $('setHint').textContent = 'ตารางงาน'+G().label+' · '+$('mTitle').textContent+(editMode ? ' · กำลังอยู่ในโหมดแก้ตาราง (ไปที่แท็บ "ตารางงาน" แล้วแตะช่องเพื่อแก้)' : ' · แก้ตาราง / จัดตารางอัตโนมัติ / เปิดชีต ต้องใช้รหัสผู้ดูแลระบบ');
-  if (view==='day') renderDay(); else if (view==='grid') renderGrid();
+  if (view==='day') renderDay(); else renderGrid();
   renderSheet();
   renderLeaveM();
 }
@@ -943,7 +951,7 @@ function renderLeaveM(){
 /* ---------- ผู้ดูแล ---------- */
 function adminBtn(){
   if (editMode) { editMode = false; render(); return; }
-  askPin('ผู้ดูแล: แก้ตาราง', 'ใส่รหัสผู้ดูแลระบบ 4 หลัก (ไม่ใช่รหัสแก้ไขกลาง)', pin => api('shiftAdmin', pin).then(url => { adminPin = pin; editMode = true; $('sheetLink').href = url; P1=P2=Q1=Q2=null; view = 'grid'; render(); }));
+  askPin('ผู้ดูแล: แก้ตาราง', 'ใส่รหัสผู้ดูแลระบบ 4 หลัก (ไม่ใช่รหัสแก้ไขกลาง)', pin => api('shiftAdmin', pin).then(url => { adminPin = pin; editMode = true; $('sheetLink').href = url; P1=P2=Q1=Q2=null; render(); }));
 }
 function openAuto(){ $('autoT').textContent = 'ตารางงาน'+G().label+' · '+$('mTitle').textContent; $('autoE').textContent = ''; $('autoR').innerHTML = ''; $('autoM').classList.remove('hidden'); }
 function runAuto(overwrite){
@@ -971,6 +979,18 @@ function editSave(){
     .catch(e => { $('editE').textContent = e.message || String(e); }).finally(() => { b.disabled = false; });
 }
 
+// เปิดจากหน้า Admin (เมนู ☰ > Admin): shift.html?edit=1&ym=2026-12 → เข้าโหมดแก้ตารางเลย ไม่ต้องใส่รหัสซ้ำ
+(function(){
+  const q = new URLSearchParams(location.search);
+  if (/^\d{4}-\d{2}$/.test(q.get('ym') || '')) { ym = q.get('ym'); day = ym === todayKey.slice(0,7) ? day : 1; }
+  if (q.get('g') === 'asst' || q.get('g') === 'tech') grp = q.get('g');
+  let a = null; try { a = JSON.parse(sessionStorage.getItem('qadm') || 'null'); } catch(e) {}
+  if (q.get('edit') === '1' && a && a.p) {
+    view = 'grid';
+    api('shiftAdmin', a.p).then(url => { adminPin = a.p; editMode = true; $('sheetLink').href = url; P1=P2=Q1=Q2=null; render(); toast('โหมดผู้ดูแล: แตะช่องเพื่อแก้ชื่อ'); })
+      .catch(e => toast(e.message || String(e)));
+  }
+})();
 load(ym);
 </script>
 </body>
