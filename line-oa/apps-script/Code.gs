@@ -129,7 +129,7 @@ function doPost(e) {
   return lineWebhook_(body);   // Webhook จาก LINE
 }
 
-const LINE_API_FUNCS = ['lineAdminLoad', 'lineAdminSave', 'lineAdminTestPush', 'lineAdminChangePin'];
+const LINE_API_FUNCS = ['lineAdminLoad', 'lineAdminSave', 'lineAdminTestPush', 'lineAdminSendGroups', 'lineAdminChangePin'];
 
 function lineApi_(req) {
   let out;
@@ -626,6 +626,40 @@ function lineAdminTestPush(pin, groupId, text) {
   if (!text) throw new Error('กรุณาพิมพ์ข้อความ');
   lineApiPost_('https://api.line.me/v2/bot/message/push', { to: groupId, messages: lineToMessages_(text) });
   return 'ok';
+}
+
+/** ส่งข้อความ (+รูป) เข้าหลายกลุ่มพร้อมกัน — ส่งได้เฉพาะกลุ่มที่อยู่ในชีต Groups */
+function lineAdminSendGroups(pin, ids, text, images) {
+  lineCheckPin_(pin);
+  text = String(text || '').trim();
+  const msgs = lineToMessages_(text);
+  lineParseImages_(images).forEach(function (u) {
+    msgs.push({ type: 'image', originalContentUrl: u, previewImageUrl: u });
+  });
+  if (!msgs.length) throw new Error('กรุณาพิมพ์ข้อความหรือใส่ลิงก์รูป');
+  if (msgs.length > 5) throw new Error('ส่งได้ครั้งละไม่เกิน 5 ชิ้น (ข้อความ + รูป) ตอนนี้มี ' + msgs.length + ' ชิ้น');
+
+  const sh = lineSs_().getSheetByName(LINE_CFG.SH_GROUPS);
+  const known = {};
+  if (sh && sh.getLastRow() > 1) {
+    sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues().forEach(function (r) {
+      if (r[0]) known[String(r[0])] = String(r[2] || '') || String(r[0]);
+    });
+  }
+  ids = (Array.isArray(ids) ? ids : []).map(String).filter(function (id, i, a) { return known[id] && a.indexOf(id) === i; });
+  if (!ids.length) throw new Error('กรุณาเลือกกลุ่มอย่างน้อย 1 กลุ่ม');
+
+  const sent = [], failed = [];
+  ids.forEach(function (id) {
+    try {
+      lineApiPost_('https://api.line.me/v2/bot/message/push', { to: id, messages: msgs });
+      sent.push(known[id]);
+    } catch (err) {
+      failed.push(known[id] + ' (' + String(err && err.message || err).slice(0, 120) + ')');
+    }
+  });
+  lineWriteLog_(lineGetConfig_(), [[new Date(), 'admin', 'send-groups', 'ok ' + sent.length + ' fail ' + failed.length]]);
+  return { sent: sent, failed: failed };
 }
 
 function lineAdminChangePin(pin, newPin) {

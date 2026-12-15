@@ -92,6 +92,7 @@
   </header>
   <nav id="drawer">
     <a href="#" data-p="rules" class="on">💬 คำตอบตามคำค้น</a>
+    <a href="#" data-p="send">📤 ส่งข้อความเข้ากลุ่ม</a>
     <a href="#" data-p="msgs">👋 ข้อความทักทาย / ค่าเริ่มต้น</a>
     <a href="#" data-p="test">🧪 ทดลองพิมพ์</a>
     <a href="#" data-p="fwd">📨 ส่งต่อข้อความระหว่างกลุ่ม</a>
@@ -166,12 +167,32 @@
         <p class="muted">กลุ่มจะขึ้นที่นี่เองเมื่อมีคนพิมพ์ในกลุ่ม หรือพิมพ์ <b>#groupid</b> ในกลุ่มเพื่อให้บอทตอบ Group ID</p>
         <div id="groups"></div>
       </div>
+    </section>
+
+    <!-- ส่งข้อความเข้ากลุ่ม -->
+    <section id="p-send" class="hidden">
       <div class="card">
-        <h2>📤 ทดลองส่งข้อความเข้ากลุ่ม</h2>
-        <select id="pushGroup"></select>
-        <textarea id="pushText" placeholder="ข้อความทดสอบ" style="margin-top:8px"></textarea>
-        <button id="pushBtn" class="btn" style="width:100%;margin-top:8px">ส่งเข้ากลุ่ม</button>
-        <p class="muted">การ push นับโควตาข้อความของ OA ต่อเดือน (การตอบอัตโนมัติแบบ reply ไม่นับ)</p>
+        <div class="row"><h2 style="margin:0">เลือกกลุ่ม</h2><span class="sp"></span>
+          <button id="sendAll" class="btn ghost" style="min-height:36px;padding:6px 12px">เลือกทั้งหมด</button>
+          <button id="sendNone" class="btn ghost" style="min-height:36px;padding:6px 12px">ไม่เลือก</button></div>
+        <div id="sendGroups" style="margin-top:10px"></div>
+      </div>
+      <div class="card">
+        <label style="margin-top:0">ข้อความ <small>(บรรทัด --- = แยกเป็นหลายข้อความ)</small></label>
+        <textarea id="sendText" placeholder="พิมพ์ข้อความที่จะส่งเข้ากลุ่ม"></textarea>
+        <label>ลิงก์รูป <small>(ไม่บังคับ · บรรทัดละ 1 ลิงก์)</small></label>
+        <textarea id="sendImages" style="min-height:56px" placeholder="https://.../รูป.jpg"></textarea>
+        <div id="sendThumbs"></div>
+        <button id="sendBtn" class="btn" style="width:100%;margin-top:12px">📤 ส่งเข้ากลุ่มที่เลือก</button>
+        <div id="sendConfirm" class="hidden" style="margin-top:12px;padding:12px;border-radius:12px;background:#fff8e6;border:1px solid #f2d48a">
+          <div id="sendConfirmText" style="font-weight:600"></div>
+          <div class="row" style="margin-top:10px">
+            <button id="sendCancel" class="btn ghost" style="flex:1">ยกเลิก</button>
+            <button id="sendGo" class="btn" style="flex:1">ยืนยันส่ง</button>
+          </div>
+        </div>
+        <div id="sendResult" style="margin-top:10px"></div>
+        <p class="muted">ส่งครั้งเดียวเข้าทุกกลุ่มที่ติ๊ก · รวมข้อความกับรูปได้ไม่เกิน 5 ชิ้น · การส่งเข้ากลุ่มนับโควตาข้อความของ OA</p>
       </div>
     </section>
 
@@ -262,7 +283,7 @@ function load(r) {
 }
 
 /* ---------- menu ---------- */
-const TITLES = {rules:'คำตอบตามคำค้น', msgs:'ข้อความทักทาย / ค่าเริ่มต้น', test:'ทดลองพิมพ์', fwd:'ส่งต่อข้อความ', groups:'กลุ่มไลน์', setup:'การเชื่อมต่อ'};
+const TITLES = {rules:'คำตอบตามคำค้น', send:'ส่งข้อความเข้ากลุ่ม', msgs:'ข้อความทักทาย / ค่าเริ่มต้น', test:'ทดลองพิมพ์', fwd:'ส่งต่อข้อความ', groups:'กลุ่มไลน์', setup:'การเชื่อมต่อ'};
 function drawer(open) { $('drawer').classList.toggle('open', open); $('shade').classList.toggle('hidden', !open); }
 $('menuBtn').onclick = () => drawer(true);
 $('shade').onclick = () => drawer(false);
@@ -462,16 +483,53 @@ function renderGroups() {
       <div class="gid">${esc(x.id)}</div>
       <div class="muted">พบล่าสุด ${esc(x.lastSeen)}</div>
     </div>`).join('') : '<p class="muted">ยังไม่พบกลุ่ม — ลองพิมพ์ #groupid ในกลุ่มไลน์ที่มี OA อยู่</p>';
-  $('pushGroup').innerHTML = '<option value="">— เลือกกลุ่ม —</option>' +
-    g.map(x => `<option value="${esc(x.id)}">${esc(x.name || x.id)}</option>`).join('');
+  renderSendGroups();
 }
 $('groups').addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (b) copy(S.groups[+b.dataset.copy].id); });
 $('reloadBtn').onclick = () => call('lineAdminLoad', [PIN], $('reloadBtn'), r => {
   S.groups = r.groups; renderGroups(); renderFwds(); toast('อัปเดตรายชื่อกลุ่มแล้ว');
 });
-$('pushBtn').onclick = () => call('lineAdminTestPush', [PIN, $('pushGroup').value, $('pushText').value], $('pushBtn'), () => {
-  $('pushText').value = ''; toast('ส่งเข้ากลุ่มแล้ว ✓');
+/* ---------- send to groups ---------- */
+let sendSel = null;   // id ที่ติ๊กไว้ (ค่าเริ่มต้น = ทุกกลุ่ม)
+const gName = x => x.name || (x.type === 'room' ? 'ห้องแชต' : 'กลุ่ม (ไม่ทราบชื่อ)');
+function renderSendGroups() {
+  if (!sendSel) sendSel = new Set(S.groups.map(x => x.id));
+  $('sendGroups').innerHTML = S.groups.length ? S.groups.map(x => `
+    <label class="check" style="padding:8px 0;border-bottom:1px solid var(--bd)">
+      <input type="checkbox" data-gid="${esc(x.id)}" ${sendSel.has(x.id) ? 'checked' : ''}> ${esc(gName(x))}
+    </label>`).join('') : '<p class="muted">ยังไม่พบกลุ่ม — พิมพ์ #groupid ในกลุ่มไลน์ที่มี OA อยู่ แล้วกดรีเฟรชที่เมนู “กลุ่มไลน์”</p>';
+}
+$('sendGroups').addEventListener('change', e => {
+  const id = e.target.dataset.gid; if (!id) return;
+  e.target.checked ? sendSel.add(id) : sendSel.delete(id); hideConfirm();
 });
+$('sendAll').onclick = () => { sendSel = new Set(S.groups.map(x => x.id)); renderSendGroups(); hideConfirm(); };
+$('sendNone').onclick = () => { sendSel = new Set(); renderSendGroups(); hideConfirm(); };
+$('sendImages').addEventListener('input', () => { $('sendThumbs').innerHTML = imgThumbs($('sendImages').value); hideConfirm(); });
+$('sendText').addEventListener('input', hideConfirm);
+function hideConfirm() { $('sendConfirm').classList.add('hidden'); $('sendBtn').classList.remove('hidden'); }
+$('sendBtn').onclick = () => {
+  const ids = S.groups.filter(x => sendSel.has(x.id));
+  const parts = split($('sendText').value).length + imgList($('sendImages').value).length;
+  if (!ids.length) return toast('กรุณาเลือกกลุ่มอย่างน้อย 1 กลุ่ม', true);
+  if (!parts) return toast('กรุณาพิมพ์ข้อความหรือใส่ลิงก์รูป', true);
+  if (parts > 5) return toast('ส่งได้ครั้งละไม่เกิน 5 ชิ้น (ตอนนี้ ' + parts + ' ชิ้น)', true);
+  if (imgList($('sendImages').value).some(u => !imgUrl(u))) return toast('มีลิงก์รูปไม่ถูกต้อง (ต้องขึ้นต้น https://)', true);
+  $('sendConfirmText').textContent = 'ส่ง ' + parts + ' ชิ้น เข้า ' + ids.length + ' กลุ่ม: ' + ids.map(gName).join(', ') + ' ?';
+  $('sendBtn').classList.add('hidden'); $('sendConfirm').classList.remove('hidden'); $('sendResult').innerHTML = '';
+};
+$('sendCancel').onclick = hideConfirm;
+$('sendGo').onclick = () => {
+  const ids = S.groups.filter(x => sendSel.has(x.id)).map(x => x.id);
+  call('lineAdminSendGroups', [PIN, ids, $('sendText').value, $('sendImages').value], $('sendGo'), r => {
+    hideConfirm();
+    let html = '';
+    if (r.sent.length) html += `<p class="pill ok">✅ ส่งแล้ว ${r.sent.length} กลุ่ม: ${esc(r.sent.join(', '))}</p>`;
+    if (r.failed.length) html += `<p class="pill bad" style="white-space:normal">⚠️ ไม่สำเร็จ: ${esc(r.failed.join(' · '))}</p>`;
+    $('sendResult').innerHTML = html;
+    if (!r.failed.length) { $('sendText').value = ''; $('sendImages').value = ''; $('sendThumbs').innerHTML = ''; toast('ส่งเข้ากลุ่มแล้ว ✓'); }
+  });
+};
 
 /* ---------- setup ---------- */
 function renderSetup() {
