@@ -58,6 +58,27 @@ const SHIM = `<script>
 })();
 </script>`;
 
+// ให้หน้าเว็บโหลดเร็ว + ได้เวอร์ชันใหม่ทันที (GitHub Pages ให้มือถือจำหน้าเก่าไว้ ~10 นาที)
+// 1) เช็ก version.json แบบไม่ใช้แคช ถ้ามีเวอร์ชันใหม่ เปิดหน้าใหม่ (ใส่ ?v= ให้ไม่ใช้หน้าเก่าที่จำไว้)
+// 2) โหลดหน้าระบบอื่นในเมนูไว้ล่วงหน้า กดเปลี่ยนระบบแล้วขึ้นทันที
+const SPEED = v => `<script>
+(function(){
+  var V = ${JSON.stringify(v)};
+  try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){
+    if (!j || !j.v || j.v === V) return;
+    var k = 'rv_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1');
+    var u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u.toString());
+  }).catch(function(){}); } catch(e) {}
+  window.addEventListener('load', function(){ setTimeout(function(){
+    try { document.querySelectorAll('.hx-it[href]').forEach(function(a){
+      var h = a.getAttribute('href'); if (!h || a.dataset.act === '1' || /^https?:/.test(h)) return;
+      var l = document.createElement('link'); l.rel = 'prefetch'; l.href = h + (h.indexOf('?') < 0 ? '?v=' : '&v=') + V; document.head.appendChild(l);
+      a.setAttribute('href', l.href);
+    }); } catch(e) {}
+  }, 1200); });
+})();
+</script>`;
+const built = {};
 fs.mkdirSync(OUT, { recursive: true });
 for (const [key, p] of Object.entries(PAGES)) {
   let html = render(p.file, { page: key, baseUrl: './', menu: MENU, params: {} });
@@ -72,6 +93,16 @@ for (const [key, p] of Object.entries(PAGES)) {
   else html = '<!DOCTYPE html><html lang="th"><head>' + head + '</head><body>' + html + '</body></html>';
   if (key === 'leave') // ลิงก์เก่า ?page=xray ให้ไปหน้า X-ray
     html = html.replace(SHIM, `<script>if(new URLSearchParams(location.search).get('page')==='xray')location.replace('./xray.html');</script>\n` + SHIM);
-  fs.writeFileSync(path.join(OUT, p.out), html);
-  console.log(p.out, html.length);
+  // ฟอนต์ไม่บล็อกการแสดงผล (หน้าขึ้นก่อน ฟอนต์ตามมา)
+  html = html.replace(/<link href="(https:\/\/fonts\.googleapis\.com\/css2[^"]*)" rel="stylesheet">/g,
+    '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="$1" rel="stylesheet" media="print" onload="this.media=\'all\'">');
+  built[p.out] = html;
 }
+const VER = require('crypto').createHash('sha1').update(Object.values(built).join('')).digest('hex').slice(0, 10);
+for (const [out, html] of Object.entries(built)) {
+  const h = html.replace(SHIM, SHIM + '\n' + SPEED(VER));
+  fs.writeFileSync(path.join(OUT, out), h);
+  console.log(out, h.length);
+}
+fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ v: VER }) + '\n');
+console.log('version', VER);

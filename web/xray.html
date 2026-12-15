@@ -33,6 +33,23 @@
   window.google = { script: { run: mk() } };
 })();
 </script>
+<script>
+(function(){
+  var V = "8b154a5995";
+  try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){
+    if (!j || !j.v || j.v === V) return;
+    var k = 'rv_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1');
+    var u = new URL(location.href); u.searchParams.set('v', j.v); location.replace(u.toString());
+  }).catch(function(){}); } catch(e) {}
+  window.addEventListener('load', function(){ setTimeout(function(){
+    try { document.querySelectorAll('.hx-it[href]').forEach(function(a){
+      var h = a.getAttribute('href'); if (!h || a.dataset.act === '1' || /^https?:/.test(h)) return;
+      var l = document.createElement('link'); l.rel = 'prefetch'; l.href = h + (h.indexOf('?') < 0 ? '?v=' : '&v=') + V; document.head.appendChild(l);
+      a.setAttribute('href', l.href);
+    }); } catch(e) {}
+  }, 1200); });
+})();
+</script>
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -40,7 +57,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <style>
         /* ===== ธีมพาสเทล ม่วง-ชมพู-พีช ===== */
         :root { --zz-pr:#7C5CFF; --zz-tx:#2A2550; --zz-mu:#8A85A8; --zz-bd:#ECE6FB;
