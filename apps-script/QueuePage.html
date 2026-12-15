@@ -218,6 +218,7 @@
     <button class="nav-item-btn" data-act="tab" data-v="station"><i class="bi bi-door-open-fill"></i> จุดตรวจ</button>
     <button class="nav-item-btn" data-act="tab" data-v="qa"><i class="bi bi-images"></i> ตรวจ QA</button>
     <button class="nav-item-btn" data-act="tab" data-v="display"><i class="bi bi-tv-fill"></i> จอ TV</button>
+    <button class="nav-item-btn" data-act="tab" data-v="settings"><i class="bi bi-gear-fill"></i> ตั้งค่า</button>
   </div>
 
   <div id="qrTmp" style="position:absolute;left:-9999px;top:0"></div>
@@ -359,6 +360,7 @@
     document.querySelectorAll('.nav-item-btn').forEach(b => b.classList.toggle('active', b.dataset.v === t));
     if (t === 'register') return renderRegister();
     if (t === 'display') return renderDisplay(true);
+    if (t === 'settings') return renderSettings();
     $('main').innerHTML = spinner(); S.loading = false; refresh();
   }
   async function refresh(){
@@ -586,37 +588,37 @@
     }
     loadDisplay();
   }
-  /* ===== ตั้งค่าเสียงประกาศ (Admin) — เปิดจากเมนู ☰ ===== */
+  /* ===== แท็บ ⚙️ ตั้งค่า: เสียงประกาศ (เฉพาะผู้ดูแล ใส่ PIN Admin) ===== */
   const ADM = { a: null, rooms: [] };
   try { const x = sessionStorage.getItem('qadm'); if (x) ADM.a = JSON.parse(x); } catch(e) {}
   function voiceFromBox(){ return { call: $('vCall').value, doc: $('vDoc').value, repeat: +$('vRep').value, rate: +$('vRate').value,
     say: ADM.rooms.map((r, i) => ({ id: r.id, say: $('vSay' + i).value })) }; }
   document.addEventListener('input', e => { if (e.target.id === 'vRate') $('vRateTxt').textContent = e.target.value; });
-  function admOpen(){
-    if (typeof hxClose === 'function') hxClose();
-    const ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'admOv'; document.body.appendChild(ov);
-    if (ADM.a) return admLoad(ov);
-    ov.innerHTML = `<div class="popbox" id="admBox"><i class="bi bi-person-lock" style="font-size:2.2rem;color:var(--primary-teal)"></i>
-      <h5 class="fw-bold mt-2 mb-1">รหัสผู้ดูแลระบบ</h5><p class="small text-muted mb-2">กดรหัส PIN 4 หลัก (รหัส Admin เดียวกับระบบใบลา)</p>
+  function renderSettings(){
+    const el = $('main');
+    if (ADM.a) return admLoad(el);
+    el.innerHTML = `<div class="popbox mx-auto mb-4 shadow-sm" id="admBox"><i class="bi bi-person-lock" style="font-size:2.2rem;color:var(--primary-teal)"></i>
+      <h5 class="fw-bold mt-2 mb-1">ตั้งค่า (ผู้ดูแลระบบ)</h5><p class="small text-muted mb-2">กดรหัส PIN 4 หลัก (รหัส Admin เดียวกับระบบใบลา)</p>
       <div class="d-flex justify-content-center gap-3 my-3" id="admDots">${[0,1,2,3].map(() => '<span style="width:16px;height:16px;border-radius:50%;border:2px solid var(--primary-teal);display:inline-block"></span>').join('')}</div>
       <div class="d-grid gap-2" style="grid-template-columns:repeat(3,1fr)" id="admPad">${[1,2,3,4,5,6,7,8,9].map(n => `<button type="button" class="btn btn-light border fs-4 fw-semibold" style="height:56px;border-radius:16px" data-k="${n}">${n}</button>`).join('')}
-        <button type="button" class="btn btn-link text-muted" data-act="admClose">ยกเลิก</button><button type="button" class="btn btn-light border fs-4 fw-semibold" style="height:56px;border-radius:16px" data-k="0">0</button><button type="button" class="btn btn-link text-muted fs-5" data-k="del">⌫</button></div></div>`;
+        <span></span><button type="button" class="btn btn-light border fs-4 fw-semibold" style="height:56px;border-radius:16px" data-k="0">0</button><button type="button" class="btn btn-link text-muted fs-5" data-k="del">⌫</button></div></div>`;
     let pin = '';
     const dots = () => $('admDots').querySelectorAll('span').forEach((d, i) => d.style.background = i < pin.length ? 'var(--primary-teal)' : 'transparent');
     $('admPad').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k;
       pin = k === 'del' ? pin.slice(0, -1) : (pin.length < 4 ? pin + k : pin); dots();
-      if (pin.length === 4) { ADM.a = { id: '', p: pin }; admLoad(ov); } });
+      if (pin.length === 4) { ADM.a = { id: '', p: pin }; admLoad(el); } });
   }
-  async function admLoad(ov){
-    ov.innerHTML = '<div class="popbox">' + spinner('กำลังตรวจสอบ...') + '</div>';
+  async function admLoad(el){
+    el.innerHTML = '<div class="popbox mx-auto">' + spinner('กำลังตรวจสอบ...') + '</div>';
     try { const d = await api('queueAdminVoice', ADM.a, null);
       try { sessionStorage.setItem('qadm', JSON.stringify(ADM.a)); } catch(e) {}
-      ADM.rooms = d.say || []; admForm(ov, d); voicesReady().then(() => { if ($('vMode')) $('vMode').textContent = qVoiceMode(); });
-    } catch(e) { ADM.a = null; try { sessionStorage.removeItem('qadm'); } catch(x) {} ov.remove(); toast(String((e && e.message) || e).replace(/^Error:\s*/, ''), true); }
+      if (S.tab !== 'settings') return;
+      ADM.rooms = d.say || []; admForm(el, d); voicesReady().then(() => { if ($('vMode')) $('vMode').textContent = qVoiceMode(); });
+    } catch(e) { ADM.a = null; try { sessionStorage.removeItem('qadm'); } catch(x) {} toast(String((e && e.message) || e).replace(/^Error:\s*/, ''), true); if (S.tab === 'settings') renderSettings(); }
   }
-  function admForm(ov, v){
-    ov.innerHTML = `<div class="popbox text-start" style="max-width:560px;max-height:92vh;overflow:auto">
-      <div class="d-flex justify-content-between align-items-center mb-2"><h5 class="fw-bold mb-0"><i class="bi bi-megaphone"></i> ตั้งค่าเสียงประกาศ</h5><button class="btn btn-light btn-sm rounded-circle" data-act="admClose"><i class="bi bi-x-lg"></i></button></div>
+  function admForm(el, v){
+    el.innerHTML = `<div class="popbox text-start mx-auto mb-4 shadow-sm" style="max-width:560px">
+      <div class="d-flex justify-content-between align-items-center mb-2"><h5 class="fw-bold mb-0"><i class="bi bi-megaphone"></i> ตั้งค่าเสียงประกาศ</h5><span class="badge rounded-pill text-bg-light border"><i class="bi bi-shield-lock"></i> ผู้ดูแล</span></div>
       <label class="small fw-bold text-muted">ตอนเรียกเข้าห้องตรวจ</label><input class="form-control mb-2" id="vCall" value="${esc(v.call)}">
       <label class="small fw-bold text-muted">ตอนเรียกรับเอกสาร</label><input class="form-control mb-2" id="vDoc" value="${esc(v.doc)}">
       <div class="row g-2 mb-2"><div class="col-6"><label class="small fw-bold text-muted">ประกาศซ้ำ (รอบ)</label><select class="form-select" id="vRep">${[1,2,3].map(n => `<option ${n == v.repeat ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
@@ -747,10 +749,9 @@
     if (a === 'testCall' || a === 'testDoc') { unlockSound(); voicesReady().then(() => { if ($('vMode')) $('vMode').textContent = qVoiceMode(); }); const v = voiceFromBox(); const rs = v.say.filter(x => x.id !== S.doc.id);
       const r = rs[1] || rs[0] || { id:'ห้อง 2', say:'ห้องสอง' }, dsay = (v.say.filter(x => x.id === S.doc.id)[0] || S.doc).say;
       return playCall(a === 'testCall' ? { queueNo:'A-012', place:r.id, say:r.say } : { queueNo:'A-012', place:S.doc.id, say:dsay }, v); }
-    if (a === 'admClose') { const o = $('admOv'); if (o) o.remove(); return; }
-    if (a === 'admLogout') { ADM.a = null; try { sessionStorage.removeItem('qadm'); } catch(e) {} const o = $('admOv'); if (o) o.remove(); return toast('ออกจากระบบผู้ดูแลแล้ว'); }
+    if (a === 'admLogout') { ADM.a = null; try { sessionStorage.removeItem('qadm'); } catch(e) {} if (S.tab === 'settings') renderSettings(); return toast('ออกจากระบบผู้ดูแลแล้ว'); }
     if (a === 'admSave') { b.disabled = true; try { const d = await api('queueAdminVoice', ADM.a, voiceFromBox()); S.voice = d; S.doc.say = ((d.say || []).filter(x => x.id === S.doc.id)[0] || S.doc).say;
-        const o = $('admOv'); if (o) o.remove(); toast('บันทึกเสียงประกาศแล้ว'); } catch(e) { toast(String((e && e.message) || e).replace(/^Error:\s*/, ''), true); b.disabled = false; } return; }
+        toast('บันทึกเสียงประกาศแล้ว'); b.disabled = false; } catch(e) { toast(String((e && e.message) || e).replace(/^Error:\s*/, ''), true); b.disabled = false; } return; }
     if (a === 'tvSound') { unlockSound(); b.className = 'btn btn-sm rounded-pill btn-success'; b.innerHTML = '<i class="bi bi-volume-up"></i> เสียงเปิดอยู่'; speak('เปิดเสียงประกาศแล้วค่ะ'); return; }
     if (a === 'demoSound') { unlockSound(); if (S.lastCallId == null) { try { S.lastCallId = (await api('queueDisplay', 0)).lastId; } catch(e) {} }
       b.classList.add('btn-success'); b.querySelector('span').textContent = 'เสียงเปิดอยู่'; speak('เปิดเสียงประกาศแล้วค่ะ'); return; }
@@ -767,15 +768,6 @@
     if (S.tab === 'display') return loadDisplay();
     if ((S.tab === 'station' || S.tab === 'qa') && S.pin && !document.querySelector('select:focus')) refresh();
   }, DEMO ? 3000 : 6000);
-
-  /* ===== เมนู ☰: เพิ่มหัวข้อผู้ดูแลระบบ ===== */
-  (function(){ const list = document.querySelector('#hxDr .hx-list'); if (!list || BOOT.mode !== 'staff') return;
-    const cap = document.createElement('div'); cap.className = 'hx-cap'; cap.style.marginTop = '18px'; cap.textContent = 'ผู้ดูแลระบบ';
-    const it = document.createElement('a'); it.className = 'hx-it hx-mint'; it.href = '#'; it.dataset.act = 'admin';
-    it.innerHTML = '<span class="hx-ic">⚙️</span><span class="hx-tx"><b>ตั้งค่าระบบคิว (Admin)</b><small>ข้อความเสียงประกาศ · ทดสอบเสียง</small></span>';
-    list.parentNode.appendChild(cap); list.parentNode.appendChild(it);
-    it.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); admOpen(); });
-  })();
 
   /* ===== เริ่มทำงาน ===== */
   if (DEMO) $('btnDemoSound').classList.remove('d-none');

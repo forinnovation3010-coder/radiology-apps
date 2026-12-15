@@ -153,6 +153,7 @@
   <div class="tabs" id="tabsRow">
     <button id="t-day" class="on" onclick="tab('day')">รายวัน</button>
     <button id="t-grid" onclick="tab('grid')">ตารางงาน</button>
+    <button id="t-set" onclick="tab('set')">⚙️ ตั้งค่า</button>
   </div>
   <div id="loading" class="loading">กำลังโหลด…</div>
 
@@ -172,6 +173,7 @@
   <section id="v-grid" class="hidden">
     <p class="hint" id="gridHint"></p>
     <div id="gridWarn"></div>
+    <div class="adm hidden" id="editBar" style="margin:0 0 8px"><button class="btn ghost" onclick="adminBtn()">✅ เสร็จสิ้นการแก้</button></div>
     <div class="tw" id="tw"></div>
     <div class="legend">
       <span style="background:var(--pink-soft);color:var(--bad)">ลา (จากระบบใบลา)</span>
@@ -182,11 +184,17 @@
 
 
 
-  <div class="adm hidden" id="admBox">
-    <button class="btn ghost" id="admBtn" onclick="adminBtn()">🔧 ผู้ดูแล: แก้ตาราง</button>
-    <button class="btn ghost hidden" id="autoBtn" onclick="openAuto()">🪄 จัดตารางอัตโนมัติ</button>
-    <a id="sheetLink" class="hidden" href="#" target="_blank" rel="noopener">📗 เปิดชีตตาราง</a>
-  </div>
+  <section id="v-set" class="hidden">
+    <h2>ผู้ดูแลระบบ</h2>
+    <div class="card">
+      <p class="hint" id="setHint" style="margin:0"></p>
+      <div class="adm" id="admBox">
+        <button class="btn ghost" id="admBtn" onclick="adminBtn()">🔧 แก้ตาราง</button>
+        <button class="btn ghost hidden" id="autoBtn" onclick="openAuto()">🪄 จัดตารางอัตโนมัติ</button>
+        <a id="sheetLink" class="hidden" href="#" target="_blank" rel="noopener">📗 เปิดชีตตาราง</a>
+      </div>
+    </div>
+  </section>
 </main>
 
 <div class="sheet hidden" id="sheet">
@@ -401,12 +409,13 @@ function setGrp(g){ P1=P2=Q1=Q2=null; grp = g; store('sh_grp', g); renderGrid._y
 function setMe(n){ store('sh_me', n); render(); }
 function render(){
   if (!D) return;
-  ['tech','asst'].forEach(g=>$('g-'+g).classList.toggle('on', g===grp)); ['day','grid'].forEach(x=>$('t-'+x).classList.toggle('on', x===view));
-  ['day','grid'].forEach(x=>$('v-'+x).classList.toggle('hidden', x!==view));
-  $('admBox').classList.toggle('hidden', view!=='grid');
-  $('admBtn').textContent = editMode ? '✅ เสร็จสิ้นการแก้' : '🔧 ผู้ดูแล: แก้ตาราง';
+  ['tech','asst'].forEach(g=>$('g-'+g).classList.toggle('on', g===grp)); ['day','grid','set'].forEach(x=>$('t-'+x).classList.toggle('on', x===view));
+  ['day','grid','set'].forEach(x=>$('v-'+x).classList.toggle('hidden', x!==view));
+  $('editBar').classList.toggle('hidden', !editMode);
+  $('admBtn').textContent = editMode ? '✅ เสร็จสิ้นการแก้' : '🔧 แก้ตาราง (ใส่รหัสผู้ดูแล)';
   $('sheetLink').classList.toggle('hidden', !editMode); $('autoBtn').classList.toggle('hidden', !editMode);
-  if (view==='day') renderDay(); else renderGrid();
+  $('setHint').textContent = 'ตารางงาน'+G().label+' · '+$('mTitle').textContent+(editMode ? ' · กำลังอยู่ในโหมดแก้ตาราง (ไปที่แท็บ "ตารางงาน" แล้วแตะช่องเพื่อแก้)' : ' · แก้ตาราง / จัดตารางอัตโนมัติ / เปิดชีต ต้องใช้รหัสผู้ดูแลระบบ');
+  if (view==='day') renderDay(); else if (view==='grid') renderGrid();
   renderSheet();
   renderLeaveM();
 }
@@ -791,7 +800,7 @@ function renderLeaveM(){
 /* ---------- ผู้ดูแล ---------- */
 function adminBtn(){
   if (editMode) { editMode = false; render(); return; }
-  askPin('ผู้ดูแล: แก้ตาราง', 'ใส่รหัสผู้ดูแลระบบ 4 หลัก (ไม่ใช่รหัสแก้ไขกลาง)', pin => api('shiftAdmin', pin).then(url => { adminPin = pin; editMode = true; $('sheetLink').href = url; P1=P2=Q1=Q2=null; render(); }));
+  askPin('ผู้ดูแล: แก้ตาราง', 'ใส่รหัสผู้ดูแลระบบ 4 หลัก (ไม่ใช่รหัสแก้ไขกลาง)', pin => api('shiftAdmin', pin).then(url => { adminPin = pin; editMode = true; $('sheetLink').href = url; P1=P2=Q1=Q2=null; view = 'grid'; render(); }));
 }
 function openAuto(){ $('autoT').textContent = 'ตารางงาน'+G().label+' · '+$('mTitle').textContent; $('autoE').textContent = ''; $('autoR').innerHTML = ''; $('autoM').classList.remove('hidden'); }
 function runAuto(overwrite){

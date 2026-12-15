@@ -101,7 +101,7 @@ details.fold input,details.fold select{background:#fff}
 <div class="pop" id="pop">
   <div class="pop-hd"><b id="us">ยังไม่ได้เข้าสู่ระบบ</b><span id="usSub">ดูปฏิทินได้ · เข้าสู่ระบบเพื่อบันทึกใบลา</span></div>
   <button data-v="ppl" id="nav-ppl">👤 ข้อมูลส่วนตัว</button>
-  <button data-v="set" id="nav-set" class="hidden">📄 ตั้งค่าใบลา & ไฟล์ PDF</button>
+  <button data-v="set" id="nav-set">🛠️ ตั้งค่าผู้ดูแลระบบ</button>
   <button id="topLogin">🔐 เข้าสู่ระบบ</button>
 </div>
 
@@ -228,6 +228,11 @@ details.fold input,details.fold select{background:#fff}
 <section class="v" id="v-set">
   <button class="back" data-home>‹ กลับไปปฏิทิน</button>
   <div class="card">
+    <b>🛠️ ตั้งค่าผู้ดูแลระบบ</b>
+    <p style="color:var(--mu);margin:6px 0 0;font-size:13px">รวมทุกอย่างของผู้ดูแลไว้ที่นี่ · ตั้ง/ยกเลิกวันหยุด: แตะวันที่ในปฏิทินแล้วกดปุ่ม 🎌</p>
+    <button class="btn s" id="setPpl">👥 จัดการบุคลากร (เพิ่ม / แก้ไข / ลบ)</button>
+  </div>
+  <div class="card">
     <b>📄 ตั้งค่าไฟล์ PDF แบบฟอร์มใบลาต้นฉบับ</b>
     <div class="g2">
       <div><label>1. ใบลาพักผ่อน (Drive File ID)</label><input id="pdf_vac"><input type="file" accept="application/pdf" onchange="uploadPdf('vac',this)" style="margin-top:4px;font-size:12px"></div>
@@ -293,9 +298,10 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 const pop=o=>{$('pop').classList.toggle('on',!!o);$('popBg').classList.toggle('on',!!o)};
 $('gearBtn').onclick=()=>pop(!$('pop').classList.contains('on'));$('popBg').onclick=()=>pop(0);
 document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>switchView('home'));
-function switchView(v){pop(0);document.querySelectorAll('.v').forEach(el=>el.classList.toggle('on',el.id==='v-'+v));if(v==='home'){cal();sync()}tg(0);scrollTo(0,0)}
+function switchView(v){if(v==='set'&&!(U&&U.admin)){toast('หน้านี้ต้องใช้รหัสผู้ดูแลระบบ');return}pop(0);document.querySelectorAll('.v').forEach(el=>el.classList.toggle('on',el.id==='v-'+v));if(v==='home'){cal();sync()}tg(0);scrollTo(0,0)}
 document.querySelectorAll('#pop button[data-v]').forEach(b=>b.onclick=()=>{pop(0);const v=b.dataset.v;if(v==='ppl'&&!U){tg(0);return askLogin('ppl')}if(v==='set'&&(!U||!U.admin)){tg(0);return askLogin('set')}switchView(v)});
 // เมนูขีด 3 ขีด = เมนูรวมของทุกระบบ (อยู่ในไฟล์ Nav.html)
+$('setPpl').onclick=()=>switchView('ppl');
 const tg=o=>{if(window.hxOpen)o?hxOpen():hxClose()};$('hb').onclick=()=>tg(1);
 
 // ข้อมูลเพิ่มเติมของใบลาต่างประเทศ / อุปสมบท (เก็บในคอลัมน์ ex ของชีต Leaves)
@@ -624,7 +630,7 @@ const pdraw=()=>{const n=$('lp').value.length;$('pdots').querySelectorAll('i').f
 const askLogin=v=>{nxt=v||'';$('lp').value='';pdraw();$('lg').style.display='flex'};
 $('ppad').onclick=e=>{const b=e.target.closest('[data-k]');if(!b||$('lgo').disabled)return;const k=b.dataset.k,p=$('lp');if(k==='del')p.value=p.value.slice(0,-1);else if(p.value.length<4)p.value+=k;pdraw();if(p.value.length===4)$('lgo').click()};
 document.addEventListener('keydown',e=>{if($('lg').style.display!=='flex')return;if(/^[0-9]$/.test(e.key))$('ppad').querySelector(`[data-k="${e.key}"]`).click();else if(e.key==='Backspace')$('ppad').querySelector('[data-k=del]').click();else if(e.key==='Escape')$('lcn').click()});
-function applyU(){const isG=!U,isA=!!(U&&U.admin),isE=!!(U&&U.any&&!U.admin),isU=!!(U&&!U.admin&&!U.any);$('topLogin').textContent=isG?'🔐 เข้าสู่ระบบ':'🚪 ออกจากระบบ';$('topLogin').classList.toggle('out',!isG);$('us').textContent=isG?'ยังไม่ได้เข้าสู่ระบบ':(isA?'👑 ผู้ดูแลระบบ':isE?'✏️ โหมดแก้ไข':'👤 '+U.n);$('usSub').textContent=isG?'ดูปฏิทินได้ · เข้าสู่ระบบเพื่อบันทึกใบลา':(isA?'แก้ไขบุคลากรและการตั้งค่าได้':isE?'แก้ไข/ลบใบลาของทุกคนได้':'แก้ไขข้อมูลของตัวเองได้');$('nav-ppl').textContent=(isA||isE)?'👥 จัดการบุคลากร':'👤 ข้อมูลส่วนตัว';$('nav-set').classList.toggle('hidden',!isA);$('pn').disabled=isU;$('pc').disabled=isU;$('nm2').readOnly=isU;$('pplTitle').textContent=(isA||isE)?'➕ เพิ่ม / แก้ไขบุคลากร':'👤 ข้อมูลส่วนตัวของฉัน';$('pcl').classList.toggle('hidden',!(isA||isE));$('plist').classList.toggle('hidden',!(isA||isE));if(isU){$('nm2').value=U.n;$('nm2').oninput();fillP(person(U.n))}else if(isG){$('nm2').value='';$('pcl').click()}plist();list();updateFormUI()}
+function applyU(){const isG=!U,isA=!!(U&&U.admin),isE=!!(U&&U.any&&!U.admin),isU=!!(U&&!U.admin&&!U.any);$('topLogin').textContent=isG?'🔐 เข้าสู่ระบบ':'🚪 ออกจากระบบ';$('topLogin').classList.toggle('out',!isG);$('us').textContent=isG?'ยังไม่ได้เข้าสู่ระบบ':(isA?'👑 ผู้ดูแลระบบ':isE?'✏️ โหมดแก้ไข':'👤 '+U.n);$('usSub').textContent=isG?'ดูปฏิทินได้ · เข้าสู่ระบบเพื่อบันทึกใบลา':(isA?'แก้ไขบุคลากรและการตั้งค่าได้':isE?'แก้ไข/ลบใบลาของทุกคนได้':'แก้ไขข้อมูลของตัวเองได้');$('nav-ppl').textContent=(isA||isE)?'👥 จัดการบุคลากร':'👤 ข้อมูลส่วนตัว';$('pn').disabled=isU;$('pc').disabled=isU;$('nm2').readOnly=isU;$('pplTitle').textContent=(isA||isE)?'➕ เพิ่ม / แก้ไขบุคลากร':'👤 ข้อมูลส่วนตัวของฉัน';$('pcl').classList.toggle('hidden',!(isA||isE));$('plist').classList.toggle('hidden',!(isA||isE));if(isU){$('nm2').value=U.n;$('nm2').oninput();fillP(person(U.n))}else if(isG){$('nm2').value='';$('pcl').click()}plist();list();updateFormUI()}
 $('lgo').onclick=()=>{const b=$('lgo'),p=$('lp').value;if(p.length<4)return;b.disabled=true;b.textContent='⏳ กำลังตรวจสอบ...';api('login',{id:'',p}).then(r=>{U={id:r.id,n:r.name,p,admin:r.admin,any:r.any};$('lg').style.display='none';applyU();const go=nxt;nxt='';if(typeof go==='function')go();else if(go==='MODAL_LEAVE')openLeaveModal(null,'create');else if(go)switchView(go)}).catch(e=>{const c=$('lg').querySelector('.card');c.classList.remove('pshake');void c.offsetWidth;c.classList.add('pshake');$('lp').value='';pdraw();toast(e.message||String(e))}).finally(()=>{b.disabled=false;b.textContent='เข้าสู่ระบบ'})};
 $('lcn').onclick=()=>{nxt='';$('lg').style.display='none'};
 const handleAuthBtn=()=>{tg(0);pop(0);if(U){U=null;applyU();$('leaveModal').style.display='none';switchView('home')}else askLogin('')};
