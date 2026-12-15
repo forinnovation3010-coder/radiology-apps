@@ -57,6 +57,18 @@
   .err{color:var(--bad);font-size:13px;font-weight:600;margin-top:8px;min-height:1em}
   .toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;max-width:90%;opacity:0;transition:.25s;pointer-events:none;text-align:center}
   .toast.show{opacity:1}
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.4);z-index:40;display:flex;align-items:center;justify-content:center;padding:14px}
+  .modal .card{width:100%;max-width:420px;margin:0}
+  .cbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+  .cbar button{background:var(--violet-soft);border:0;width:44px;height:40px;border-radius:12px;font-size:20px;color:var(--violet);cursor:pointer}
+  .cbar b{font-size:17px;font-weight:600}
+  .cg{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+  .cw{text-align:center;font-size:12px;font-weight:500;color:var(--mute);padding:2px 0} .cw.we{color:var(--bad)}
+  .cd{position:relative;height:46px;border:0;border-radius:12px;background:#f7f4fd;font:inherit;font-size:15px;color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .cd.we{background:transparent;color:#c9c3d8;cursor:default}
+  .cd.hol{background:linear-gradient(135deg,#ffd9e2,#ffe7d6);color:var(--bad);font-weight:600}
+  .cd.td{box-shadow:inset 0 0 0 2px var(--violet)}
+  .cd i{position:absolute;top:1px;right:3px;font-size:10px;font-style:normal}
   .hidden{display:none!important}
 </style>
 </head>
@@ -87,8 +99,17 @@
   <div id="app" class="hidden">
     <!-- ใบลา -->
     <details class="sec">
-      <summary><span class="ic" style="background:#EDE8FF">📅</span><span class="t"><b>ระบบใบลา</b><small>หัวหน้างาน · ไฟล์ PDF แบบฟอร์ม · วันหยุด</small></span><i>›</i></summary>
+      <summary><span class="ic" style="background:#EDE8FF">📅</span><span class="t"><b>ระบบใบลา</b><small>หัวหน้างาน · ไฟล์ PDF แบบฟอร์ม</small></span><i>›</i></summary>
       <div class="body" id="lvBody"><div class="wait">กำลังโหลด…</div></div>
+    </details>
+
+    <!-- วันหยุด -->
+    <details class="sec">
+      <summary><span class="ic" style="background:#FFE9DA">🎌</span><span class="t"><b>วันหยุด</b><small>ใช้กับปฏิทินใบลา และตารางงาน</small></span><i>›</i></summary>
+      <div class="body">
+        <p class="hint" id="holSum">…</p>
+        <button class="btn main" onclick="openCal()">🗓️ เปิดปฏิทินเลือกวันหยุด</button>
+      </div>
     </details>
 
     <!-- บุคลากร -->
@@ -128,6 +149,15 @@
     <p class="hint" style="text-align:center">คลัง X-ray และ Daily QA ยังไม่มีการตั้งค่าสำหรับผู้ดูแล</p>
   </div>
 </main>
+<div class="modal hidden" id="calM" onclick="if(event.target===this&&!CAL_DIRTY)closeCal()">
+  <div class="card cal">
+    <div class="cbar"><button onclick="moveCal(-1)" aria-label="เดือนก่อน">‹</button><b id="calT"></b><button onclick="moveCal(1)" aria-label="เดือนถัดไป">›</button></div>
+    <p class="hint" style="margin:0 0 8px;text-align:center">แตะวันที่เพื่อตั้ง / ยกเลิกวันหยุด</p>
+    <div class="cg" id="calG"></div>
+    <p class="hint" id="calL" style="text-align:center"></p>
+    <div class="row"><button class="btn line" onclick="closeCal()">ปิด</button><button class="btn main" style="margin:0;flex:2" id="calSave" onclick="saveHol()" disabled>💾 บันทึกวันหยุด</button></div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -182,6 +212,7 @@ function start(){
 const PDFS = [['vac','1. ใบลาพักผ่อน'],['sick','2. ใบลาป่วย/กิจ/คลอด/ช่วยภรรยาคลอด'],['abroad','3. ใบลาไปต่างประเทศ'],['ord','4. ใบลาอุปสมบท'],['cancel','5. ใบยกเลิกวันลา']];
 const HEADS = [['ชื่อหัวหน้างาน','ตำแหน่ง'],['ชื่อหัวหน้ากลุ่มงาน','ตำแหน่ง'],['ผู้รักษาการแทนหัวหน้างาน','ตำแหน่ง'],['ผู้รักษาการแทนหัวหน้ากลุ่มงาน','ตำแหน่ง']];
 const FIX = ['01-01','04-06','04-13','04-14','04-15','05-01','05-04','06-03','07-28','08-12','10-13','10-23','12-05','12-10','12-31'];
+const TH_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 const TH_M = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 const thD = k => { const p = k.split('-').map(Number); return p[2] + ' ' + TH_M[p[1] - 1] + ' ' + (p[0] + 543); };
 let HOL = [];
@@ -196,27 +227,50 @@ function drawLeave(){
       PDFS.map(([k, t]) => '<label>' + t + ' (Drive File ID)</label><input id="pdf_' + k + '" value="' + esc(pdf[k]) + '"><input type="file" accept="application/pdf" onchange="upPdf(\'' + k + '\',this)">').join('') +
     '<label>เลื่อนตำแหน่งข้อความทั้งหมด (X, Y)</label><div class="g2"><input id="off_x" type="number" step="0.5" value="' + esc(pdf.ox || 0) + '"><input id="off_y" type="number" step="0.5" value="' + esc(pdf.oy || 0) + '"></div>' +
     '<label style="color:var(--ink)"><input type="checkbox" id="pdf_sn"' + ((pdf.sn === 0 || pdf.sn === '0' || pdf.sn === false) ? '' : ' checked') + '>พิมพ์ชื่อผู้ลงนามลงบนบรรทัด (ลงชื่อ) — ปิดไว้ถ้าจะเซ็นมือ</label>' +
-    '<h3>🎌 วันหยุด</h3><p class="hint" style="margin:0">วันหยุดประจำปีมีให้อยู่แล้ว เพิ่มเฉพาะวันหยุดพิเศษ หรือยกเลิกวันหยุดประจำปีบางวัน</p>' +
-    '<div class="g2"><div><label>เลือกวันที่</label><input type="date" id="holD"></div><div style="display:flex;align-items:flex-end;gap:6px"><button class="btn ghost s" style="flex:1;min-height:44px" onclick="holAdd(false)">＋ เพิ่มวันหยุด</button><button class="btn line s" style="flex:1;min-height:44px" onclick="holAdd(true)">ไม่หยุดวันนี้</button></div></div>' +
-    '<div class="chips" id="holList"></div>' +
     '<button class="btn main" id="lvSave" onclick="saveLeave()">💾 บันทึกการตั้งค่าใบลา</button>';
   drawHol();
 }
 function drawHol(){
-  const list = HOL.slice().sort((a, b) => a.replace('-', '') < b.replace('-', '') ? -1 : 1);
-  $('holList').innerHTML = list.length ? list.map(t => t[0] === '-'
-      ? '<span class="chip x">ไม่หยุด ' + esc(thD(t.slice(1))) + '<button onclick="holDel(\'' + esc(t) + '\')">×</button></span>'
-      : '<span class="chip">🎌 ' + esc(thD(t)) + '<button onclick="holDel(\'' + esc(t) + '\')">×</button></span>').join('')
-    : '<span class="hint" style="margin:0">ยังไม่มีวันหยุดพิเศษ</span>';
+  const y = new Date().getFullYear(), add = HOL.filter(t => t[0] !== '-' && +t.slice(0, 4) >= y).length;
+  $('holSum').textContent = 'วันหยุดประจำปี ' + FIX.length + ' วัน (มีให้แล้ว)' + (add ? ' · วันหยุดพิเศษ ' + add + ' วัน' : '');
 }
-function holAdd(off){
-  const k = $('holD').value; if (!k) return toast('เลือกวันที่ก่อน');
+/* ปฏิทินเลือกวันหยุด: แตะวัน = เป็น/ไม่เป็นวันหยุด */
+let calY, calM;
+const pad2 = n => String(n).padStart(2, '0');
+const isHol = k => !HOL.includes('-' + k) && (HOL.includes(k) || FIX.includes(k.slice(5)));
+function openCal(){ if (!S) return toast('รอโหลดข้อมูลสักครู่'); const d = new Date(); calY = d.getFullYear(); calM = d.getMonth(); drawCal(); $('calM').classList.remove('hidden'); }
+function closeCal(){ $('calM').classList.add('hidden'); }
+function moveCal(k){ calM += k; if (calM < 0) { calM = 11; calY--; } if (calM > 11) { calM = 0; calY++; } drawCal(); }
+function drawCal(){
+  $('calT').textContent = TH_FULL[calM] + ' ' + (calY + 543);
+  const first = new Date(calY, calM, 1).getDay(), n = new Date(calY, calM + 1, 0).getDate(), t = new Date();
+  const today = t.getFullYear() + '-' + pad2(t.getMonth() + 1) + '-' + pad2(t.getDate());
+  let h = ['อา','จ','อ','พ','พฤ','ศ','ส'].map((w, i) => '<b class="cw' + (i % 6 ? '' : ' we') + '">' + w + '</b>').join('');
+  for (let i = 0; i < first; i++) h += '<span></span>';
+  for (let d = 1; d <= n; d++) {
+    const k = calY + '-' + pad2(calM + 1) + '-' + pad2(d), wd = (first + d - 1) % 7, we = wd === 0 || wd === 6;
+    const cls = we ? 'cd we' : isHol(k) ? 'cd hol' : 'cd';
+    h += we ? '<span class="' + cls + '">' + d + '</span>' : '<button class="' + cls + (k === today ? ' td' : '') + '" onclick="togDay(\'' + k + '\')">' + d + (isHol(k) ? '<i>🎌</i>' : '') + '</button>';
+  }
+  $('calG').innerHTML = h;
+  const list = [];
+  for (let d = 1; d <= n; d++) { const k = calY + '-' + pad2(calM + 1) + '-' + pad2(d), wd = (first + d - 1) % 7; if (wd && wd !== 6 && isHol(k)) list.push(d); }
+  $('calL').textContent = list.length ? 'วันหยุดเดือนนี้: ' + list.join(', ') : 'เดือนนี้ไม่มีวันหยุดราชการ';
+}
+function togDay(k){
+  const fix = FIX.includes(k.slice(5)), on = isHol(k);
   HOL = HOL.filter(x => x !== k && x !== '-' + k);
-  if (off) { if (!FIX.includes(k.slice(5))) return toast('วันนี้ไม่ใช่วันหยุดประจำปีอยู่แล้ว'); HOL.push('-' + k); }
-  else { if (FIX.includes(k.slice(5))) return toast('วันนี้เป็นวันหยุดประจำปีอยู่แล้ว'); HOL.push(k); }
-  drawHol(); toast('อย่าลืมกด "บันทึกการตั้งค่าใบลา"');
+  if (on && fix) HOL.push('-' + k);        // วันหยุดประจำปี → ปีนี้ไม่หยุด
+  else if (!on && !fix) HOL.push(k);       // วันธรรมดา → วันหยุดพิเศษ
+  CAL_DIRTY = true; $('calSave').disabled = false; drawCal();
 }
-function holDel(t){ HOL = HOL.filter(x => x !== t); drawHol(); }
+let CAL_DIRTY = false;
+function saveHol(){
+  const b = $('calSave'); b.disabled = true; b.textContent = '⏳ กำลังบันทึก…';
+  const cfg = Object.assign({}, S.cfg, { hol: HOL.join('\n') });
+  api('saveConfig', A, cfg).then(() => { S.cfg = cfg; CAL_DIRTY = false; try { localStorage.removeItem('lv_data'); localStorage.removeItem('sh_m'); } catch(e) {} drawHol(); toast('บันทึกวันหยุดแล้ว ✓'); closeCal(); })
+    .catch(e => { alert(msg(e)); b.disabled = false; }).finally(() => { b.textContent = '💾 บันทึกวันหยุด'; });
+}
 function upPdf(k, input){
   const f = input.files[0]; if (!f) return;
   const r = new FileReader();
