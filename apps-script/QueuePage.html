@@ -272,14 +272,21 @@
   const thaiVoice = () => { try { return speechSynthesis.getVoices().filter(v => /^th/i.test(v.lang))[0] || null; } catch(e) { return null; } };
   function voicesReady(){ return new Promise(r => { try { if (!('speechSynthesis' in window)) return r(); if (speechSynthesis.getVoices().length) return r();
     speechSynthesis.onvoiceschanged = () => r(); setTimeout(r, 1200); } catch(e) { r(); } }); }
-  let ttsAudio = null;
-  function netSpeak(text, rate){ return new Promise(r => { try {
+  let ttsAudio = null; const ttsMem = {};
+  // ขอเสียงไทยจากเซิร์ฟเวอร์ (Apps Script ดึงให้) แล้วเล่นในเครื่อง
+  async function netSpeak(text, rate){
+    text = String(text).slice(0, 190);
+    let b64 = ttsMem[text];
+    if (!b64) { try { b64 = await api('queueTts', text); } catch(e) { b64 = ''; } if (b64) ttsMem[text] = b64; }
+    if (!b64) return false;
+    return new Promise(r => { try {
       ttsAudio = ttsAudio || new Audio();
-      ttsAudio.src = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=th&q=' + encodeURIComponent(String(text).slice(0, 190));
+      ttsAudio.src = 'data:audio/mpeg;base64,' + b64;
       ttsAudio.playbackRate = Math.min(1.5, Math.max(.6, Number(rate) / .9 || 1));
       ttsAudio.onended = () => r(true); ttsAudio.onerror = () => r(false);
-      const p = ttsAudio.play(); if (p && p.catch) p.catch(() => r(false)); setTimeout(() => r(true), 12000);
-    } catch(e) { r(false); } }); }
+      const p = ttsAudio.play(); if (p && p.catch) p.catch(() => r(false)); setTimeout(() => r(true), 15000);
+    } catch(e) { r(false); } });
+  }
   async function speak(text, rate){
     await voicesReady();
     const v = thaiVoice();
@@ -305,7 +312,7 @@
   function unlockSound(){ S.soundOn = true;
     try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch(e) {}
     try { speechSynthesis.getVoices(); } catch(e) {}
-    try { ttsAudio = ttsAudio || new Audio(); ttsAudio.muted = true; const p = ttsAudio.play(); if (p && p.catch) p.catch(() => {}); ttsAudio.muted = false; } catch(e) {} }
+    try { ttsAudio = ttsAudio || new Audio(); ttsAudio.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; const p = ttsAudio.play(); if (p && p.catch) p.catch(() => {}); } catch(e) {} }
 
   /* ===== ตัวช่วย ===== */
   const urgent = t => t === 'ER' || t === 'Ward';
