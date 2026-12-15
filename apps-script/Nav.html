@@ -51,7 +51,7 @@
     <div class="hx-cap">เลือกระบบ</div>
     <div class="hx-list">
       <? menu.filter(function (m) { return !m.admin; }).forEach(function (m) { var act = m.key && m.key === page; ?>
-      <a class="hx-it hx-<?= m.tone || 'violet' ?><?= act ? ' hx-act' : '' ?>" href="<?= m.href ?>" target="_top" data-act="<?= act ? 1 : 0 ?>">
+      <a class="hx-it hx-<?= m.tone || 'violet' ?><?= act ? ' hx-act' : '' ?>" href="<?= m.href ?>" target="_top" data-cur="<?= act ? 1 : 0 ?>">
         <span class="hx-ic"><?= m.icon ?></span>
         <span class="hx-tx"><b><?= m.title ?></b><small><?= m.sub ?></small></span>
         <? if (act) { ?><span class="hx-dot"></span><? } ?>
@@ -62,7 +62,7 @@
     <div class="hx-cap" style="margin-top:18px">ผู้ดูแลระบบ</div>
     <div class="hx-list">
       <? adm.forEach(function (m) { var act = m.key === page; ?>
-      <a class="hx-it hx-<?= m.tone || 'violet' ?><?= act ? ' hx-act' : '' ?>" href="<?= m.href ?>" target="_top" data-act="<?= act ? 1 : 0 ?>">
+      <a class="hx-it hx-<?= m.tone || 'violet' ?><?= act ? ' hx-act' : '' ?>" href="<?= m.href ?>" target="_top" data-cur="<?= act ? 1 : 0 ?>">
         <span class="hx-ic"><?= m.icon ?></span>
         <span class="hx-tx"><b><?= m.title ?></b><small><?= m.sub ?></small></span>
         <? if (act) { ?><span class="hx-dot"></span><? } ?>
@@ -85,7 +85,7 @@
   dr.addEventListener('click', function (e) {
     var a = e.target.closest('.hx-it');
     if (!a) return;
-    if (a.dataset.act === '1') { e.preventDefault(); hxClose(); return; }
+    if (a.dataset.cur === '1') { e.preventDefault(); hxClose(); return; }
     document.getElementById('hxLoad').classList.add('hx-on');
   });
   // ปัดซ้ายเพื่อปิดเมนู (มือถือ)

@@ -35,7 +35,7 @@
 </script>
 <script>
 (function(){
-  var V = "aa6422214c";
+  var V = "a94e02f2a3";
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){
     if (!j || !j.v || j.v === V) return;
     var k = 'rv_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1');
@@ -43,7 +43,7 @@
   }).catch(function(){}); } catch(e) {}
   window.addEventListener('load', function(){ setTimeout(function(){
     try { document.querySelectorAll('.hx-it[href]').forEach(function(a){
-      var h = a.getAttribute('href'); if (!h || a.dataset.act === '1' || /^https?:/.test(h)) return;
+      var h = a.getAttribute('href'); if (!h || a.dataset.cur === '1' || /^https?:/.test(h)) return;
       var l = document.createElement('link'); l.rel = 'prefetch'; l.href = h + (h.indexOf('?') < 0 ? '?v=' : '&v=') + V; document.head.appendChild(l);
       a.setAttribute('href', l.href);
     }); } catch(e) {}
@@ -303,31 +303,31 @@
     <div class="hx-cap">เลือกระบบ</div>
     <div class="hx-list">
       
-      <a class="hx-it hx-violet" href="./" target="_top" data-act="0">
+      <a class="hx-it hx-violet" href="./" target="_top" data-cur="0">
         <span class="hx-ic">📅</span>
         <span class="hx-tx"><b>ระบบใบลา</b><small>ปฏิทินการลา · พิมพ์ใบลา PDF</small></span>
         
       </a>
       
-      <a class="hx-it hx-peach" href="./xray.html" target="_top" data-act="0">
+      <a class="hx-it hx-peach" href="./xray.html" target="_top" data-cur="0">
         <span class="hx-ic">📦</span>
         <span class="hx-tx"><b>คลังสินค้า X-ray</b><small>รับเข้า · เบิกใช้ · ของรออบ</small></span>
         
       </a>
       
-      <a class="hx-it hx-mint" href="./qa.html" target="_top" data-act="0">
+      <a class="hx-it hx-mint" href="./qa.html" target="_top" data-cur="0">
         <span class="hx-ic">✅</span>
         <span class="hx-tx"><b>Daily QA ห้อง X-ray</b><small>เช็กเครื่องรายวัน · ดูย้อนหลัง</small></span>
         
       </a>
       
-      <a class="hx-it hx-sky" href="./shift.html" target="_top" data-act="0">
+      <a class="hx-it hx-sky" href="./shift.html" target="_top" data-cur="0">
         <span class="hx-ic">🗓️</span>
         <span class="hx-tx"><b>ตารางงาน</b><small>ตารางทำงาน · เวรเที่ยง · ใครแทน · แลกเวร</small></span>
         
       </a>
       
-      <a class="hx-it hx-sky hx-act" href="./queue.html" target="_top" data-act="1">
+      <a class="hx-it hx-sky hx-act" href="./queue.html" target="_top" data-cur="1">
         <span class="hx-ic">🎫</span>
         <span class="hx-tx"><b>ระบบคิวตรวจ</b><small>ออกคิว · ห้องตรวจ · QA · จอ TV</small></span>
         <span class="hx-dot"></span>
@@ -338,7 +338,7 @@
     <div class="hx-cap" style="margin-top:18px">ผู้ดูแลระบบ</div>
     <div class="hx-list">
       
-      <a class="hx-it hx-mint" href="./admin.html" target="_top" data-act="0">
+      <a class="hx-it hx-mint" href="./admin.html" target="_top" data-cur="0">
         <span class="hx-ic">⚙️</span>
         <span class="hx-tx"><b>Admin</b><small>ตั้งค่าทุกระบบ · ใช้รหัสผู้ดูแล</small></span>
         
@@ -361,7 +361,7 @@
   dr.addEventListener('click', function (e) {
     var a = e.target.closest('.hx-it');
     if (!a) return;
-    if (a.dataset.act === '1') { e.preventDefault(); hxClose(); return; }
+    if (a.dataset.cur === '1') { e.preventDefault(); hxClose(); return; }
     document.getElementById('hxLoad').classList.add('hx-on');
   });
   // ปัดซ้ายเพื่อปิดเมนู (มือถือ)

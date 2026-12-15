@@ -71,7 +71,7 @@ const SPEED = v => `<script>
   }).catch(function(){}); } catch(e) {}
   window.addEventListener('load', function(){ setTimeout(function(){
     try { document.querySelectorAll('.hx-it[href]').forEach(function(a){
-      var h = a.getAttribute('href'); if (!h || a.dataset.act === '1' || /^https?:/.test(h)) return;
+      var h = a.getAttribute('href'); if (!h || a.dataset.cur === '1' || /^https?:/.test(h)) return;
       var l = document.createElement('link'); l.rel = 'prefetch'; l.href = h + (h.indexOf('?') < 0 ? '?v=' : '&v=') + V; document.head.appendChild(l);
       a.setAttribute('href', l.href);
     }); } catch(e) {}
