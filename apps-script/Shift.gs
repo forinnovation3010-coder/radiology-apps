@@ -3,7 +3,10 @@
  * เปิดหน้า:  <ลิงก์ /exec>?page=shift   หรือ GitHub: web/shift.html
  * หน้าเว็บ = ShiftPage.html
  *
- * ไฟล์ "ตารางเวร" (ระบบสร้างให้เองในโฟลเดอร์ "ระบบงานรังสีวิทยา") — แท็บต่อเดือน:
+ * แยก 4 ไฟล์ (ระบบสร้างให้เองในโฟลเดอร์ "ระบบงานรังสีวิทยา"):
+ *   ไฟล์ "ตารางงานรังสีเทคนิค" = แท็บ "งานเทค …" · ไฟล์ "ตารางงานผู้ช่วย" = แท็บ "งานผู้ช่วย …" · ไฟล์ "ตารางเวรเที่ยง" = แท็บ "เวรเที่ยง …"
+ *   ไฟล์ "ตารางเวร" = ตั้งค่า · เงื่อนไข · จับคู่ชื่อ · แทนคนลา · ประวัติแลกเวร
+ * แท็บต่อเดือน:
  *   📗 "งานเทค ธ.ค. 2569"     ตารางการทำงานรังสีเทคนิค  (แถว 2 = วันที่ | Flu | X-Ray 3 | แทน 1 | …)
  *   📗 "งานผู้ช่วย ธ.ค. 2569"  ตารางการทำงานผู้ช่วย     (หัวคอลัมน์แก้เองได้)
  *        แถว 3 ลงไป = วันที่ 1–31 ช่องละ 1 ชื่อ (วันหยุดเว้นว่างทั้งแถว, "/" = ไม่มีคน)
@@ -171,7 +174,13 @@ function shLock_(fn) {
   try { return fn(); } finally { if (!had) lock.releaseLock(); }
 }
 
+let _shSS = null;
 function shSS_() {
+  if (_shSS) return _shSS;
+  _shSS = shSSOpen_();
+  return _shSS;
+}
+function shSSOpen_() {
   const P = PropertiesService.getScriptProperties();
   let id = P.getProperty('SHIFT_SS_ID');
   if (id) { try { return SpreadsheetApp.openById(id); } catch (e) {} }
@@ -184,6 +193,44 @@ function shSS_() {
     P.setProperty('SHIFT_SS_ID', ss.getId());
     return ss;
   });
+}
+
+// ---------- แยกไฟล์: ตารางงานเทค / ตารางงานผู้ช่วย / เวรเที่ยง อยู่คนละไฟล์ ----------
+// ไฟล์ "ตารางเวร" เดิม = ไฟล์ตั้งค่า (ตั้งค่า · เงื่อนไข · จับคู่ชื่อ · แทนคนลา · ประวัติแลกเวร)
+// ครั้งแรกที่เปิด ระบบสร้างไฟล์ใหม่ให้เอง แล้วย้ายแท็บรายเดือนเดิมไปไว้ในไฟล์ใหม่
+const SH_FILES = {
+  tech: { prop: 'SHIFT_TECH_SS_ID', title: 'ตารางงานรังสีเทคนิค', prefix: () => SH_GROUPS.tech.tab },
+  asst: { prop: 'SHIFT_ASST_SS_ID', title: 'ตารางงานผู้ช่วย', prefix: () => SH_GROUPS.asst.tab },
+  duty: { prop: 'SHIFT_DUTY_SS_ID', title: 'ตารางเวรเที่ยง', prefix: () => 'เวรเที่ยง ' }
+};
+const _shFile = {};
+function shFileSS_(kind) {
+  if (_shFile[kind]) return _shFile[kind];
+  const F = SH_FILES[kind]; if (!F) throw new Error('ไม่รู้จักไฟล์: ' + kind);
+  const P = PropertiesService.getScriptProperties();
+  let id = P.getProperty(F.prop);
+  if (id) { try { return (_shFile[kind] = SpreadsheetApp.openById(id)); } catch (e) {} }
+  return (_shFile[kind] = shLock_(() => {
+    id = P.getProperty(F.prop);
+    if (id) { try { return SpreadsheetApp.openById(id); } catch (e) {} }
+    const ss = SpreadsheetApp.create(F.title);
+    ss.setSpreadsheetTimeZone(SH_TZ);
+    try { DriveApp.getFileById(ss.getId()).moveTo(DriveApp.getFolderById(P.getProperty('FOLDER_ID'))); } catch (e) {}
+    // ย้ายแท็บรายเดือนเดิมจากไฟล์ "ตารางเวร" มาไว้ไฟล์นี้
+    const old = shSS_(), pre = F.prefix();
+    const moving = old.getSheets().filter(t => t.getName().indexOf(pre) === 0);
+    moving.forEach(t => { const c = t.copyTo(ss); c.setName(t.getName()); });
+    if (moving.length) {
+      ss.getSheets().forEach(t => { if (moving.every(m => m.getName() !== t.getName()) && ss.getSheets().length > 1) ss.deleteSheet(t); });
+      moving.forEach(t => { try { old.deleteSheet(t); } catch (e) {} });
+    }
+    P.setProperty(F.prop, ss.getId());
+    return ss;
+  }));
+}
+// ลบแผ่นงานเปล่าที่ไฟล์ใหม่มีมาให้ (แผ่น1 / Sheet1) หลังมีแท็บจริงแล้ว
+function shDropBlank_(ss) {
+  ss.getSheets().forEach(t => { if (/^(Sheet|แผ่น|ชีต)\s*1$/.test(t.getName()) && ss.getSheets().length > 1 && t.getLastRow() === 0) ss.deleteSheet(t); });
 }
 
 // 'YYYY-MM' → ปี/เดือน/จำนวนวัน
@@ -203,9 +250,9 @@ const SH_COVER = 'แทนคนลา';
 
 /* ---------------- ตารางงาน (เทค / ผู้ช่วย) ---------------- */
 function shSheet_(M, g, create) {
-  const ss = shSS_(), sh = ss.getSheetByName(shTab_(g, M));
+  const ss = shFileSS_(g), sh = ss.getSheetByName(shTab_(g, M));
   if (sh || !create) return sh;
-  return shLock_(() => shCreateTab_(ss, M, g));
+  return shLock_(() => { const t = shCreateTab_(ss, M, g); shDropBlank_(ss); return t; });
 }
 
 function shCreateTab_(ss, M, g) {
@@ -257,7 +304,7 @@ function shRead_(sh, M) {
 
 /* ---------------- ตารางเวร (วันที่ | เทค | ผู้ช่วย | แทนเช้า | แทนเย็น) ---------------- */
 function shDutySheet_(M, create) {
-  const ss = shSS_();
+  const ss = shFileSS_('duty');
   let sh = ss.getSheetByName(shDutyTab_(M));
   if (sh || !create) return sh;
   return shLock_(() => {
@@ -278,6 +325,7 @@ function shDutySheet_(M, create) {
     }
     sh.setFrozenRows(2);
     for (let c = 2; c <= W; c++) sh.setColumnWidth(c, 100);
+    shDropBlank_(ss);
     return sh;
   });
 }
@@ -431,7 +479,7 @@ function shiftGetMonth(ym) {
   });
   out.duty = shReadDuty_(M, true).list;
   out.duty.forEach(x => { names[x.tech] = 1; names[x.asst] = 1; });
-  const P = shPrevYm_(M), pd = shSS_().getSheetByName(shDutyTab_(P)) ? shReadDuty_(P, false).list : [];
+  const P = shPrevYm_(M), pd = shFileSS_('duty').getSheetByName(shDutyTab_(P)) ? shReadDuty_(P, false).list : [];
   out.prevDuty = pd.length ? pd[pd.length - 1] : null;
   out.map = shReadMap_();
   shMapAdd_(Object.keys(names), out.map);
@@ -628,7 +676,7 @@ function shiftAutoFill(pin, r) {
     let src = work.find(has), base = null, k0 = 0;
     if (src) base = d0.grid[src - 1].slice();
     else {
-      const P = shPrevYm_(M), psh = shSS_().getSheetByName(shTab_(g, P));
+      const P = shPrevYm_(M), psh = shFileSS_(g).getSheetByName(shTab_(g, P));
       if (psh) {
         const pd = shRead_(psh, P), pw = [];
         for (let d = 1; d <= P.days; d++) if (!shOffDay_(P, d, hol) && pd.grid[d - 1].some(n => n && n !== '/')) pw.push(d);
@@ -674,5 +722,8 @@ function shiftAutoFill(pin, r) {
   });
 }
 
-// ตรวจรหัสผู้ดูแล + ลิงก์ชีต (ให้ผู้ดูแลเปิดไปพิมพ์ตาราง)
-function shiftAdmin(pin) { shAdmin_(pin); return shSS_().getUrl(); }
+// ตรวจรหัสผู้ดูแล + ลิงก์ชีตทุกไฟล์ (ตั้งค่า / งานเทค / งานผู้ช่วย / เวรเที่ยง)
+function shiftAdmin(pin) {
+  shAdmin_(pin);
+  return { settings: shSS_().getUrl(), tech: shFileSS_('tech').getUrl(), asst: shFileSS_('asst').getUrl(), duty: shFileSS_('duty').getUrl() };
+}

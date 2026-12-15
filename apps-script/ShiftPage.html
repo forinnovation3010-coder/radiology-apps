@@ -280,7 +280,7 @@ const todayKey = (() => { const d = new Date(); return d.getFullYear()+'-'+pad(d
 let D = null, ym = todayKey.slice(0,7), day = +todayKey.slice(8), view = 'day', grp = 'tech';
 let P1 = null, P2 = null;          // ตารางงาน: {day, col, name}
 let Q1 = null, Q2 = null;          // เวร: {role, day, name}
-let adminPin = '', editMode = false, editAt = null, pinCb = null;
+let adminPin = '', shUrls = null, editMode = false, editAt = null, pinCb = null;
 try { grp = localStorage.getItem('sh_grp') === 'asst' ? 'asst' : 'tech'; } catch(e) {}
 function store(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v);}catch(e){ return null; } }
 function toast(m, ms){ const t=$('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'), ms||2400); }
@@ -410,6 +410,7 @@ function render(){
   ['day','grid'].forEach(x=>$('v-'+x).classList.toggle('hidden', x!==view));
   $('admBox').classList.toggle('hidden', view!=='grid' || !editMode);
   $('admBtn').textContent = editMode ? '✅ เสร็จสิ้นการแก้' : '🔧 ผู้ดูแล: แก้ตาราง';
+  $('sheetLink').href = typeof shUrls === 'string' ? shUrls : (shUrls && (shUrls[grp] || shUrls.settings)) || '#';
   $('sheetLink').classList.toggle('hidden', !editMode); $('autoBtn').classList.toggle('hidden', !editMode);
   if (view==='day') renderDay(); else renderGrid();
   renderSheet();
@@ -796,7 +797,7 @@ function renderLeaveM(){
 /* ---------- ผู้ดูแล ---------- */
 function adminBtn(){
   if (editMode) { editMode = false; render(); return; }
-  askPin('ผู้ดูแล: แก้ตาราง', 'ใส่รหัสผู้ดูแลระบบ 4 หลัก (ไม่ใช่รหัสแก้ไขกลาง)', pin => api('shiftAdmin', pin).then(url => { adminPin = pin; editMode = true; $('sheetLink').href = url; P1=P2=Q1=Q2=null; render(); }));
+  askPin('ผู้ดูแล: แก้ตาราง', 'ใส่รหัสผู้ดูแลระบบ 4 หลัก (ไม่ใช่รหัสแก้ไขกลาง)', pin => api('shiftAdmin', pin).then(url => { adminPin = pin; editMode = true; shUrls = url; P1=P2=Q1=Q2=null; render(); }));
 }
 function openAuto(){ $('autoT').textContent = 'ตารางงาน'+G().label+' · '+$('mTitle').textContent; $('autoE').textContent = ''; $('autoR').innerHTML = ''; $('autoM').classList.remove('hidden'); }
 function runAuto(overwrite){
@@ -832,7 +833,7 @@ function editSave(){
   let a = null; try { a = JSON.parse(sessionStorage.getItem('qadm') || 'null'); } catch(e) {}
   if (q.get('edit') === '1' && a && a.p) {
     view = 'grid';
-    api('shiftAdmin', a.p).then(url => { adminPin = a.p; editMode = true; $('sheetLink').href = url; P1=P2=Q1=Q2=null; render(); toast('โหมดผู้ดูแล: แตะช่องเพื่อแก้ชื่อ'); })
+    api('shiftAdmin', a.p).then(url => { adminPin = a.p; editMode = true; shUrls = url; P1=P2=Q1=Q2=null; render(); toast('โหมดผู้ดูแล: แตะช่องเพื่อแก้ชื่อ'); })
       .catch(e => toast(e.message || String(e)));
   }
 })();
