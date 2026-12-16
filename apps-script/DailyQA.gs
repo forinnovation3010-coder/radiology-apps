@@ -251,7 +251,9 @@ function qaTodayStore_(today) {
 function qaInit() {
   const cfg = qaConfig_();
   const today = qaFmt_(new Date(), 'yyyy-MM-dd');
-  return { rooms: cfg.rooms, items: cfg.items, today: today, todayRec: qaTodayStore_(today), staff: qaStaff_() };
+  let issues = [];
+  try { issues = qaIssueList_(); } catch (e) {}
+  return { rooms: cfg.rooms, items: cfg.items, today: today, todayRec: qaTodayStore_(today), staff: qaStaff_(), issues: issues };
 }
 
 /** ดึงบันทึกของห้อง+วันที่ */
@@ -321,6 +323,11 @@ function qaSave(p) {
         failed: rec.failed, note: rec.note, results: rec.results, notes: rec.notes };
       qaProps_().setProperty('QA_TODAY', JSON.stringify({ date: today, recs: recs }));
     }
+    // ข้อที่ไม่ผ่าน → เปิดเรื่องติดตามแก้ไข (ถ้ายังไม่มีเรื่องค้างของห้อง+รายการนี้)
+    try {
+      const fails = items.filter(it => p.results[qaKey_(it)] === 'F');
+      if (fails.length) qaIssueOpen_(p.room, p.date, by, fails.map(it => ({ key: qaKey_(it), n: it.n, note: String((p.notes || {})[qaKey_(it)] || '').trim() })));
+    } catch (e) { console.error('qa issue: ' + e.message); }
   } finally {
     lock.releaseLock();
   }
@@ -353,4 +360,88 @@ function qaSetupFiles() {
     qaMonthSheet_(room, d, true);
     Logger.log('📗 ' + room + ': ' + qaRoomSS_(room, false).getUrl());
   });
+}
+
+
+/* ---------- ติดตามข้อที่ไม่ผ่าน (แจ้งซ่อม → แก้ไขแล้ว) ----------
+ * แท็บ QA_Issues ในไฟล์ "Daily QA - ตั้งค่า"
+ * สถานะ: รอแก้ไข → แจ้งซ่อมแล้ว → แก้ไขแล้ว   (เรื่องที่แก้ไขแล้ว แสดงในหน้าเว็บอีก 14 วัน)
+ */
+const QA_ISS = 'QA_Issues';
+const QA_ISS_HEAD = ['ID', 'วันที่พบ', 'ห้อง', 'รายการ', 'ปัญหา', 'ผู้พบ', 'สถานะ', 'อัปเดตโดย', 'อัปเดตเมื่อ', 'บันทึกการแก้ไข', 'key'];
+const QA_ST = ['รอแก้ไข', 'แจ้งซ่อมแล้ว', 'แก้ไขแล้ว'];
+
+function qaIssueSheet_() {
+  const ss = qaSS_();
+  let sh = ss.getSheetByName(QA_ISS);
+  if (!sh) {
+    sh = ss.insertSheet(QA_ISS);
+    sh.getRange(1, 1, 1, QA_ISS_HEAD.length).setValues([QA_ISS_HEAD]).setFontWeight('bold').setBackground(QA_HEAD_BG);
+    sh.setFrozenRows(1);
+    sh.getRange('A:K').setNumberFormat('@');
+    sh.setColumnWidth(4, 240); sh.setColumnWidth(5, 220); sh.setColumnWidth(10, 240);
+    sh.hideColumns(11);
+  }
+  return sh;
+}
+
+function qaIssueRows_() {
+  const sh = qaIssueSheet_(), lr = sh.getLastRow();
+  if (lr < 2) return [];
+  return sh.getRange(2, 1, lr - 1, QA_ISS_HEAD.length).getDisplayValues().map((r, i) => ({
+    row: i + 2, id: r[0], date: r[1], room: r[2], item: r[3], problem: r[4], by: r[5],
+    status: r[6] || 'รอแก้ไข', upBy: r[7], upAt: r[8], fix: r[9], key: r[10]
+  }));
+}
+
+// เรียกจาก qaSave (อยู่ใน lock แล้ว)
+function qaIssueOpen_(room, date, by, fails) {
+  const open = {};
+  qaIssueRows_().forEach(x => { if (x.status !== 'แก้ไขแล้ว') open[x.room + '|' + x.key] = x; });
+  const sh = qaIssueSheet_();
+  const add = [];
+  fails.forEach(f => {
+    const o = open[room + '|' + f.key];
+    if (o) {   // มีเรื่องค้างอยู่แล้ว: ถ้ามีโน้ตปัญหาใหม่ เติมให้
+      if (f.note && o.problem.indexOf(f.note) < 0) sh.getRange(o.row, 5).setValue((o.problem ? o.problem + ' / ' : '') + date.slice(5) + ' ' + f.note);
+      return;
+    }
+    add.push([String(Date.now()) + add.length, date, room, f.n, f.note, by, 'รอแก้ไข', '', '', '', f.key]);
+  });
+  if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, QA_ISS_HEAD.length).setNumberFormat('@').setValues(add);
+}
+
+/** เรื่องที่ยังไม่ปิด (ใช้ในแจ้งเตือน) */
+function qaOpenIssues_() {
+  return qaIssueRows_().filter(x => x.status !== 'แก้ไขแล้ว');
+}
+
+/** รายการสำหรับหน้าเว็บ: เรื่องค้าง + เรื่องที่เพิ่งแก้ไขภายใน 14 วัน */
+function qaIssueList_() {
+  const cut = qaFmt_(new Date(Date.now() - 14 * 86400000), 'yyyy-MM-dd');
+  return qaIssueRows_().filter(x => x.status !== 'แก้ไขแล้ว' || String(x.upAt).slice(0, 10) >= cut)
+    .map(x => ({ id: x.id, date: x.date, room: x.room, item: x.item, problem: x.problem, by: x.by, status: x.status, upBy: x.upBy, upAt: x.upAt, fix: x.fix }))
+    .reverse();
+}
+
+function qaIssues() { return qaIssueList_(); }
+
+/** อัปเดตสถานะ  p = { id, status, by, note } */
+function qaIssueUpdate(p) {
+  p = p || {};
+  if (QA_ST.indexOf(p.status) < 0) throw new Error('สถานะไม่ถูกต้อง');
+  const by = String(p.by || '').trim().slice(0, 60);
+  if (!by) throw new Error('กรุณาเลือกชื่อผู้อัปเดต');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const x = qaIssueRows_().find(r => r.id === String(p.id));
+    if (!x) throw new Error('ไม่พบเรื่องนี้ ลองโหลดใหม่');
+    const note = String(p.note || '').trim().slice(0, 300);
+    const fix = note ? (x.fix ? x.fix + ' / ' : '') + qaFmt_(new Date(), 'd/M') + ' ' + note : x.fix;
+    qaIssueSheet_().getRange(x.row, 7, 1, 4).setValues([[p.status, by, qaFmt_(new Date(), 'yyyy-MM-dd HH:mm'), fix]]);
+  } finally {
+    lock.releaseLock();
+  }
+  return qaIssueList_();
 }

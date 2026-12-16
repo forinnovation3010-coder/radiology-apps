@@ -146,7 +146,17 @@
       <div class="body" id="qBody"><div class="wait">กำลังโหลด…</div></div>
     </details>
 
-    <p class="hint" style="text-align:center">คลัง X-ray และ Daily QA ยังไม่มีการตั้งค่าสำหรับผู้ดูแล</p>
+    <!-- คลัง X-ray -->
+    <details class="sec">
+      <summary><span class="ic" style="background:#FFEBD9">📦</span><span class="t"><b>คลังสินค้า X-ray</b><small>เตือนหมดอายุ · อายุหลังอบ · ขั้นต่ำ · แก้ชื่อสินค้า</small></span><i>›</i></summary>
+      <div class="body" id="xBody"><div class="wait">กำลังโหลด…</div></div>
+    </details>
+
+    <!-- แจ้งเตือน LINE + สำรองข้อมูล -->
+    <details class="sec">
+      <summary><span class="ic" style="background:#DFF5E1">🔔</span><span class="t"><b>แจ้งเตือน LINE & สำรองข้อมูล</b><small>ส่งเข้ากลุ่มทุกวัน ~11:00 · สำรองชีตทุกเดือน</small></span><i>›</i></summary>
+      <div class="body" id="alBody"><div class="wait">กำลังโหลด…</div></div>
+    </details>
   </div>
 </main>
 <div class="modal hidden" id="calM" onclick="if(event.target===this&&!CAL_DIRTY)closeCal()">
@@ -205,6 +215,8 @@ function start(){
     .catch(e => { $('lvBody').innerHTML = $('ppBody').innerHTML = '<div class="wait">โหลดไม่สำเร็จ: ' + esc(msg(e)) + '</div>'; });
   api('queueAdminVoice', A, null).then(v => { V = v; drawQueue(); })
     .catch(e => { $('qBody').innerHTML = '<div class="wait">โหลดไม่สำเร็จ: ' + esc(msg(e)) + '</div>'; });
+  api('xrayAdmin', A.p).then(x => { X = x; drawXray(); drawAlert(); })
+    .catch(e => { $('xBody').innerHTML = $('alBody').innerHTML = '<div class="wait">โหลดไม่สำเร็จ: ' + esc(msg(e)) + '</div>'; });
   api('shiftAdmin', A.p).then(drawSheets).catch(e => { $('shLinks').innerHTML = '<span class="hint" style="margin:0">โหลดลิงก์ไม่สำเร็จ: ' + esc(msg(e)) + '</span>'; });
 }
 
@@ -361,6 +373,95 @@ function autoFill(over){
 function openShift(){
   try { localStorage.setItem('sh_grp', $('shG').value); } catch(e) {}
   location.href = pageUrl('shift', 'edit=1&ym=' + encodeURIComponent($('shYm').value) + '&g=' + $('shG').value);
+}
+
+/* ---------- คลัง X-ray ---------- */
+let X = null;
+function drawXray(){
+  const names = [...new Set(X.items.map(i => i.name))];
+  $('xBody').innerHTML =
+    '<div class="g2"><div><label>เตือนก่อนหมดอายุ (วัน)</label><input id="xWarn" type="number" min="1" max="365" inputmode="numeric" value="' + esc(X.warn) + '"></div>' +
+    '<div><label>อายุของหลังอบ (วัน) — ค่าตั้งต้นตอนรับคืนจากอบ</label><input id="xSter" type="number" min="1" max="1825" inputmode="numeric" value="' + esc(X.sterile) + '"></div></div>' +
+    '<h3>⚠️ ขั้นต่ำ (เตือน "ใกล้หมด" เมื่อเหลือเท่านี้หรือน้อยกว่า)</h3>' +
+    '<p class="hint" style="margin-top:0">เว้นว่าง = ใช้ค่าเริ่มต้น 2 ชิ้น · แก้แล้วกดบันทึกด้านล่าง</p>' +
+    '<input id="xQ" type="search" placeholder="🔍 ค้นหาสินค้า / คลัง" oninput="listMin()" style="margin-top:8px">' +
+    '<div id="xMin" style="max-height:340px;overflow:auto;margin-top:6px"></div>' +
+    '<button class="btn main" id="xSave" onclick="saveXray()">💾 บันทึกการตั้งค่าคลัง</button>' +
+    '<h3>✏️ แก้ชื่อสินค้า / รวมชื่อที่สะกดต่างกัน</h3>' +
+    '<p class="hint" style="margin-top:0">เปลี่ยนชื่อในคลัง ของรออบ และบาร์โค้ดให้ทั้งหมด ถ้าชื่อใหม่มีอยู่แล้วจะรวมเป็นรายการเดียวกัน (ประวัติเดิมไม่เปลี่ยน)</p>' +
+    '<label>ชื่อเดิม</label><select id="xFrom"><option value="">— เลือกสินค้า —</option>' + names.map(n => '<option>' + esc(n) + '</option>').join('') + '</select>' +
+    '<label>ชื่อใหม่</label><input id="xTo" list="xNames" placeholder="พิมพ์ชื่อใหม่ หรือเลือกชื่อที่จะรวมด้วย"><datalist id="xNames">' + names.map(n => '<option value="' + esc(n) + '">').join('') + '</datalist>' +
+    '<button class="btn ghost" style="width:100%;margin-top:10px" id="xRen" onclick="renameItem()">เปลี่ยนชื่อ</button>';
+  listMin();
+}
+function listMin(){
+  const q = ($('xQ').value || '').trim().toLowerCase();
+  const L = X.items.map((it, i) => Object.assign({ i }, it)).filter(it => !q || (it.name + ' ' + it.room).toLowerCase().includes(q));
+  $('xMin').innerHTML = L.map(it => '<div class="pl"><div><b>' + esc(it.name) + '</b><small>' + esc(it.room) + ' · เหลือ ' + it.qty + '</small></div>' +
+    '<input type="number" min="0" inputmode="numeric" style="width:76px;text-align:center" placeholder="2" data-i="' + it.i + '" value="' + esc(it.min) + '" oninput="X.items[this.dataset.i]._new=this.value"></div>').join('') ||
+    '<div class="wait">' + (X.items.length ? 'ไม่พบ' : 'ยังไม่มีของในคลัง') + '</div>';
+}
+function saveXray(){
+  const mins = X.items.filter(it => it._new !== undefined && String(it._new) !== String(it.min)).map(it => ({ name: it.name, room: it.room, min: it._new }));
+  const b = $('xSave'); b.disabled = true;
+  api('xrayAdminSave', A.p, { warn: $('xWarn').value, sterile: $('xSter').value, mins }).then(r => {
+    X.warn = +$('xWarn').value; X.sterile = +$('xSter').value;
+    X.items.forEach(it => { if (it._new !== undefined) { it.min = it._new === '' ? '' : +it._new; delete it._new; } });
+    try { localStorage.removeItem('xrayCache'); } catch(e) {}
+    toast('บันทึกแล้ว ✓' + (r.changed ? ' (แก้ขั้นต่ำ ' + r.changed + ' แถว)' : ''));
+  }).catch(e => alert(msg(e))).finally(() => b.disabled = false);
+}
+function renameItem(){
+  const from = $('xFrom').value, to = $('xTo').value.trim();
+  if (!from || !to) return toast('เลือกชื่อเดิมและพิมพ์ชื่อใหม่');
+  if (!confirm('เปลี่ยน "' + from + '" เป็น "' + to + '" ?')) return;
+  const b = $('xRen'); b.disabled = true;
+  api('xrayRenameItem', A.p, from, to).then(r => {
+    try { localStorage.removeItem('xrayCache'); } catch(e) {}
+    toast('เปลี่ยนชื่อแล้ว ✓ (' + r.changed + ' แถว)');
+    return api('xrayAdmin', A.p).then(x => { X = x; drawXray(); });
+  }).catch(e => alert(msg(e))).finally(() => b.disabled = false);
+}
+
+/* ---------- แจ้งเตือน LINE + สำรองข้อมูล ---------- */
+function drawAlert(){
+  $('alBody').innerHTML =
+    '<p class="hint" style="margin-top:0">ทุกวัน ~11:00 น. ส่งสรุปเข้ากลุ่ม LINE เฉพาะวันที่มีเรื่องต้องแจ้ง: ของหมดอายุ/ใกล้หมดอายุ/ใกล้หมด, ห้องที่ยังไม่ทำ Daily QA (วันทำการ), ข้อ QA ที่ยังไม่แก้, รถ Emergency ยังไม่เช็ก (ตั้งแต่วันที่ 20)</p>' +
+    '<p class="hint">สถานะตั้งเวลา: ' + (X.triggerOn ? '<b style="color:#2f9e6e">✅ ตั้งแล้ว</b>' : '<b style="color:var(--bad)">ยังไม่ได้ตั้ง</b> — เปิด Apps Script แล้วรันฟังก์ชัน <b>setupDailyAlert</b> 1 ครั้ง (หรือกดปุ่มตั้งเวลาด้านล่าง ถ้าอนุญาตสิทธิ์แล้ว)') + '</p>' +
+    '<label>LINE Channel access token' + (X.tokenSet ? ' (ใส่ไว้แล้ว — เว้นว่างถ้าไม่เปลี่ยน)' : '') + '</label>' +
+    '<input id="alTok" type="password" autocomplete="off" placeholder="' + (X.tokenSet ? '••••••••••' : 'วาง token จาก LINE Developers') + '">' +
+    '<label>Group ID ของกลุ่ม LINE</label><input id="alGrp" value="' + esc(X.line) + '" placeholder="C1234… (พิมพ์ #groupid ในกลุ่มที่มีบอท)">' +
+    '<label style="color:var(--ink)"><input type="checkbox" id="alOn"' + (X.alertOn ? ' checked' : '') + '>เปิดแจ้งเตือนทุกวัน</label>' +
+    '<button class="btn main" id="alSave" onclick="saveAlert()">💾 บันทึก</button>' +
+    '<div class="row"><button class="btn line" id="alTest" onclick="testAlert()">📨 ส่งทดสอบตอนนี้</button>' +
+      (X.triggerOn ? '' : '<button class="btn line" id="alInst" onclick="instAlert()">⏰ ตั้งเวลา 11:00</button>') + '</div>' +
+    '<p class="hint">ส่งล่าสุด: ' + esc(X.lastAlert || '—') + '<br>⚠️ LINE OA แพ็กเกจฟรีส่งได้ 300 ข้อความ/เดือน และส่งเข้ากลุ่ม 1 ครั้งนับตามจำนวนสมาชิกในกลุ่ม</p>' +
+    '<h3>🗂️ สำรองข้อมูล</h3>' +
+    '<p class="hint" style="margin-top:0">ทุกต้นเดือนระบบคัดลอก Google Sheet ทุกไฟล์ในโฟลเดอร์ "ระบบงานรังสีวิทยา" ไปไว้ที่โฟลเดอร์ย่อย "สำรองข้อมูลอัตโนมัติ" (เก็บ 12 เดือน)<br>สำรองล่าสุด: ' + esc(X.lastBackup || '—') + '</p>' +
+    '<button class="btn ghost" style="width:100%;margin-top:10px" id="bkNow" onclick="doBackup()">🗂️ สำรองตอนนี้</button>';
+}
+function saveAlert(){
+  const b = $('alSave'); b.disabled = true;
+  const tok = $('alTok').value.trim();
+  api('xrayAdminSave', A.p, { line: $('alGrp').value.trim(), alertOn: $('alOn').checked, token: tok }).then(() => {
+    X.line = $('alGrp').value.trim(); X.alertOn = $('alOn').checked; if (tok) X.tokenSet = tok !== '-';
+    drawAlert(); toast('บันทึกแล้ว ✓');
+  }).catch(e => alert(msg(e))).finally(() => b.disabled = false);
+}
+function testAlert(){
+  const b = $('alTest'); b.disabled = true; b.textContent = '⏳ กำลังส่ง…';
+  api('alertTestNow', A.p).then(() => toast('ส่งเข้ากลุ่มแล้ว ✓', 3000)).catch(e => alert(msg(e)))
+    .finally(() => { b.disabled = false; b.textContent = '📨 ส่งทดสอบตอนนี้'; });
+}
+function instAlert(){
+  const b = $('alInst'); b.disabled = true;
+  api('alertInstall', A.p).then(() => { X.triggerOn = true; drawAlert(); toast('ตั้งเวลาแล้ว ✓'); })
+    .catch(e => alert('ตั้งเวลาไม่ได้: ' + msg(e) + '\n\nให้เปิด Apps Script แล้วรันฟังก์ชัน setupDailyAlert 1 ครั้ง')).finally(() => b.disabled = false);
+}
+function doBackup(){
+  const b = $('bkNow'); b.disabled = true; b.textContent = '⏳ กำลังสำรอง (อาจใช้ 1–2 นาที)…';
+  api('backupNow', A.p).then(r => { X.lastBackup = 'เมื่อสักครู่ (' + r.files + ' ไฟล์)'; drawAlert(); toast('สำรองแล้ว ' + r.files + ' ไฟล์ ✓', 3000); })
+    .catch(e => { alert(msg(e)); b.disabled = false; b.textContent = '🗂️ สำรองตอนนี้'; });
 }
 
 /* ---------- ระบบคิว: เสียงประกาศ ---------- */

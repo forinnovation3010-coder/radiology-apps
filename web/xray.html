@@ -35,7 +35,7 @@
 </script>
 <script>
 (function(){
-  var V = "328f5f5393";
+  var V = "b6678637b0";
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){
     if (!j || !j.v || j.v === V) return;
     var k = 'rv_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1');
@@ -124,7 +124,23 @@
         /* ประวัติ */
         .h-day { font-size:12px; font-weight:700; color:#8A85A8; margin:14px 4px 6px; }
         .h-row { display:flex; gap:10px; align-items:center; padding:10px 4px; border-bottom:1px solid #F1EFF7; }
-        .h-in { background:#DFF6EC; } .h-out { background:#EFEAFF; } .h-ret { background:#FFE9DA; } .h-del { background:#FFE4EA; }
+        .h-in { background:#DFF6EC; } .h-out { background:#EFEAFF; } .h-ret { background:#FFE9DA; } .h-del { background:#FFE4EA; } .h-adj { background:#FFF3CC; } .h-mov { background:#DCEBFF; }
+        /* PIN */
+        .pdots { display:flex; gap:14px; justify-content:center; margin:14px 0 6px; }
+        .pdots i { width:14px; height:14px; border-radius:50%; background:#ECE6FB; }
+        .pdots i.on { background:#7C5CFF; }
+        .pdots.bad { animation: shk .35s; }
+        @keyframes shk { 25% { transform:translateX(-6px); } 75% { transform:translateX(6px); } }
+        .ppad { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:10px; }
+        .ppad button { height:54px; border-radius:16px; background:#F5F4FA; font-size:22px; font-weight:600; color:#2A2550; }
+        .ppad button:active { background:#EFEAFF; }
+        .ppad.busy { opacity:.5; pointer-events:none; }
+        /* รายงาน */
+        .rp-t { width:100%; border-collapse:collapse; font-size:12.5px; }
+        .rp-t th { position:sticky; top:0; background:#F3EFFF; color:#6D4DF2; font-weight:600; padding:7px 6px; text-align:right; }
+        .rp-t th:first-child, .rp-t td:first-child { text-align:left; }
+        .rp-t td { padding:7px 6px; border-bottom:1px solid #F1EFF7; text-align:right; }
+        .rp-t td small { display:block; color:#9A96B5; font-size:11px; text-align:left; }
 
         .checklist-item { cursor: pointer; }
         .checklist-item:active { transform: scale(0.98); }
@@ -290,6 +306,7 @@
             <div class="flex bg-white p-1 rounded-full shadow-sm shrink-0">
                 <button onclick="switchActionMode('IN')" id="modeBtn-IN" class="flex-1 py-3 rounded-full text-[15px] font-semibold zz-on text-white shadow-md transition">📥 นำเข้า</button>
                 <button onclick="switchActionMode('OUT')" id="modeBtn-OUT" class="flex-1 py-3 rounded-full text-[15px] font-semibold text-[#B9B3D6] bg-transparent transition">📤 เบิกใช้</button>
+                <button onclick="switchActionMode('MOVE')" id="modeBtn-MOVE" class="flex-1 py-3 rounded-full text-[15px] font-semibold text-[#B9B3D6] bg-transparent transition">🔁 โอนย้าย</button>
             </div>
 
             <div class="custom-card p-5 sm:p-6">
@@ -297,7 +314,7 @@
                 <form id="stockForm" onsubmit="submitStockForm(event)" class="space-y-4" autocomplete="off">
 
                     <div>
-                        <label class="lbl">คลัง / ห้อง</label>
+                        <label class="lbl" id="roomLbl">คลัง / ห้อง</label>
                         <select id="roomName" class="w-full input-pastel px-4 py-3.5 text-[15px] text-[#2A2550] warehouse-options" onchange="onRoomChange()"></select>
                     </div>
 
@@ -340,6 +357,12 @@
                     <div id="expiryFieldContainer">
                         <label class="lbl">วันหมดอายุ</label>
                         <input type="date" id="expiryDate" class="w-full input-pastel px-4 py-3.5 text-[15px]">
+                    </div>
+
+                    <div id="moveToField" class="hidden">
+                        <label class="lbl">โอนไปคลัง</label>
+                        <select id="moveTo" class="w-full input-pastel px-4 py-3.5 text-[15px] text-[#2A2550]"></select>
+                        <div class="text-[11.5px] text-[#9A96B5] mt-1.5 ml-2">วันหมดอายุและการส่งอบติดไปกับของ ไม่ต้องกรอกใหม่ · ไม่นับเป็นการเบิกใช้</div>
                     </div>
 
                     <div id="storageUseField" class="hidden">
@@ -389,7 +412,10 @@
             <div class="custom-card p-5 flex flex-col gap-3">
                 <div class="flex justify-between items-center">
                     <h3 class="text-base font-semibold text-[#2A2550]">ประวัติรับเข้า / เบิกใช้</h3>
-                    <button onclick="loadHistory(true)" class="text-xs font-bold text-[#7C5CFF] bg-[#EFEAFF] px-3 py-2 rounded-full active:scale-95">↻ โหลดใหม่</button>
+                    <div class="flex gap-2">
+                        <button onclick="openReport()" class="text-xs font-bold text-white zz-on px-3 py-2 rounded-full active:scale-95">📊 สรุปการใช้</button>
+                        <button onclick="loadHistory(true)" class="text-xs font-bold text-[#7C5CFF] bg-[#EFEAFF] px-3 py-2 rounded-full active:scale-95">↻</button>
+                    </div>
                 </div>
                 <input type="search" id="histSearch" oninput="debouncedHist()" placeholder="🔍 ค้นหาชื่อสินค้า / ผู้ทำรายการ / คลัง..." class="w-full input-pastel px-4 py-3 text-sm">
                 <div class="chips" id="histChips"></div>
@@ -438,7 +464,7 @@
     <div id="returnDateModal" class="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-5 hidden">
         <div class="bg-white w-full max-w-sm rounded-[2.5rem] p-7 space-y-5 shadow-2xl animate-pop border-4 border-[#A8E8CC]">
             <h3 class="font-extrabold text-xl text-[#1F7A5A] text-center" id="returnItemNameTitle">ระบุวันหมดอายุใหม่</h3>
-            <p class="text-sm text-[#8A85A8] text-center font-medium">กรุณาใส่วันหมดอายุหลังจากอบฆ่าเชื้อเสร็จ</p>
+            <p class="text-sm text-[#8A85A8] text-center font-medium">วันหมดอายุหลังอบฆ่าเชื้อ <span id="returnExpHint" class="block text-xs text-[#B9B3D6] font-normal mt-1"></span></p>
             <div class="space-y-1.5 mt-2">
                 <input type="date" id="returnExpDateInput" class="w-full input-pastel p-4 text-base font-bold text-center text-[#2A2550]">
             </div>
@@ -513,6 +539,63 @@
         </div>
     </div>
 
+    <!-- ใส่ PIN (ลบ / แก้ไข / ยกเลิกบาร์โค้ด) -->
+    <div id="pinModal" class="fixed inset-0 bg-black/45 z-[90] flex items-center justify-center p-5 hidden" onclick="if(event.target===this)pinCancel()">
+        <div class="bg-white w-full max-w-xs rounded-[2rem] p-6 shadow-2xl animate-pop text-center">
+            <div class="text-3xl">🔐</div>
+            <h3 class="font-semibold text-base text-[#2A2550] mt-1" id="pinTitle">ใส่รหัส PIN</h3>
+            <p class="text-xs text-[#9A96B5] mt-1">รหัสแก้ไขกลาง (ตัวเดียวกับระบบใบลา)</p>
+            <div class="pdots" id="pinDots"><i></i><i></i><i></i><i></i></div>
+            <div class="text-xs text-[#D92D55] h-4" id="pinErr"></div>
+            <div class="ppad" id="pinPad">
+                <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+                <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+                <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+                <button data-k="x" class="!text-sm !text-[#9A96B5]">ยกเลิก</button><button data-k="0">0</button><button data-k="del" aria-label="ลบ">⌫</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- แก้ไขล็อต -->
+    <div id="editModal" class="fixed inset-0 bg-black/45 z-[65] flex items-end sm:items-center justify-center sm:p-5 hidden" onclick="if(event.target===this)closeEdit()">
+        <div class="bg-white w-full max-w-sm rounded-t-[2rem] sm:rounded-[2rem] p-6 space-y-4 shadow-2xl animate-pop">
+            <div class="flex justify-between items-center">
+                <h3 class="font-semibold text-base text-[#2A2550]">✏️ แก้ไขล็อต</h3>
+                <button onclick="closeEdit()" class="text-gray-400 text-lg w-9 h-9">✕</button>
+            </div>
+            <div class="text-sm"><b id="edName" class="text-[#2A2550]"></b><div class="text-xs text-[#9A96B5]" id="edSub"></div></div>
+            <input type="hidden" id="edId">
+            <div class="grid grid-cols-2 gap-3">
+                <div><label class="lbl">จำนวนที่มีจริง</label><input type="number" id="edQty" min="0" inputmode="numeric" class="w-full input-pastel px-3 py-3 text-lg font-semibold text-center text-[#6D4DF2]"></div>
+                <div><label class="lbl">วันหมดอายุ</label><input type="date" id="edExp" class="w-full input-pastel px-3 py-3 text-sm"></div>
+            </div>
+            <div><label class="lbl">เหตุผล (ถ้ามี)</label><input id="edNote" maxlength="150" placeholder="เช่น กรอกผิด / นับสต๊อกจริง / ชำรุด" class="w-full input-pastel px-4 py-3 text-sm"></div>
+            <div class="flex gap-2">
+                <button onclick="deleteLotFromEdit()" class="bg-[#FFE1E6] text-[#D92D55] font-semibold text-sm px-4 py-3.5 rounded-2xl">🗑️ ลบล็อต</button>
+                <button id="edSave" onclick="saveEdit()" class="flex-1 btn-primary font-semibold text-base py-3.5">บันทึก</button>
+            </div>
+            <p class="text-[11px] text-[#B9B3D6] text-center">ต้องใส่ PIN · บันทึกลงประวัติเป็น "ปรับยอด"</p>
+        </div>
+    </div>
+
+    <!-- สรุปการใช้ -->
+    <div id="reportModal" class="fixed inset-0 bg-black/45 z-[65] flex items-end sm:items-center justify-center sm:p-5 hidden" onclick="if(event.target===this)closeReport()">
+        <div class="bg-white w-full max-w-lg rounded-t-[2rem] sm:rounded-[2rem] p-5 shadow-2xl animate-pop flex flex-col max-h-[92vh]">
+            <div class="flex justify-between items-center shrink-0">
+                <h3 class="font-semibold text-base text-[#2A2550]">📊 สรุปการใช้</h3>
+                <button onclick="closeReport()" class="text-gray-400 text-lg w-9 h-9">✕</button>
+            </div>
+            <div class="flex gap-2 mt-3 shrink-0">
+                <select id="rpKind" onchange="rpKindChange()" class="input-pastel px-3 py-2.5 text-sm"><option value="month">รายเดือน</option><option value="fy">รายปีงบ</option></select>
+                <input type="month" id="rpMonth" onchange="runReport()" class="flex-1 min-w-0 input-pastel px-3 py-2.5 text-sm">
+                <select id="rpFy" onchange="runReport()" class="flex-1 min-w-0 input-pastel px-3 py-2.5 text-sm hidden"></select>
+            </div>
+            <input type="search" id="rpSearch" oninput="drawReport()" placeholder="🔍 ค้นหาชื่อสินค้า" class="w-full input-pastel px-4 py-2.5 text-sm mt-2 shrink-0">
+            <div id="rpBody" class="overflow-auto mt-3 flex-1 min-h-[120px]"></div>
+            <button id="rpExport" onclick="exportReport()" class="w-full mt-3 bg-[#DDF5EA] text-[#1F7A5A] font-semibold text-sm py-3 rounded-2xl shrink-0">📗 เปิดเป็น Google Sheet (พิมพ์ / ส่งต่อ)</button>
+        </div>
+    </div>
+
     <div id="toast"></div>
 
     <script>
@@ -523,7 +606,8 @@
         let lastLoad = 0;
         const CACHE_KEY = 'xrayCache';
         const OP_KEY = 'xrayOperator';
-        const EXP_WARN_DAYS = 7;   // เตือนก่อนหมดอายุกี่วัน
+        let EXP_WARN_DAYS = 30;     // เตือนก่อนหมดอายุกี่วัน (ตั้งในหน้า Admin)
+        let STERILE_DAYS = 180;     // อายุของหลังอบ (วัน) ใช้เป็นค่าตั้งต้นตอนรับคืนจากอบ
         const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
         const $ = id => document.getElementById(id);
@@ -605,8 +689,9 @@
         // ใช้ข้อมูลชุดใหม่ keepInput=true คือไม่ล้างสิ่งที่กำลังพิมพ์อยู่
         function applyData(res, keepInput) {
             appData = res || {};
+            if (appData.cfg) { EXP_WARN_DAYS = +appData.cfg.warn || 30; STERILE_DAYS = +appData.cfg.sterile || 180; }
             const keep = {};
-            ['roomName', 'operatorSelect', 'targetRoom'].forEach(id => keep[id] = $(id).value);
+            ['roomName', 'operatorSelect', 'targetRoom', 'moveTo'].forEach(id => keep[id] = $(id).value);
             if (!keep.operatorSelect) keep.operatorSelect = lsGet(OP_KEY);
 
             initDropdowns();
@@ -655,8 +740,10 @@
             const off = "flex-1 py-3 rounded-full text-[15px] font-semibold text-[#B9B3D6] bg-transparent transition";
             $('modeBtn-IN').className = mode === 'IN' ? on : off;
             $('modeBtn-OUT').className = mode === 'OUT' ? on : off;
-            $('formTitle').innerText = mode === 'IN' ? "📝 บันทึกรับเข้าสินค้า" : "📤 บันทึกเบิกใช้สินค้า";
-            $('itemInputText').placeholder = mode === 'IN' ? "🔍 พิมพ์ค้นหา หรือพิมพ์ชื่อใหม่..." : "🔍 พิมพ์ค้นหา หรือเลือกสินค้าที่จะเบิก...";
+            $('modeBtn-MOVE').className = mode === 'MOVE' ? on : off;
+            $('formTitle').innerText = mode === 'IN' ? "📝 บันทึกรับเข้าสินค้า" : mode === 'OUT' ? "📤 บันทึกเบิกใช้สินค้า" : "🔁 โอนย้ายระหว่างคลัง";
+            $('roomLbl').innerText = mode === 'MOVE' ? 'จากคลัง' : 'คลัง / ห้อง';
+            $('itemInputText').placeholder = mode === 'IN' ? "🔍 พิมพ์ค้นหา หรือพิมพ์ชื่อใหม่..." : mode === 'OUT' ? "🔍 พิมพ์ค้นหา หรือเลือกสินค้าที่จะเบิก..." : "🔍 เลือกสินค้า (ล็อต) ที่จะโอนย้าย...";
             restoreBtn();
             updateFormFields();
         }
@@ -691,6 +778,14 @@
             if (!keepInput) resetItemFields();
             const inv = appData.inventory || [];
 
+            $('moveToField').classList.toggle('hidden', currentActionMode !== 'MOVE');
+            if (currentActionMode === 'MOVE') {
+                const keepTo = $('moveTo').value;
+                const dests = (appData.warehouses || []).filter(w => w !== room);
+                $('moveTo').innerHTML = dests.map(w => `<option value="${esc(w)}">${esc(w)}</option>`).join('');
+                if (dests.includes(keepTo)) $('moveTo').value = keepTo;
+                else { const big = dests.find(w => !w.includes('ใหญ่')); if (room.includes('ใหญ่') && big) $('moveTo').value = big; }
+            }
             if (currentActionMode === 'IN') {
                 $('expiryFieldContainer').classList.remove('hidden');
                 $('expiryDate').required = true;
@@ -711,7 +806,7 @@
                 $('expiryDate').required = false;
                 sterileDiv.classList.add('hidden');
                 const isStorage = room.includes('เก็บของ') || room.includes('คลังใหญ่');
-                $('storageUseField').classList.toggle('hidden', !isStorage);
+                $('storageUseField').classList.toggle('hidden', !isStorage || currentActionMode === 'MOVE');
                 // เรียงตามชื่อ แล้วล็อตที่หมดอายุก่อนขึ้นก่อน (หยิบของเก่าก่อน)
                 currentOptions = inv.filter(i => i.room === room && parseInt(i.qty) > 0)
                     .sort((a, b) => String(a.name).localeCompare(String(b.name), 'th') || expSort(a.exp).localeCompare(expSort(b.exp)))
@@ -763,13 +858,13 @@
         // ข้อมูลล็อตที่เลือก (เฉพาะตอนเบิก)
         function updateLotInfo() {
             const box = $('lotInfo');
-            const it = currentActionMode === 'OUT' && $('selectedItemId').value
+            const it = currentActionMode !== 'IN' && $('selectedItemId').value
                 ? (appData.inventory || []).find(i => String(i.id) === String($('selectedItemId').value)) : null;
             if (!it) { box.classList.add('hidden'); return; }
             const q = parseInt($('itemQty').value, 10) || 0;
             const over = q > it.qty;
             box.className = 'mt-2 ml-1 text-xs font-semibold rounded-2xl px-3 py-2 ' + (over ? 'bg-[#FFE4EA] text-[#D92D55]' : 'bg-[#F3EFFF] text-[#6D4DF2]');
-            box.innerHTML = `ล็อต EXP ${fmtD(it.exp)} · เหลือ ${it.qty} ชิ้น` + (over ? ` — เบิกเกินยอดคงเหลือ` : '');
+            box.innerHTML = `ล็อต EXP ${fmtD(it.exp)} · เหลือ ${it.qty} ชิ้น` + (over ? ` — เกินยอดคงเหลือ` : '');
         }
 
         function checkExistingSterileConfig() {
@@ -787,7 +882,7 @@
                 } else {
                     sterileDiv.classList.remove('hidden');
                 }
-            } else if (currentActionMode === 'OUT' || !isFluoro(room)) {
+            } else if (currentActionMode !== 'IN' || !isFluoro(room)) {
                 sterileDiv.classList.add('hidden');
             }
         }
@@ -996,10 +1091,9 @@
         $('bcLinked').addEventListener('click', e => {
             const b = e.target.closest('[data-un]'); if (!b) return;
             if (!confirm('ยกเลิกการผูกบาร์โค้ด ' + b.dataset.un + ' ?')) return;
-            google.script.run.withFailureHandler(err => bcMsg(esc(err.message), 'err')).withSuccessHandler(res => {
-                if (!res || !res.success) { bcMsg(esc(res && res.message), 'err'); return; }
+            withPin('ใส่ PIN เพื่อยกเลิกบาร์โค้ด', pin => call('unlinkBarcode', b.dataset.un, pin)).then(res => {
                 appData.barcodes = res.barcodes; saveCache(appData); renderBcLinked(); renderInventoryTable(); toast('ยกเลิกการผูกแล้ว');
-            }).unlinkBarcode(b.dataset.un);
+            }).catch(err => { if (err) bcMsg(esc(err), 'err'); });
         });
         async function onBcFile(input) {
             const f = input.files && input.files[0]; input.value = '';
@@ -1025,14 +1119,14 @@
                     bcMsg(`✓ ผูกกับ ${esc(name)} แล้ว สแกนกล่องถัดไปต่อได้เลย`, 'ok');
                     toast('🏷️ ผูกบาร์โค้ดแล้ว');
                     // ถ้าเปิดมาจากตอนเบิก ให้ใส่สินค้านั้นในฟอร์มต่อเลย
-                    if (currentActionMode === 'OUT' && !$('section-transaction').classList.contains('hidden') && !$('itemInputText').value) { closeBc(); applyCode(nb); }
+                    if (currentActionMode !== 'IN' && !$('section-transaction').classList.contains('hidden') && !$('itemInputText').value) { closeBc(); applyCode(nb); }
                 }).linkBarcode(nb, name);
         }
 
         // ================= บันทึกฟอร์ม =================
         function restoreBtn() {
             $('submitBtn').disabled = false;
-            $('submitBtn').innerText = currentActionMode === 'IN' ? "บันทึกข้อมูล ✨" : "ยืนยันการเบิก ✨";
+            $('submitBtn').innerText = currentActionMode === 'IN' ? "บันทึกข้อมูล ✨" : currentActionMode === 'OUT' ? "ยืนยันการเบิก ✨" : "ยืนยันโอนย้าย 🔁";
         }
 
         function submitStockForm(event) {
@@ -1055,8 +1149,9 @@
                 const found = (appData.inventory || []).find(i => String(i.id) === String(targetId));
                 if (found) {
                     itemName = found.name;
-                    if (qty > found.qty) { alert(`ล็อตนี้เหลือ ${found.qty} ชิ้น เบิก ${qty} ไม่ได้`); return; }
+                    if (qty > found.qty) { alert(`ล็อตนี้เหลือ ${found.qty} ชิ้น ${currentActionMode === 'MOVE' ? 'โอน' : 'เบิก'} ${qty} ไม่ได้`); return; }
                 }
+                if (currentActionMode === 'MOVE' && !$('moveTo').value) { alert('กรุณาเลือกคลังปลายทาง'); return; }
             }
 
             let finalCanSterile = $('canSterile').checked;
@@ -1080,6 +1175,7 @@
                 expiryDate: currentActionMode === 'IN' ? $('expiryDate').value : '',
                 operator: $('operatorSelect').value,
                 usedRoom: $('storageUseField').classList.contains('hidden') ? '' : $('targetRoom').value,
+                toRoom: currentActionMode === 'MOVE' ? $('moveTo').value : '',
                 canSterile: finalCanSterile,
                 sterileLocation: finalSterileLoc,
                 barcode: sendBarcode
@@ -1095,7 +1191,7 @@
                     restoreBtn();
                     if (res.success === false) { alert(res.message); return; }
                     histStale = true;
-                    const msg = (currentActionMode === 'IN' ? '📥 รับเข้า ' : '📤 เบิก ') + itemName + ' x' + qty + ' แล้ว';
+                    const msg = currentActionMode === 'MOVE' ? '🔁 โอน ' + itemName + ' x' + qty + ' ไป ' + $('moveTo').value + ' แล้ว' : (currentActionMode === 'IN' ? '📥 รับเข้า ' : '📤 เบิก ') + itemName + ' x' + qty + ' แล้ว';
                     // อยู่หน้าเดิม: เก็บคลัง/ผู้ทำรายการ/วันที่ไว้ ล้างแค่ช่องสินค้า จะได้บันทึกรายการต่อไปได้เลย
                     if (res.data && res.data.success) { lastLoad = Date.now(); saveCache(res.data); applyData(res.data, false); }
                     else { resetItemFields(); loadData(); }
@@ -1185,7 +1281,8 @@
                     const dl = l._dl, lq = parseInt(l.qty) || 0;
                     const tag = dl === null ? '' : dl < 0 ? '<span class="badge b-exp">หมดอายุแล้ว</span>' : dl <= EXP_WARN_DAYS ? `<span class="badge b-soon">อีก ${dl} วัน</span>` : '';
                     const del = (dl !== null && dl < 0) ? `<button data-del="${esc(l.id)}" aria-label="ลบล็อตนี้" class="text-[#D92D55] bg-[#FFE1E6] w-9 h-9 rounded-xl text-base shrink-0">🗑️</button>` : '';
-                    return `<div class="lot"><div class="min-w-0"><div class="text-sm font-semibold">EXP <b class="text-[#6D4DF2]">${fmtD(l.exp)}</b> ${tag}</div><div class="text-[11.5px] text-[#8A85A8]">เหลือ ${lq} ชิ้น${l.canSterile === 'YES' ? ' · ♨️ ส่งอบได้' : ''}</div></div>${del}</div>`;
+                    const ed = `<button data-edit="${esc(l.id)}" aria-label="แก้ไขล็อตนี้" class="text-[#6D4DF2] bg-[#F3EFFF] w-9 h-9 rounded-xl text-base shrink-0">✏️</button>`;
+                    return `<div class="lot"><div class="min-w-0 flex-1"><div class="text-sm font-semibold">EXP <b class="text-[#6D4DF2]">${fmtD(l.exp)}</b> ${tag}</div><div class="text-[11.5px] text-[#8A85A8]">เหลือ ${lq} ชิ้น${l.canSterile === 'YES' ? ' · ♨️ ส่งอบได้' : ''}</div></div>${ed}${del}</div>`;
                 }).join('') || `<div class="lot"><div class="text-sm text-[#D92D55] font-semibold">ของหมดแล้ว — รับเข้าใหม่ได้ด้วยปุ่มด้านล่าง</div>${g.zeroIds.length ? `<button data-del="${esc(g.zeroIds.join(','))}" class="text-xs text-[#8A85A8] bg-[#F5F4FA] px-3 py-2 rounded-xl shrink-0">ไม่ใช้แล้ว ลบ</button>` : ''}</div>`;
                 return `<div class="inv-row${openKeys.has(g.key) ? ' open' : ''}" data-key="${esc(g.key)}" id="row-${encodeURIComponent(g.key)}">
                     <button class="inv-head" data-toggle="1">
@@ -1202,7 +1299,8 @@
                         ${lots}
                         <div class="flex gap-2 mt-3">
                             <button data-act="OUT" class="act bg-[#EFEAFF] text-[#6D4DF2]"${g.totalQty > 0 ? '' : ' disabled style="opacity:.45"'}>📤 เบิก</button>
-                            <button data-act="IN" class="act bg-[#DDF5EA] text-[#1F7A5A]">📥 รับเข้าเพิ่ม</button>
+                            <button data-act="IN" class="act bg-[#DDF5EA] text-[#1F7A5A]">📥 รับเข้า</button>
+                            <button data-act="MOVE" class="act bg-[#DCEBFF] text-[#2F5FA8]"${g.totalQty > 0 ? '' : ' disabled style="opacity:.45"'}>🔁 โอน</button>
                         </div>
                     </div>
                 </div>`;
@@ -1214,6 +1312,8 @@
             const g = buildGroups().find(x => x.key === row.dataset.key);
             const del = e.target.closest('[data-del]');
             if (del) { deleteItem(del.dataset.del); return; }
+            const ed = e.target.closest('[data-edit]');
+            if (ed) { openEdit(ed.dataset.edit); return; }
             const act = e.target.closest('[data-act]');
             if (act && g) { if (!act.disabled) quickAction(act.dataset.act, g.room, g.name); return; }
             if (e.target.closest('[data-toggle]')) {
@@ -1229,7 +1329,7 @@
             switchActionMode(mode);
             $('roomName').value = room;
             updateFormFields();
-            if (mode === 'OUT') {
+            if (mode === 'OUT' || mode === 'MOVE') {
                 const opt = currentOptions.find(o => o.name === name);
                 if (opt) selectOption(opt.id, opt.name);
             } else {
@@ -1244,26 +1344,112 @@
             if (list.length > 1 || !(appData.inventory || []).some(i => String(i.id) === list[0] && parseInt(i.qty) > 0)) {
                 if (!confirm('ลบรายการนี้ออกจากหน้าคลังใช่หรือไม่?')) return;
             } else if (!confirm('ต้องการลบล็อตนี้ออกจากคลังใช่หรือไม่?')) return;
-            const id = list.shift();
-            if (list.length) { list.forEach(x => google.script.run.deleteInventoryItem(x, $('operatorSelect').value)); }
-            toast('กำลังลบ...');
-            google.script.run
-                .withFailureHandler(err => alert('ลบไม่สำเร็จ: ' + (err && err.message ? err.message : err)))
-                .withSuccessHandler(res => {
-                    if (res && res.success === false) { alert(res.message || 'ลบไม่สำเร็จ'); return; }
+            withPin('ใส่ PIN เพื่อลบ', pin => call('deleteInventoryItem', list.join(','), $('operatorSelect').value, pin))
+                .then(res => {
                     histStale = true;
                     if (res && res.data && res.data.success) { saveCache(res.data); applyData(res.data, true); }
                     else loadData();
+                    closeEdit();
                     toast('ลบแล้ว ✓');
-                })
-                .deleteInventoryItem(id, $('operatorSelect').value);
+                }).catch(err => { if (err) alert('ลบไม่สำเร็จ: ' + err); });
         }
+
+        // ---------- PIN ----------
+        // เรียก Apps Script แบบ Promise: ถ้าผลลัพธ์ success === false ถือว่าล้มเหลว
+        function call(fn, ...args) {
+            return new Promise((ok, no) => google.script.run
+                .withFailureHandler(e => no((e && e.message) || String(e)))
+                .withSuccessHandler(r => (r && r.success === false) ? no(r.message || r.error || 'ไม่สำเร็จ') : ok(r))[fn](...args));
+        }
+        let pinBuf = '', pinResolve = null, pinReject = null;
+        const PIN_KEY = 'xpin';
+        function askPin(title) {
+            return new Promise((ok, no) => {
+                pinResolve = ok; pinReject = no; pinBuf = '';
+                $('pinTitle').textContent = title || 'ใส่รหัส PIN';
+                $('pinErr').textContent = ''; drawPin();
+                $('pinPad').classList.remove('busy');
+                $('pinModal').classList.remove('hidden');
+            });
+        }
+        function drawPin() { [...$('pinDots').children].forEach((x, i) => x.classList.toggle('on', i < pinBuf.length)); }
+        function pinCancel() { $('pinModal').classList.add('hidden'); if (pinReject) pinReject(null); pinResolve = pinReject = null; }
+        function pinKey(k) {
+            if ($('pinPad').classList.contains('busy')) return;
+            if (k === 'x') return pinCancel();
+            pinBuf = k === 'del' ? pinBuf.slice(0, -1) : (pinBuf.length < 4 ? pinBuf + k : pinBuf);
+            $('pinErr').textContent = ''; drawPin();
+            if (pinBuf.length === 4) { $('pinPad').classList.add('busy'); const r = pinResolve; r && r(pinBuf); }
+        }
+        $('pinPad').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) pinKey(b.dataset.k); });
+        document.addEventListener('keydown', e => {
+            if ($('pinModal').classList.contains('hidden')) return;
+            if (/^[0-9]$/.test(e.key)) pinKey(e.key); else if (e.key === 'Backspace') pinKey('del'); else if (e.key === 'Escape') pinCancel();
+        });
+        // ทำงานที่ต้องใช้ PIN: ใช้ PIN ที่จำไว้ในแท็บนี้ก่อน ถ้าผิด/ยังไม่มี ค่อยถาม (ผิดถามใหม่ได้)
+        async function withPin(title, fn) {
+            let pin = ''; try { pin = sessionStorage.getItem(PIN_KEY) || ''; } catch (e) {}
+            let asked = false;
+            for (;;) {
+                if (!pin) { pin = await askPin(title); asked = true; }
+                try {
+                    const r = await fn(pin);
+                    try { sessionStorage.setItem(PIN_KEY, pin); } catch (e) {}
+                    if (asked) $('pinModal').classList.add('hidden');
+                    return r;
+                } catch (err) {
+                    const m = String(err || '');
+                    if (/PIN|รหัส/.test(m)) {
+                        try { sessionStorage.removeItem(PIN_KEY); } catch (e) {}
+                        pin = '';
+                        if (/หลายครั้ง/.test(m)) { $('pinModal').classList.add('hidden'); throw m; }
+                        if (!asked) continue;
+                        // ถามใหม่ในหน้าต่างเดิม
+                        pinBuf = ''; drawPin(); $('pinPad').classList.remove('busy');
+                        $('pinErr').textContent = m;
+                        $('pinDots').classList.remove('bad'); void $('pinDots').offsetWidth; $('pinDots').classList.add('bad');
+                        pin = await new Promise((ok, no) => { pinResolve = ok; pinReject = no; });
+                        continue;
+                    }
+                    if (asked) $('pinModal').classList.add('hidden');
+                    throw m;
+                }
+            }
+        }
+
+        // ---------- แก้ไขล็อต ----------
+        function openEdit(id) {
+            const l = (appData.inventory || []).find(i => String(i.id) === String(id));
+            if (!l) return toast('ไม่พบล็อตนี้ ลองโหลดใหม่');
+            $('edId').value = l.id;
+            $('edName').textContent = l.name;
+            $('edSub').textContent = l.room + ' · EXP ' + fmtD(l.exp).replace(/<[^>]*>/g, '') + ' · ในระบบ ' + l.qty + ' ชิ้น';
+            $('edQty').value = parseInt(l.qty) || 0;
+            $('edExp').value = toISO(l.exp);
+            $('edNote').value = '';
+            $('editModal').classList.remove('hidden');
+        }
+        function closeEdit() { $('editModal').classList.add('hidden'); }
+        function saveEdit() {
+            const q = parseInt($('edQty').value, 10);
+            if (isNaN(q) || q < 0) { alert('จำนวนต้องเป็น 0 ขึ้นไป'); return; }
+            const p = { id: $('edId').value, qty: q, exp: $('edExp').value, operator: $('operatorSelect').value, note: $('edNote').value.trim() };
+            const btn = $('edSave'); btn.disabled = true; btn.textContent = '⏳ กำลังบันทึก...';
+            withPin('ใส่ PIN เพื่อแก้ไข', pin => call('xrayEditLot', pin, p))
+                .then(res => {
+                    histStale = true; closeEdit();
+                    if (res.data && res.data.success) { saveCache(res.data); applyData(res.data, true); } else loadData();
+                    toast('✏️ แก้ไขแล้ว');
+                }).catch(err => { if (err) alert(err); })
+                .finally(() => { btn.disabled = false; btn.textContent = 'บันทึก'; });
+        }
+        function deleteLotFromEdit() { deleteItem($('edId').value); }
 
         // ================= หน้าประวัติ =================
         let histRows = null, histStale = true, histType = 'ALL', histLimit = 80, histLoading = false;
         const debouncedHist = debounce(() => { histLimit = 80; renderHistory(); }, 200);
-        const H_TYPES = [['ALL', 'ทั้งหมด'], ['รับเข้า', '📥 รับเข้า'], ['เบิกใช้', '📤 เบิกใช้'], ['รับคืนจากอบ', '♨️ รับคืนจากอบ'], ['ลบออก', '🗑️ ลบออก']];
-        const H_STYLE = { 'รับเข้า': ['h-in', '📥', '+'], 'เบิกใช้': ['h-out', '📤', '−'], 'รับคืนจากอบ': ['h-ret', '♨️', '+'], 'ลบออก': ['h-del', '🗑️', '−'] };
+        const H_TYPES = [['ALL', 'ทั้งหมด'], ['รับเข้า', '📥 รับเข้า'], ['เบิกใช้', '📤 เบิกใช้'], ['โอนย้าย', '🔁 โอนย้าย'], ['รับคืนจากอบ', '♨️ รับคืนจากอบ'], ['ปรับยอด', '✏️ ปรับยอด'], ['ลบออก', '🗑️ ลบออก']];
+        const H_STYLE = { 'รับเข้า': ['h-in', '📥', '+'], 'เบิกใช้': ['h-out', '📤', '−'], 'รับคืนจากอบ': ['h-ret', '♨️', '+'], 'ลบออก': ['h-del', '🗑️', '−'], 'ปรับยอด': ['h-adj', '✏️', ''], 'โอนย้าย': ['h-mov', '🔁', ''] };
 
         function loadHistory(force) {
             if (histLoading || (!force && !histStale && histRows)) { renderHistory(); return; }
@@ -1307,6 +1493,53 @@
             });
             if (rows.length > histLimit) html += `<button onclick="histLimit+=80;renderHistory()" class="w-full mt-2 py-3 rounded-2xl bg-[#EFEAFF] text-[#6D4DF2] text-sm font-bold">แสดงเพิ่ม (${rows.length - histLimit} รายการ)</button>`;
             $('historyList').innerHTML = html;
+        }
+
+        // ================= สรุปการใช้ (รายเดือน / รายปีงบ) =================
+        let rpData = null, rpSeq = 0;
+        function curFy() { const d = new Date(); return (d.getMonth() >= 9 ? d.getFullYear() + 1 : d.getFullYear()) + 543; }
+        function openReport() {
+            if (!$('rpMonth').value) $('rpMonth').value = localISO(new Date()).slice(0, 7);
+            if (!$('rpFy').options.length) { const f = curFy(); $('rpFy').innerHTML = [f, f - 1, f - 2].map(y => `<option value="FY${y}">ปีงบ ${y}</option>`).join(''); }
+            $('reportModal').classList.remove('hidden');
+            runReport();
+        }
+        function closeReport() { $('reportModal').classList.add('hidden'); }
+        function rpKindChange() {
+            const fy = $('rpKind').value === 'fy';
+            $('rpMonth').classList.toggle('hidden', fy); $('rpFy').classList.toggle('hidden', !fy);
+            runReport();
+        }
+        function rpPeriod() { return $('rpKind').value === 'fy' ? $('rpFy').value : $('rpMonth').value; }
+        function runReport() {
+            const per = rpPeriod(); if (!per) return;
+            const my = ++rpSeq;
+            $('rpBody').innerHTML = '<div class="text-center py-10 text-[#8A85A8]"><span class="spin"></span> กำลังสรุป...</div>';
+            call('xrayReport', per).then(r => { if (my !== rpSeq) return; rpData = r; drawReport(); })
+                .catch(e => { if (my === rpSeq) $('rpBody').innerHTML = `<p class="text-center py-8 text-[#D92D55]">${esc(e)}</p>`; });
+        }
+        function drawReport() {
+            if (!rpData) return;
+            const q = $('rpSearch').value.trim().toLowerCase();
+            const rows = rpData.rows.filter(o => !q || o.name.toLowerCase().includes(q));
+            if (!rows.length) { $('rpBody').innerHTML = `<div class="text-center py-10 text-[#8A85A8]">${rpData.rows.length ? 'ไม่พบสินค้าที่ค้นหา' : 'ไม่มีรายการใน' + esc(rpData.title)}</div>`; return; }
+            const tot = rows.reduce((a, o) => (a.in += o.in, a.out += o.out, a), { in: 0, out: 0 });
+            const fy = rpData.kind === 'fy';
+            const where = o => Object.keys(o.rooms).sort((a, b) => o.rooms[b] - o.rooms[a]).map(k => esc(k) + ' ' + o.rooms[k]).join(' · ');
+            $('rpBody').innerHTML = `<div class="text-xs text-[#8A85A8] mb-2">${esc(rpData.title)} · ${rows.length} รายการ · รับเข้ารวม ${tot.in} · เบิกใช้รวม ${tot.out}${fy ? ' · เฉลี่ย/เดือน = เบิกทั้งปี ÷ 12' : ''}</div>
+                <table class="rp-t"><thead><tr><th>สินค้า</th><th>รับเข้า</th><th>เบิกใช้</th>${fy ? '<th>เฉลี่ย/ด.</th>' : '<th>ลบ/ปรับ</th>'}<th>คงเหลือ</th></tr></thead><tbody>` +
+                rows.map(o => `<tr><td>${esc(o.name)}${o.out ? `<small>${where(o)}</small>` : ''}</td><td>${o.in || '-'}</td><td><b>${o.out || '-'}</b></td>${fy ? `<td>${o.out ? Math.round(o.out / 12 * 10) / 10 : '-'}</td>` : `<td>${(o.del || o.adj) ? (o.del ? '−' + o.del : '') + (o.adj ? ' ' + (o.adj > 0 ? '+' : '') + o.adj : '') : '-'}</td>`}<td>${o.stock}</td></tr>`).join('') +
+                '</tbody></table>';
+        }
+        function exportReport() {
+            const per = rpPeriod(); if (!per) return;
+            const btn = $('rpExport'), old = btn.textContent;
+            btn.disabled = true; btn.textContent = '⏳ กำลังสร้าง Google Sheet...';
+            const w = window.open('', '_blank');
+            if (w) w.document.write('<p style="font-family:sans-serif;padding:24px">กำลังสร้างรายงาน…</p>');
+            call('xrayReportExport', per).then(r => { if (w) w.location.href = r.url; else location.href = r.url; })
+                .catch(e => { if (w) w.close(); alert('สร้างไม่สำเร็จ: ' + e); })
+                .finally(() => { btn.disabled = false; btn.textContent = old; });
         }
 
         // ================= ของรออบ / แจ้งเตือน =================
@@ -1376,7 +1609,9 @@
         function openReturnModal(id, name) {
             $('returnItemId').value = id;
             $('returnItemNameTitle').innerText = "รับคืน: " + name;
-            setToday('returnExpDateInput');
+            const ed = new Date(); ed.setDate(ed.getDate() + STERILE_DAYS);
+            $('returnExpDateInput').value = localISO(ed);
+            $('returnExpHint').textContent = 'ตั้งให้ +' + STERILE_DAYS + ' วันจากวันนี้ (แก้ได้ · เปลี่ยนค่าตั้งต้นที่หน้า Admin)';
             $('returnOperatorSelect').innerHTML = $('operatorSelect').innerHTML;
             $('returnOperatorSelect').value = $('operatorSelect').value;
             $('returnDateModal').classList.remove('hidden');
@@ -1388,6 +1623,7 @@
             const newExpiry = $('returnExpDateInput').value;
             const returnOperator = $('returnOperatorSelect').value;
             if (!newExpiry) { alert('กรุณาเลือกวันหมดอายุ'); return; }
+            if (daysLeft(newExpiry) !== null && daysLeft(newExpiry) <= 0 && !confirm('วันหมดอายุคือวันนี้หรือผ่านมาแล้ว ของจะขึ้นว่า "หมดอายุ" ทันที ยืนยันใช่ไหม?')) return;
             if (!returnOperator) { alert('กรุณาระบุผู้ทำรายการ'); return; }
             const btn = $('confirmReturnBtn');
             btn.innerText = "กำลังรับคืน...";

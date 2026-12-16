@@ -35,7 +35,7 @@
 </script>
 <script>
 (function(){
-  var V = "328f5f5393";
+  var V = "b6678637b0";
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){
     if (!j || !j.v || j.v === V) return;
     var k = 'rv_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1');
@@ -118,6 +118,17 @@
   table.m th.today{background:var(--peach-soft)}
   .legend{font-size:12px;color:var(--mute);margin-top:8px}
   .print-title{display:none}
+  .tabs button .n{display:inline-block;min-width:18px;margin-left:4px;padding:0 6px;border-radius:99px;background:var(--bad);color:#fff;font-size:11px}
+  .iss{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+  .iss b{font-weight:600}
+  .iss .meta{font-size:12px;color:var(--mute);margin-top:4px}
+  .iss .prob{font-size:13px;margin-top:6px;background:var(--bad-soft);color:#a33d52;border-radius:10px;padding:6px 10px}
+  .iss .fix{font-size:12.5px;margin-top:6px;color:#2f7d61}
+  .iss .acts{display:flex;gap:8px;margin-top:10px}
+  .iss .acts .btn{flex:1;padding:9px;font-size:14px}
+  .chip.wait{background:var(--peach-soft);color:#c0662c}
+  .modal{position:fixed;inset:0;background:rgba(40,30,60,.4);z-index:30;display:flex;align-items:center;justify-content:center;padding:14px}
+  .modal .card{width:100%;max-width:400px;margin:0}
   @media print{
     @page{size:A4 landscape;margin:8mm}
     header,.tabs,.ctrl,.bar,.legend,.hint,.hx-dr,.hx-ov,.hx-load{display:none!important}
@@ -265,6 +276,7 @@
     <div class="tabs">
       <button id="tCheck" class="on" onclick="showTab('check')">เช็กวันนี้</button>
       <button id="tHist" onclick="showTab('hist')">ดูย้อนหลัง</button>
+      <button id="tIss" onclick="showTab('iss')">🔧 ติดตามแก้ไข<span class="n hidden" id="issN"></span></button>
     </div>
     <div id="paneCheck">
       <p class="hint" id="todayText"></p>
@@ -283,6 +295,10 @@
       </div>
       <div class="print-title" id="printTitle"></div>
       <div id="monthBox"></div>
+    </div>
+    <div id="paneIss" class="hidden">
+      <p class="hint">ข้อที่กด ✗ ตอนเช็กจะมาอยู่ที่นี่จนกว่าจะกด "แก้ไขแล้ว" · ข้อมูลอยู่ในแท็บ QA_Issues ของไฟล์ Daily QA - ตั้งค่า</p>
+      <div id="issBox"></div>
     </div>
   </section>
 
@@ -309,6 +325,22 @@
   <div class="prog" id="prog"></div>
   <button class="btn main" id="saveBtn" onclick="save()">บันทึก</button>
 </div></div>
+
+<div class="modal hidden" id="issM" onclick="if(event.target===this)closeIss()">
+  <div class="card">
+    <b id="issT" style="font-size:16px"></b>
+    <div class="hint" id="issS" style="margin:4px 0 10px"></div>
+    <label class="f">ผู้อัปเดต</label>
+    <select id="issBy"></select>
+    <label class="f" style="margin-top:10px">บันทึก (ถ้ามี)</label>
+    <input id="issNote" maxlength="300" placeholder="เช่น แจ้งช่าง บ.xxx / เปลี่ยนอะไหล่แล้ว">
+    <input type="hidden" id="issId"><input type="hidden" id="issSt">
+    <div class="row2" style="margin-top:12px">
+      <button class="btn ghost" onclick="closeIss()">ยกเลิก</button>
+      <button class="btn main" id="issSave" style="width:auto" onclick="saveIss()">บันทึก</button>
+    </div>
+  </div>
+</div>
 
 <div class="toast" id="toast"></div>
 
@@ -340,6 +372,7 @@ function qaApply(d){
   const hr = $('hRoom').value; $('hRoom').innerHTML = d.rooms.map(r => '<option>'+esc(r)+'</option>').join(''); if (hr) $('hRoom').value = hr;
   if (!$('hMonth').value) $('hMonth').value = d.today.slice(0,7);
   renderRooms();
+  renderIss();
   const by = $('cBy').value;
   $('cBy').innerHTML = '<option value="">— เลือกชื่อเจ้าหน้าที่ —</option>' + (d.staff||[]).map(n => '<option>'+esc(n)+'</option>').join('');
   setBy(by || store('qa_by'));
@@ -362,8 +395,10 @@ function setBy(name){
 function showTab(t){
   $('tCheck').classList.toggle('on', t==='check');
   $('tHist').classList.toggle('on', t==='hist');
+  $('tIss').classList.toggle('on', t==='iss');
   $('paneCheck').classList.toggle('hidden', t!=='check');
   $('paneHist').classList.toggle('hidden', t!=='hist');
+  $('paneIss').classList.toggle('hidden', t!=='iss');
   if (t==='hist' && !$('monthBox').innerHTML) loadMonth();
 }
 
@@ -475,12 +510,50 @@ function save(){
       btn.disabled = false;
       store('qa_by', by);
       if (rec.date === S.today) S.todayRec[cur.room] = rec;
+      if (rec.summary !== 'ผ่านทั้งหมด') google.script.run.withSuccessHandler(l => { S.issues = l; renderIss(); }).qaIssues();
       $('monthBox').innerHTML = '';
       toast('บันทึกแล้ว ✓');
       backHome();
     })
     .withFailureHandler(e => { btn.disabled = false; btn.textContent = 'บันทึก'; toast('บันทึกไม่สำเร็จ: ' + e.message, 3500); })
     .qaSave({ room: cur.room, date: $('cDate').value, by: by, results: cur.results, notes: notes, note: $('cNote').value });
+}
+
+/* ---------- ติดตามข้อที่ไม่ผ่าน ---------- */
+const ST_CHIP = { 'รอแก้ไข': 'bad', 'แจ้งซ่อมแล้ว': 'wait', 'แก้ไขแล้ว': 'ok' };
+function renderIss(){
+  const L = S.issues || [], open = L.filter(x => x.status !== 'แก้ไขแล้ว');
+  $('issN').textContent = open.length; $('issN').classList.toggle('hidden', !open.length);
+  if (!L.length){ $('issBox').innerHTML = '<div class="loading">ไม่มีข้อที่ต้องติดตาม 🎉</div>'; return; }
+  $('issBox').innerHTML = L.map(x =>
+    '<div class="iss"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+esc(x.room)+' · '+esc(x.item)+'</b><span class="chip '+(ST_CHIP[x.status]||'')+'" style="flex:none;align-self:flex-start">'+esc(x.status)+'</span></div>' +
+    '<div class="meta">พบ '+esc(thDate(x.date))+' · '+esc(x.by)+(x.upBy ? ' · อัปเดต '+esc(x.upAt)+' '+esc(x.upBy) : '')+'</div>' +
+    (x.problem ? '<div class="prob">'+esc(x.problem)+'</div>' : '') +
+    (x.fix ? '<div class="fix">🛠 '+esc(x.fix)+'</div>' : '') +
+    (x.status !== 'แก้ไขแล้ว' ? '<div class="acts">' +
+      (x.status === 'รอแก้ไข' ? '<button class="btn ghost" data-id="'+esc(x.id)+'" data-st="แจ้งซ่อมแล้ว">📞 แจ้งซ่อมแล้ว</button>' : '') +
+      '<button class="btn ghost" style="background:var(--ok-soft);color:var(--ok)" data-id="'+esc(x.id)+'" data-st="แก้ไขแล้ว">✅ แก้ไขแล้ว</button></div>' : '') +
+    '</div>').join('');
+}
+$('issBox').addEventListener('click', e => { const b = e.target.closest('[data-st]'); if (b) openIss(b.dataset.id, b.dataset.st); });
+function openIss(id, st){
+  const x = (S.issues || []).find(i => i.id === id); if (!x) return;
+  $('issId').value = id; $('issSt').value = st;
+  $('issT').textContent = (st === 'แก้ไขแล้ว' ? '✅ ' : '📞 ') + st;
+  $('issS').textContent = x.room + ' · ' + x.item;
+  $('issBy').innerHTML = '<option value="">— เลือกชื่อ —</option>' + (S.staff||[]).map(n => '<option>'+esc(n)+'</option>').join('');
+  const last = store('qa_by'); if (last && (S.staff||[]).indexOf(last) >= 0) $('issBy').value = last;
+  $('issNote').value = '';
+  $('issM').classList.remove('hidden');
+}
+function closeIss(){ $('issM').classList.add('hidden'); }
+function saveIss(){
+  const by = $('issBy').value; if (!by){ toast('กรุณาเลือกชื่อ'); return; }
+  const btn = $('issSave'); btn.disabled = true;
+  google.script.run
+    .withSuccessHandler(l => { btn.disabled = false; S.issues = l; try { localStorage.setItem('qa_init', JSON.stringify(S)); } catch(e) {} renderIss(); closeIss(); toast('อัปเดตแล้ว ✓'); })
+    .withFailureHandler(e => { btn.disabled = false; toast(e.message, 3500); })
+    .qaIssueUpdate({ id: $('issId').value, status: $('issSt').value, by: by, note: $('issNote').value });
 }
 
 /* ---------- ดูย้อนหลังรายเดือน ---------- */
