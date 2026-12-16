@@ -1,7 +1,7 @@
 {
   "name": "คลังสินค้า X-ray",
   "short_name": "X-ray General",
-  "start_url": "./?app=1",
+  "start_url": "../web/xray.html",
   "scope": "../",
   "display": "standalone",
   "background_color": "#FDE9BE",
