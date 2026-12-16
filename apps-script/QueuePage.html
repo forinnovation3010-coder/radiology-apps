@@ -498,9 +498,9 @@
   function renderStation(){
     const rooms = allRooms(), sel = S.room;
     const selRoom = rooms.filter(r => r.id === sel)[0];
-    const monitor = rooms.map(r => { const cur = S.queues.filter(q => q.exams.some(e => !e.done && e.actualRoom === r.id))[0];
+    const monitor = rooms.map(r => { const inRoom = S.queues.filter(q => q.exams.some(e => !e.done && e.actualRoom === r.id));
       return `<div class="col-6 col-md-3"><div class="room-monitor-pill"><span class="badge bg-secondary p-2 rounded-3">${esc(r.id)}</span>
-        <div class="text-truncate">${cur ? `<span class="badge bg-warning text-dark">คิว ${esc(cur.queueNo)}</span>` : '<span class="text-success"><i class="bi bi-circle-fill" style="font-size:8px"></i> ว่าง</span>'}</div></div></div>`; }).join('');
+        <div class="d-flex flex-wrap gap-1">${inRoom.length ? inRoom.map(q => `<span class="badge bg-warning text-dark">${esc(q.queueNo)}</span>`).join('') : '<span class="text-success"><i class="bi bi-circle-fill" style="font-size:8px"></i> ว่าง</span>'}</div></div></div>`; }).join('');
     let list = S.queues.filter(q => q.status === 'Waiting' || q.status === 'In Progress');
     if (selRoom) list = list.filter(q => q.exams.some(e => !e.done && (e.actualRoom === selRoom.id || (!e.actualRoom && e.cat === selRoom.cat))));
     list.sort((a, b) => (urgent(b.type) - urgent(a.type)) || (a.row - b.row));
@@ -603,7 +603,7 @@
     const d = S.tv, A = $('displayCalling'), B = $('displayWaiting'); if (!d || !A || !B) return;
     const latest = d.recent[0] ? d.recent[0].queueNo : '';
     const cards = [];
-    d.rooms.forEach(r => { if (r.now) cards.push({ no: r.now, badge: `<div class="room-badge-big">เข้าห้อง: ${esc(r.id)}</div>`, cls: 'bg-white shadow-sm' }); });
+    d.rooms.forEach(r => (r.list || (r.now ? [r.now] : [])).forEach(no => cards.push({ no: no, badge: `<div class="room-badge-big">เข้าห้อง: ${esc(r.id)}</div>`, cls: 'bg-white shadow-sm' })));
     d.pickup.forEach(n => cards.push({ no: n, badge: '<div class="room-badge-big bg-primary text-white mt-2">รับเอกสารที่ ช่อง 8</div>', cls: 'bg-light' }));
     d.qa.forEach(n => cards.push({ no: n, badge: '<div class="room-badge-big bg-warning-subtle text-warning-emphasis border border-warning mt-2 fs-6">อยู่ระหว่างการตรวจสอบภาพเอกซเรย์</div>', cls: 'bg-white shadow-sm border-warning' }));
     cards.sort((a, b) => (b.no === latest) - (a.no === latest));

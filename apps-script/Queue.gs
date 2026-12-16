@@ -327,8 +327,7 @@ function queueCall(pin, row, queueNo, roomId) {
     const rows = qTodayRows_(sh);
     const q = qFindRow_(rows, row, queueNo);
     const room = qRoomById_(roomId);
-    const busyHere = rows.filter(r => r.row !== q.row && r.exams.some(x => !x.done && x.actualRoom === roomId))[0];
-    if (busyHere) throw new Error(roomId + ' ยังมีคิว ' + busyHere.queueNo + ' อยู่ กด "ตรวจเสร็จ" ก่อน');
+    // ห้องเดียวเรียกได้หลายคิวพร้อมกัน (ไม่บล็อกถ้าห้องยังมีคิวอื่นอยู่)
     const elsewhere = q.exams.filter(x => !x.done && x.actualRoom && x.actualRoom !== roomId)[0];
     if (elsewhere) throw new Error('คิว ' + q.queueNo + ' กำลังตรวจอยู่ที่ ' + elsewhere.actualRoom);
     let n = 0;
@@ -451,7 +450,8 @@ function queueDisplay(sinceId) {
     const cur = rows.filter(q => q.exams.some(x => !x.done && x.actualRoom === r.id))[0];
     const wait = rows.filter(q => q.status === 'Waiting' || q.status === 'In Progress')
       .filter(q => q.exams.some(x => !x.done && !x.actualRoom && x.cat === r.cat)).length;
-    return { id: r.id, sub: r.sub, cat: r.cat, now: cur ? cur.queueNo : '', wait: wait };
+    const list = rows.filter(q => q.exams.some(x => !x.done && x.actualRoom === r.id)).map(q => q.queueNo);
+    return { id: r.id, sub: r.sub, cat: r.cat, now: list[0] || '', list: list, wait: wait };
   });
   return {
     lastId: calls.length ? calls[0].id : 0,
