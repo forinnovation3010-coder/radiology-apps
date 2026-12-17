@@ -35,7 +35,7 @@
 </script>
 <script>
 (function(){
-  var V = "fdc75a7d52";
+  var V = "b09b158eb3";
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){
     if (!j || !j.v || j.v === V) return;
     var k = 'rv_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1');
@@ -481,9 +481,9 @@ let editId = null;
 function drawPeople(){
   $('ppBody').innerHTML =
     '<h3 id="pfT">➕ เพิ่มบุคลากร</h3><div class="g2">' +
-      '<div><label>รหัสพนักงาน (ID)</label><input id="pid"></div><div><label>ชื่อ-สกุล</label><input id="pn"></div>' +
+      '<input id="pid" type="hidden"><div><label>ชื่อ-สกุล</label><input id="pn"></div>' +
       '<div><label>ตำแหน่ง</label><input id="pp"></div><div><label>กลุ่มงาน/ฝ่าย</label><input id="pd" value="กลุ่มงานรังสีวิทยา"></div>' +
-      '<div><label>ประเภทบุคลากร</label><select id="pt">' + TYPES.map(t => '<option>' + t + '</option>').join('') + '</select></div>' +
+      '<div><label>ประเภทบุคลากร</label><select id="pt"><option value="">— ไม่ระบุ —</option>' + TYPES.map(t => '<option>' + t + '</option>').join('') + '</select></div>' +
       '<div style="display:none"><label>วันลาพักผ่อนสะสม</label><input id="pc" type="number" value="0"></div>' +
       '<div><label>เบอร์ติดต่อ / ที่อยู่ระหว่างลา</label><input id="pk"></div>' +
     '</div><div class="row"><button class="btn main" style="margin:0;flex:2" id="pSave" onclick="savePerson()">💾 บันทึก</button><button class="btn line" onclick="clearP()">ล้างฟอร์ม</button></div>' +
@@ -493,20 +493,21 @@ function drawPeople(){
 function listP(){
   const ps = (S.people || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'th'));
   $('pCount').textContent = ps.length;
-  $('pList').innerHTML = ps.map(p => '<div class="pl"><div><b>' + esc(p.name) + '</b><small>' + esc(p.pos || '') + ' · ' + esc(p.type || '') + ' · ID ' + esc(p.id) + '</small></div>' +
+  $('pList').innerHTML = ps.map(p => '<div class="pl"><div><b>' + esc(p.name) + '</b><small>' + esc(p.pos || '') + (p.type ? ' · ' + esc(p.type) : '') + (p.contact ? ' · ' + esc(p.contact) : '') + '</small></div>' +
     '<button class="btn ghost s" onclick="editP(\'' + esc(p.id) + '\')">แก้ไข</button><button class="btn del s" onclick="delP(\'' + esc(p.id) + '\',this)">ลบ</button></div>').join('') || '<div class="wait">ยังไม่มีรายชื่อ</div>';
 }
 function editP(id){
   const p = S.people.find(x => String(x.id) === String(id)); if (!p) return;
   editId = p.id; $('pfT').textContent = '✏️ แก้ไข: ' + p.name;
   $('pid').value = p.id; $('pid').readOnly = true; $('pn').value = p.name; $('pp').value = p.pos || ''; $('pd').value = p.dept || '';
-  $('pt').value = p.type || TYPES[0]; $('pc').value = p.carry || 0; $('pk').value = p.contact || '';
+  $('pt').value = p.type || ''; $('pc').value = p.carry || 0; $('pk').value = p.contact || '';
   $('pfT').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-function clearP(){ editId = null; $('pfT').textContent = '➕ เพิ่มบุคลากร'; ['pid','pn','pp','pk'].forEach(k => $(k).value = ''); $('pid').readOnly = false; $('pd').value = 'กลุ่มงานรังสีวิทยา'; $('pt').value = TYPES[0]; $('pc').value = 0; }
+function clearP(){ editId = null; $('pfT').textContent = '➕ เพิ่มบุคลากร'; ['pid','pn','pp','pk'].forEach(k => $(k).value = ''); $('pid').readOnly = false; $('pd').value = 'กลุ่มงานรังสีวิทยา'; $('pt').value = ''; $('pc').value = 0; }
 function savePerson(){
-  const id = $('pid').value.trim(), n = $('pn').value.trim();
-  if (!id || !n) return toast('กรอกรหัสพนักงานและชื่อก่อน');
+  // ไม่ต้องกรอก ID: ระบบสร้างให้เอง (ใช้ภายในเท่านั้น)
+  const id = $('pid').value.trim() || ('P' + Date.now().toString(36)), n = $('pn').value.trim();
+  if (!n) return toast('กรอกชื่อก่อน');
   const old = S.people.find(x => String(x.id) === id) || {};
   const p = { id, name: n, pos: $('pp').value, dept: $('pd').value, type: $('pt').value, carry: +$('pc').value || 0, contact: $('pk').value, sub: old.sub || '' };
   const b = $('pSave'); b.disabled = true;
