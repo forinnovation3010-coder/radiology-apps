@@ -57,6 +57,9 @@ body { font-family: 'Prompt', sans-serif; background-color: #F8F5FF; }
       <button onclick="goToStock()" class="w-full text-left px-4 py-3 rounded-2xl hover:bg-slate-50 text-slate-600 font-semibold text-xs flex items-center gap-3 transition-colors">
         <span class="text-base">📦</span> ระบบคลังอุปกรณ์ (Stock)
       </button>
+      <button type="button" onclick="goToAdmin()" class="w-full text-left px-4 py-3 rounded-2xl hover:bg-slate-50 text-slate-600 font-semibold text-xs flex items-center gap-3 transition-colors">
+        <span class="text-base">⚙️</span> Admin (ตั้งค่าระบบ)
+      </button>
     </nav>
   </div>
   <div class="text-[11px] text-slate-400 text-center">รพ.ระยอง Intervention Unit</div>
@@ -79,7 +82,6 @@ body { font-family: 'Prompt', sans-serif; background-color: #F8F5FF; }
         🔍 ตัวกรอง <span id="activePatientFilterDot" class="w-2 h-2 rounded-full bg-pastelPurple hidden"></span>
       </button>
       <button onclick="exportCompletedAdmissionsExcel()" class="px-5 py-2.5 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-700 rounded-full text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5 active:scale-95">📥 Export Excel</button>
-      <button onclick="syncFiscalFiles()" class="px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-full text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5 active:scale-95">🔄 อัปเดตไฟล์ปีงบ</button>
     </div>
   </header>
 
@@ -666,6 +668,21 @@ function closeDrawer() { $('drawerMenu').classList.add('-translate-x-full'); $('
 function openPatientFilterDrawer() { $('patientFilterOverlay').classList.remove('hidden'); $('patientFilterDrawer').classList.remove('translate-x-full'); }
 function closePatientFilterDrawer() { $('patientFilterOverlay').classList.add('hidden'); $('patientFilterDrawer').classList.add('translate-x-full'); }
 
+function goToAdmin() {
+  google.script.run.withSuccessHandler(function (baseUrl) {
+    const targetUrl = baseUrl + '?page=admin';
+    try {
+      const a = document.createElement('a');
+      a.href = targetUrl;
+      a.target = '_top';
+      document.body.appendChild(a);
+      a.click();
+    } catch (e) {
+      window.location.href = targetUrl;
+    }
+  }).getScriptUrl();
+}
+
 function goToStock() {
   google.script.run.withSuccessHandler(function (baseUrl) {
     const targetUrl = baseUrl + '?page=stock';
@@ -1218,16 +1235,6 @@ function exportCompletedAdmissionsExcel() {
     XLSX.utils.book_append_sheet(wb, ws, 'ยอดรับบริการจริง');
     XLSX.writeFile(wb, `รายงานรับบริการจริง_${localISO()}.xlsx`);
   }).catch(err => alert('เกิดข้อผิดพลาด: ' + err.message));
-}
-
-// ---------- อัปเดตไฟล์ปีงบ (สำเนา) ทันที ไม่ต้องรอตี 1 ----------
-function syncFiscalFiles() {
-  if (!confirm('อัปเดตไฟล์ปีงบ (สำเนา) จากข้อมูลล่าสุดตอนนี้เลยหรือไม่?')) return;
-  toast('กำลังอัปเดตไฟล์ปีงบ...');
-  google.script.run.withSuccessHandler(r => {
-    if (r && r.success) toast('อัปเดตไฟล์ปีงบแล้ว ' + (r.summary || ''));
-    else alert('อัปเดตไม่สำเร็จ: ' + ((r && r.error) || ''));
-  }).withFailureHandler(e => alert('อัปเดตไม่สำเร็จ: ' + e.message)).exportFiscalYearFilesNow();
 }
 
 // ---------- จองคิว ----------

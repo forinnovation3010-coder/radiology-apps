@@ -45,6 +45,9 @@ body { font-family: 'Prompt', sans-serif; background-color: #F8F5FF; }
       <button onclick="closeDrawer()" class="w-full text-left px-4 py-3 rounded-2xl bg-pastelPurple text-white font-semibold text-xs flex items-center gap-3 shadow-md shadow-pastelPurple/20">
         <span class="text-base">📦</span> ระบบคลังอุปกรณ์ (Stock)
       </button>
+      <button type="button" onclick="goToAdmin()" class="w-full text-left px-4 py-3 rounded-2xl hover:bg-slate-50 text-slate-600 font-semibold text-xs flex items-center gap-3 transition-colors">
+        <span class="text-base">⚙️</span> Admin (ตั้งค่าระบบ)
+      </button>
     </nav>
   </div>
   <div class="text-[11px] text-slate-400 text-center">รพ.ระยอง Intervention Unit</div>
@@ -565,6 +568,21 @@ window.onload = function () {
   setType('รับ');
   loadData();
 };
+
+function goToAdmin() {
+  google.script.run.withSuccessHandler(function (baseUrl) {
+    const targetUrl = baseUrl + '?page=admin';
+    try {
+      const a = document.createElement('a');
+      a.href = targetUrl;
+      a.target = '_top';
+      document.body.appendChild(a);
+      a.click();
+    } catch (e) {
+      window.location.href = targetUrl;
+    }
+  }).getScriptUrl();
+}
 
 function goToPatient() {
   google.script.run.withSuccessHandler(function (baseUrl) {

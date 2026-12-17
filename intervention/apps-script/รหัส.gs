@@ -39,12 +39,12 @@ function doGet(e) {
   if (page === 'stock') {
     targetFile = 'stock';
     pageTitle = 'Intervention Device - ระบบคลังอุปกรณ์';
+  } else if (page === 'admin') {
+    targetFile = 'admin';
+    pageTitle = 'Admin - ตั้งค่าระบบ Intervention';
   }
   const template = HtmlService.createTemplateFromFile(targetFile);
   template.currentPage = page;
-  template.patientFileId = PATIENT_FILE_ID;
-  template.stockFileId = STOCK_FILE_ID;
-  template.settingFileId = SETTING_FILE_ID;
   return template.evaluate()
     .setTitle(pageTitle)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1.0')
@@ -636,11 +636,12 @@ function getStockSheet_(ss) {
     if (names.indexOf(all[i].getName().trim().toLowerCase()) >= 0) return all[i];
   }
   for (let i = 0; i < all.length; i++) {
+    if (all[i].getName() === ITEM_SHEET) continue;
     const lc = Math.max(all[i].getLastColumn(), 1);
     const hdr = all[i].getRange(1, 1, 1, lc).getValues()[0].join('|').toLowerCase();
     if (hdr.indexOf('barcode') >= 0 || hdr.indexOf('trans') >= 0) return all[i];
   }
-  return all[0];
+  return all.filter(x => x.getName() !== ITEM_SHEET)[0] || all[0];
 }
 
 function stockCols_(headerRow) {
@@ -688,6 +689,15 @@ function loadPriceMap_() {
       if (ch !== null) p[1] = ch;
     });
   }
+  // ราคาที่ตั้งในหน้า Admin ใช้แทนราคาจากแถวรับ
+  const master = loadItemMaster_();
+  Object.keys(master).forEach(k => {
+    const m = master[k];
+    if (m.cost === null && m.charge === null) return;
+    const p = map[k] || (map[k] = [null, null]);
+    if (m.cost !== null) p[0] = m.cost;
+    if (m.charge !== null) p[1] = m.charge;
+  });
   cachePut_('prices', map, TTL.data);
   return map;
 }
@@ -789,6 +799,26 @@ function buildInventory_() {
       itemName: itemName, expireDate: exp, recorder: r[7] || '-', qty: qty, hn: r[HN_COL] || '-'
     });
   }
+
+  // ค่าที่ตั้งในหน้า Admin (แท็บ ข้อมูลอุปกรณ์) ใช้แทนค่าจากแถว และเพิ่มอุปกรณ์ที่ยังไม่เคยรับเข้า
+  const master = loadItemMaster_();
+  const byClean = {};
+  Object.keys(itemMap).forEach(k => { const it = itemMap[k]; byClean[itemPriceKey_(it.name, it.company)] = it; });
+  Object.keys(master).forEach(mk => {
+    const m = master[mk];
+    let it = byClean[mk];
+    if (!it) {
+      it = itemMap[m.name + '|' + m.company] = { key: m.name + '|' + m.company, name: m.name, category: m.category, company: m.company,
+        stock: 0, minQty: null, barcode: '', barcodes: [], batches: {} };
+    }
+    if (m.category) it.category = m.category;
+    if (m.minQty !== undefined) it.minQty = (m.minQty === null || isNaN(m.minQty)) ? null : m.minQty;
+    if (m.barcodes.length) { it.barcodes = m.barcodes.slice(); it.barcode = m.barcodes[m.barcodes.length - 1]; }
+    if (it.category) categories.add(it.category);
+    if (it.company) companies.add(it.company);
+    const rk = it.category + '|' + it.company + '|' + it.name;
+    if (!rawSeen[rk]) { rawSeen[rk] = 1; rawList.push({ category: it.category, company: it.company, itemName: it.name }); }
+  });
 
   // ส่งประวัติแค่ 10 รายการล่าสุดต่ออุปกรณ์ (หน้าเว็บแสดงแค่ 10 อยู่แล้ว) ลดขนาดข้อมูลที่ส่ง
   const perKey = {}, transactions = [];

@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>Admin - ตั้งค่าระบบ Intervention</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: { extend: {
+    fontFamily: { prompt: ['Prompt', 'sans-serif'] },
+    colors: { pastelBg: '#F8F5FF', pastelPurple: '#9381FF', pastelPurpleLight: '#EDE8FF', pastelBorder: '#F0ECFC' },
+    boxShadow: { 'soft-3d': '0 10px 25px -5px rgba(147, 129, 255, 0.12), 0 8px 10px -6px rgba(147, 129, 255, 0.08)' }
+  } }
+}
+</script>
+<style>
+body { font-family: 'Prompt', sans-serif; background-color: #F8F5FF; }
+@media (max-width: 640px) { input, select, textarea { font-size: 16px !important; } }
+.inp { width: 100%; padding: .55rem .8rem; border: 1px solid #e2e8f0; border-radius: .9rem; background: #fff; font-size: .85rem; outline: none; }
+.inp:focus { border-color: #9381FF; box-shadow: 0 0 0 3px rgba(147, 129, 255, .15); }
+.lbl { display: block; font-size: .72rem; font-weight: 600; color: #64748b; margin-bottom: .25rem; }
+.btn { padding: .55rem 1.1rem; border-radius: 9999px; font-size: .8rem; font-weight: 600; transition: all .15s; }
+.btn:active { transform: scale(.96); }
+.btn:disabled { opacity: .5; cursor: default; transform: none; }
+.btn-main { background: #9381FF; color: #fff; box-shadow: 0 4px 10px rgba(147, 129, 255, .3); }
+.btn-main:hover { background: #7f6bf5; }
+.btn-soft { background: #fff; border: 1px solid #e2e8f0; color: #334155; }
+.btn-soft:hover { background: #f8fafc; }
+.btn-red { background: #fff1f2; border: 1px solid #fecdd3; color: #be123c; }
+.btn-red:hover { background: #ffe4e6; }
+.sub { padding: .45rem .95rem; border-radius: 9999px; font-size: .75rem; font-weight: 600; background: #fff; border: 1px solid #F0ECFC; color: #475569; white-space: nowrap; }
+.sub.on { background: #9381FF; color: #fff; border-color: #9381FF; }
+.card { background: #fff; border: 1px solid #F0ECFC; border-radius: 1.5rem; box-shadow: 0 10px 25px -5px rgba(147, 129, 255, 0.12); }
+</style>
+</head>
+<body class="text-slate-700 min-h-screen p-3 md:p-6 relative">
+
+<!-- เมนู Slide Drawer ด้านซ้าย -->
+<div id="drawerOverlay" onclick="closeDrawer()" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40 hidden transition-opacity"></div>
+<aside id="drawerMenu" class="fixed top-0 left-0 bottom-0 w-72 bg-white z-50 shadow-2xl p-5 flex flex-col justify-between transform -translate-x-full transition-transform duration-300 ease-in-out border-r border-pastelBorder">
+  <div class="space-y-6">
+    <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+      <div class="flex items-center gap-2">
+        <span class="text-2xl">🏥</span>
+        <span class="font-bold text-slate-800 text-sm">ระบบงาน Intervention</span>
+      </div>
+      <button onclick="closeDrawer()" class="text-slate-400 hover:text-slate-600 text-2xl font-bold">&times;</button>
+    </div>
+    <nav class="space-y-2">
+      <button type="button" onclick="goTo('patient')" class="w-full text-left px-4 py-3 rounded-2xl hover:bg-slate-50 text-slate-600 font-semibold text-xs flex items-center gap-3 transition-colors">
+        <span class="text-base">📅</span> ระบบคนไข้และปฏิทิน
+      </button>
+      <button type="button" onclick="goTo('stock')" class="w-full text-left px-4 py-3 rounded-2xl hover:bg-slate-50 text-slate-600 font-semibold text-xs flex items-center gap-3 transition-colors">
+        <span class="text-base">📦</span> ระบบคลังอุปกรณ์ (Stock)
+      </button>
+      <button type="button" onclick="closeDrawer()" class="w-full text-left px-4 py-3 rounded-2xl bg-pastelPurple text-white font-semibold text-xs flex items-center gap-3 shadow-md shadow-pastelPurple/20">
+        <span class="text-base">⚙️</span> Admin (ตั้งค่าระบบ)
+      </button>
+    </nav>
+  </div>
+  <div class="text-[11px] text-slate-400 text-center">รพ.ระยอง Intervention Unit</div>
+</aside>
+
+<div class="max-w-4xl mx-auto space-y-4">
+  <header class="flex justify-between items-center bg-white/80 backdrop-blur-md p-4 rounded-3xl shadow-soft-3d border border-pastelBorder gap-4">
+    <div class="flex items-center gap-3">
+      <button onclick="openDrawer()" class="w-11 h-11 rounded-full bg-pastelPurpleLight/60 hover:bg-pastelPurpleLight flex items-center justify-center text-lg text-pastelPurple font-bold transition-all active:scale-95">☰</button>
+      <div>
+        <h1 class="text-base md:text-xl font-bold text-slate-800 tracking-tight leading-tight">Admin</h1>
+        <p class="text-[11px] md:text-xs text-slate-400">ตั้งค่าระบบ Intervention</p>
+      </div>
+    </div>
+    <button id="btnLogout" onclick="logout()" class="btn btn-soft hidden">🔒 ออก</button>
+  </header>
+
+  <!-- เลือกส่วน -->
+  <div class="grid grid-cols-2 gap-3">
+    <button id="secBtn_patient" onclick="openSection('patient')" class="card p-4 text-left transition-all">
+      <div class="text-2xl">👤</div>
+      <div class="font-bold text-sm text-slate-800 mt-1">ผู้เข้ารับบริการ</div>
+      <div class="text-[11px] text-slate-400">ตัวเลือก · เจ้าหน้าที่ · ลบเคส · ไฟล์ปีงบ · LINE</div>
+    </button>
+    <button id="secBtn_stock" onclick="openSection('stock')" class="card p-4 text-left transition-all">
+      <div class="text-2xl">📦</div>
+      <div class="font-bold text-sm text-slate-800 mt-1">รายการสินค้า</div>
+      <div class="text-[11px] text-slate-400">รับ-ใช้-คืน · ข้อมูลอุปกรณ์ · ราคา · ผู้บันทึก</div>
+    </button>
+  </div>
+
+  <!-- ใส่รหัส -->
+  <div id="lockBox" class="card p-6 hidden">
+    <div class="max-w-xs mx-auto text-center space-y-3">
+      <div class="text-3xl">🔒</div>
+      <div id="lockTitle" class="font-bold text-slate-800"></div>
+      <div id="lockHint" class="text-xs text-slate-500"></div>
+      <input id="pin1" type="password" inputmode="numeric" autocomplete="off" maxlength="8" class="inp text-center tracking-[.3em] placeholder:tracking-normal" placeholder="รหัส" onkeydown="if(event.key==='Enter')submitPin()">
+      <input id="pin2" type="password" inputmode="numeric" autocomplete="off" maxlength="8" class="inp text-center tracking-[.4em] hidden" placeholder="ใส่รหัสอีกครั้ง" onkeydown="if(event.key==='Enter')submitPin()">
+      <button id="pinBtn" onclick="submitPin()" class="btn btn-main w-full">เข้า</button>
+    </div>
+  </div>
+
+  <!-- ====================== ส่วนผู้เข้ารับบริการ ====================== -->
+  <div id="panel_patient" class="space-y-4 hidden">
+    <div class="flex gap-2 overflow-x-auto pb-1">
+      <button class="sub on" data-sub="p_choice" onclick="showSub('patient', 'p_choice')">ตัวเลือกดรอปดาวน์</button>
+      <button class="sub" data-sub="p_staff" onclick="showSub('patient', 'p_staff')">รายชื่อเจ้าหน้าที่</button>
+      <button class="sub" data-sub="p_delete" onclick="showSub('patient', 'p_delete')">ลบเคส</button>
+      <button class="sub" data-sub="p_fiscal" onclick="showSub('patient', 'p_fiscal')">ไฟล์ปีงบ + LINE</button>
+      <button class="sub" data-sub="p_more" onclick="showSub('patient', 'p_more')">รหัส / อื่น ๆ</button>
+    </div>
+
+    <!-- ตัวเลือก -->
+    <div id="p_choice" class="card p-5 space-y-4">
+      <div>
+        <h2 class="font-bold text-slate-800">ตัวเลือกดรอปดาวน์</h2>
+        <p class="text-xs text-slate-400">รายการให้เลือกในฟอร์มจองคิวและบันทึกรับบริการ (เก็บในแท็บ Choice ของ DB_Setting)</p>
+      </div>
+      <select id="choiceSel" class="inp" onchange="renderChoice()"></select>
+      <div id="choiceNote" class="text-[11px] text-amber-700"></div>
+      <div id="choiceList" class="space-y-1.5"></div>
+      <div class="flex gap-2">
+        <input id="choiceNew" class="inp" placeholder="พิมพ์ตัวเลือกใหม่" onkeydown="if(event.key==='Enter')addChoice()">
+        <button onclick="addChoice()" class="btn btn-soft whitespace-nowrap">+ เพิ่ม</button>
+      </div>
+      <div class="flex flex-wrap gap-2 justify-end">
+        <button onclick="resetChoice()" class="btn btn-soft">ใช้ค่าเริ่มต้น</button>
+        <button id="choiceSave" onclick="saveChoice()" class="btn btn-main">บันทึกรายการนี้</button>
+      </div>
+    </div>
+
+    <!-- เจ้าหน้าที่ -->
+    <div id="p_staff" class="card p-5 space-y-4 hidden"></div>
+
+    <!-- ลบเคส -->
+    <div id="p_delete" class="card p-5 space-y-4 hidden">
+      <div>
+        <h2 class="font-bold text-slate-800">ลบเคสผู้เข้ารับบริการ</h2>
+        <p class="text-xs text-slate-400">ใช้ลบเคสที่บันทึกผิดหรือซ้ำ ลบแล้วกู้คืนจากเว็บไม่ได้ (แก้ไขเคสทำได้ที่หน้าคนไข้ตามปกติ)</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+        <input id="cq" class="inp sm:col-span-2 self-end" placeholder="HN / ชื่อ / Dx / หัตถการ" onkeydown="if(event.key==='Enter')findCases()">
+        <label class="block"><span class="lbl">ตั้งแต่วันที่</span><input id="cfrom" type="date" class="inp"></label>
+        <label class="block"><span class="lbl">ถึงวันที่</span><input id="cto" type="date" class="inp"></label>
+      </div>
+      <div class="flex justify-end"><button onclick="findCases()" class="btn btn-main">🔍 ค้นหา</button></div>
+      <div id="caseInfo" class="text-xs text-slate-500"></div>
+      <div id="caseList" class="space-y-2"></div>
+    </div>
+
+    <!-- ไฟล์ปีงบ + LINE -->
+    <div id="p_fiscal" class="space-y-4 hidden">
+      <div class="card p-5 space-y-3">
+        <h2 class="font-bold text-slate-800">ไฟล์ปีงบ (สำเนาอ่านอย่างเดียว)</h2>
+        <p class="text-xs text-slate-500">ระบบคัดลอกข้อมูลผู้เข้ารับบริการไปไฟล์ปีงบ แยกแท็บตามเดือน ให้เองทุกคืน กดปุ่มด้านล่างเมื่ออยากได้ข้อมูลล่าสุดทันที</p>
+        <div id="fiscalStatus" class="text-xs"></div>
+        <div class="flex flex-wrap gap-2">
+          <button id="fiscalBtn" onclick="syncFiscal()" class="btn btn-main">🔄 อัปเดตไฟล์ปีงบตอนนี้</button>
+          <a id="fiscalLink" target="_blank" class="btn btn-soft">📂 เปิดโฟลเดอร์ปีงบ</a>
+          <button id="fiscalTrigBtn" onclick="installFiscalTrigger()" class="btn btn-soft hidden">เปิดอัปเดตอัตโนมัติทุกคืน</button>
+        </div>
+      </div>
+      <div class="card p-5 space-y-3">
+        <h2 class="font-bold text-slate-800">LINE</h2>
+        <p class="text-xs text-slate-500">ใช้ตอนกดส่งสรุปคิวในปฏิทิน ใส่หลายกลุ่มได้ คั่นด้วยจุลภาค ไอดีกลุ่มหาได้โดยพิมพ์ "หาไอดีกลุ่ม" ในกลุ่มที่มีบอท</p>
+        <div>
+          <label class="lbl">LINE Channel Access Token</label>
+          <div id="tokenStatus" class="text-xs mb-1"></div>
+          <input id="lineToken" type="password" autocomplete="off" class="inp" placeholder="ว่างไว้ = ใช้ token เดิม">
+        </div>
+        <div>
+          <label class="lbl">ไอดีกลุ่มหลัก (LINE_GROUP_ID)</label>
+          <input id="lineGroup" class="inp" placeholder="Cxxxxxxxx">
+        </div>
+        <div>
+          <label class="lbl">ไอดีกลุ่มสรุปคิว (ว่าง = ส่งเข้ากลุ่มหลัก)</label>
+          <input id="lineQueue" class="inp" placeholder="Cxxxxxxxx">
+        </div>
+        <div class="flex flex-wrap gap-2 justify-end">
+          <button onclick="checkLine()" class="btn btn-soft">ตรวจการเชื่อมต่อ</button>
+          <button onclick="testLine()" class="btn btn-soft">ส่งข้อความทดสอบ</button>
+          <button onclick="saveLine()" class="btn btn-main">บันทึก LINE</button>
+        </div>
+        <pre id="lineResult" class="text-xs bg-slate-50 rounded-xl p-3 whitespace-pre-wrap hidden"></pre>
+      </div>
+    </div>
+
+    <div id="p_more" class="hidden"></div>
+  </div>
+
+  <!-- ====================== ส่วนรายการสินค้า ====================== -->
+  <div id="panel_stock" class="space-y-4 hidden">
+    <div class="flex gap-2 overflow-x-auto pb-1">
+      <button class="sub on" data-sub="s_tx" onclick="showSub('stock', 's_tx')">รายการรับ-ใช้-คืน</button>
+      <button class="sub" data-sub="s_items" onclick="showSub('stock', 's_items')">ข้อมูลอุปกรณ์ + ราคา</button>
+      <button class="sub" data-sub="s_staff" onclick="showSub('stock', 's_staff')">รายชื่อผู้บันทึก</button>
+      <button class="sub" data-sub="s_more" onclick="showSub('stock', 's_more')">รหัส / อื่น ๆ</button>
+    </div>
+
+    <!-- รับ-ใช้-คืน -->
+    <div id="s_tx" class="card p-5 space-y-4">
+      <div>
+        <h2 class="font-bold text-slate-800">แก้ / ลบ รายการรับ-ใช้-คืน</h2>
+        <p class="text-xs text-slate-400">แสดงล่าสุดก่อน สูงสุด 200 รายการ ยอดคงเหลือคำนวณใหม่ให้เอง</p>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <input id="tq" class="inp col-span-2 self-end" placeholder="ชื่อ / บริษัท / HN / ผู้บันทึก" onkeydown="if(event.key==='Enter')findTx()">
+        <select id="ttype" class="inp self-end"><option value="">ทุกประเภท</option><option>รับ</option><option>ใช้</option><option>คืน</option></select>
+        <label class="block"><span class="lbl">ตั้งแต่วันที่</span><input id="tfrom" type="date" class="inp"></label>
+        <label class="block"><span class="lbl">ถึงวันที่</span><input id="tto" type="date" class="inp"></label>
+      </div>
+      <div class="flex justify-end"><button onclick="findTx()" class="btn btn-main">🔍 ค้นหา</button></div>
+      <div id="txInfo" class="text-xs text-slate-500"></div>
+      <div id="txList" class="space-y-2"></div>
+    </div>
+
+    <!-- ข้อมูลอุปกรณ์ -->
+    <div id="s_items" class="card p-5 space-y-4 hidden">
+      <div class="flex justify-between items-start gap-3">
+        <div>
+          <h2 class="font-bold text-slate-800">ข้อมูลอุปกรณ์ + ราคา</h2>
+          <p class="text-xs text-slate-400">Min Qty, บาร์โค้ด, ราคาต้นทุน/ราคาเบิก (ราคาไม่แสดงในหน้าสต๊อก)</p>
+        </div>
+        <button onclick="openItem(null)" class="btn btn-main whitespace-nowrap">+ เพิ่มอุปกรณ์</button>
+      </div>
+      <input id="iq" class="inp" placeholder="ค้นหาชื่อ / บริษัท / หมวด / บาร์โค้ด" oninput="renderItems()">
+      <div id="itemInfo" class="text-xs text-slate-500"></div>
+      <div id="itemList" class="space-y-2"></div>
+    </div>
+
+    <div id="s_staff" class="card p-5 space-y-4 hidden"></div>
+    <div id="s_more" class="hidden"></div>
+  </div>
+
+  <div class="h-8"></div>
+</div>
+
+<!-- Modal ทั่วไป -->
+<div id="modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+  <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[92vh] overflow-y-auto">
+    <div class="sticky top-0 bg-white px-5 pt-5 pb-3 border-b border-slate-100 flex justify-between items-center">
+      <h3 id="modalTitle" class="font-bold text-slate-800"></h3>
+      <button onclick="closeModal()" class="text-slate-400 text-2xl font-bold">&times;</button>
+    </div>
+    <div id="modalBody" class="p-5 space-y-3"></div>
+  </div>
+</div>
+
+<div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-800 text-white text-xs px-4 py-2.5 rounded-full shadow-lg z-[60] hidden"></div>
+<div id="busy" class="fixed inset-0 z-[70] hidden flex items-center justify-center bg-white/40">
+  <div class="bg-white rounded-2xl shadow-xl px-5 py-3 text-sm font-semibold text-pastelPurple">กำลังทำงาน...</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const SECTION_NAME = { patient: 'ผู้เข้ารับบริการ', stock: 'รายการสินค้า' };
+const pins = { patient: '', stock: '' };
+let pinStatus = { patient: false, stock: false };
+let current = '';          // ส่วนที่เปิดอยู่
+let choiceLists = [], choiceWork = {};
+let staffData = { patient: null, stock: null }, staffRoles = [];
+let txRows = [], items = [], itemCats = [], itemCos = [];
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+function toast(msg) {
+  const t = $('toast'); t.innerText = msg; t.classList.remove('hidden');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add('hidden'), 2800);
+}
+function busy(on) { $('busy').classList.toggle('hidden', !on); }
+// เรียกฟังก์ชันฝั่งเซิร์ฟเวอร์ คืน Promise (ผล {success:false} ถือเป็น error)
+function call(fn, ...args) {
+  return new Promise((resolve, reject) => {
+    google.script.run
+      .withSuccessHandler(r => (r && r.success === false) ? reject(new Error(r.error || 'ไม่สำเร็จ')) : resolve(r))
+      .withFailureHandler(e => reject(e))[fn](...args);
+  });
+}
+async function act(fn, ...args) {
+  busy(true);
+  try { return await call(fn, ...args); }
+  catch (e) {
+    alert(e.message);
+    if (/รหัสไม่ถูกต้อง|ล็อก/.test(e.message)) logout(true);
+    throw e;
+  } finally { busy(false); }
+}
+const isoToDmy = iso => { const p = String(iso || '').split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : ''; };
+const dmyToIso = dmy => { const p = String(dmy || '').split('/'); return p.length === 3 ? `${p[2]}-${p[1].padStart(2, '0')}-${p[0].padStart(2, '0')}` : ''; };
+const money = v => (v === null || v === undefined || v === '') ? '-' : Number(v).toLocaleString('th-TH');
+
+function openDrawer() { $('drawerMenu').classList.remove('-translate-x-full'); $('drawerOverlay').classList.remove('hidden'); }
+function closeDrawer() { $('drawerMenu').classList.add('-translate-x-full'); $('drawerOverlay').classList.add('hidden'); }
+function goTo(page) {
+  google.script.run.withSuccessHandler(function (baseUrl) {
+    const targetUrl = baseUrl + '?page=' + page;
+    try { const a = document.createElement('a'); a.href = targetUrl; a.target = '_top'; document.body.appendChild(a); a.click(); }
+    catch (e) { window.location.href = targetUrl; }
+  }).getScriptUrl();
+}
+function openModal(title, html) { $('modalTitle').innerText = title; $('modalBody').innerHTML = html; $('modal').classList.remove('hidden'); }
+function closeModal() { $('modal').classList.add('hidden'); }
+
+window.addEventListener('DOMContentLoaded', () => {
+  try {
+    if (window.top && window.top.location.search.indexOf('page=admin') === -1) {
+      const url = new URL(window.top.location.href);
+      url.searchParams.set('page', 'admin');
+      window.top.history.replaceState(null, '', url.toString());
+    }
+  } catch (err) {}
+  google.script.run.withSuccessHandler(s => { pinStatus = s || pinStatus; }).adminStatus();
+});
+
+// ---------------- รหัส / เข้า-ออก ----------------
+function openSection(sec) {
+  current = sec;
+  ['patient', 'stock'].forEach(s => {
+    $('secBtn_' + s).classList.toggle('ring-2', s === sec);
+    $('secBtn_' + s).classList.toggle('ring-pastelPurple', s === sec);
+  });
+  if (pins[sec]) { showPanel(sec); return; }
+  $('panel_patient').classList.add('hidden'); $('panel_stock').classList.add('hidden');
+  $('lockBox').classList.remove('hidden');
+  $('pin1').value = ''; $('pin2').value = '';
+  busy(true);
+  google.script.run.withSuccessHandler(s => {
+    busy(false);
+    pinStatus = s || pinStatus;
+    const first = !pinStatus[sec];
+    $('lockTitle').innerText = (first ? 'ตั้งรหัสส่วน' : 'ใส่รหัสส่วน') + SECTION_NAME[sec];
+    $('lockHint').innerText = first ? 'ยังไม่มีรหัส ตั้งเป็นตัวเลข 4–8 หลัก (ส่วนนี้ใช้รหัสแยกจากอีกส่วน)' : '';
+    $('pin2').classList.toggle('hidden', !first);
+    $('pinBtn').innerText = first ? 'ตั้งรหัสและเข้า' : 'เข้า';
+    $('pin1').focus();
+  }).withFailureHandler(e => { busy(false); alert(e.message); }).adminStatus();
+}
+
+async function submitPin() {
+  const sec = current, p1 = $('pin1').value.trim(), first = !pinStatus[sec];
+  if (!/^\d{4,8}$/.test(p1)) { alert('รหัสต้องเป็นตัวเลข 4–8 หลัก'); return; }
+  if (first) {
+    if (p1 !== $('pin2').value.trim()) { alert('รหัสสองช่องไม่ตรงกัน'); return; }
+    await act('adminSetFirstPin', sec, p1);
+    pinStatus[sec] = true;
+    toast('ตั้งรหัสแล้ว อย่าลืมจดไว้');
+  } else {
+    await act('adminLogin', sec, p1);
+  }
+  pins[sec] = p1;
+  showPanel(sec);
+}
+
+function showPanel(sec) {
+  $('lockBox').classList.add('hidden');
+  $('panel_patient').classList.toggle('hidden', sec !== 'patient');
+  $('panel_stock').classList.toggle('hidden', sec !== 'stock');
+  $('btnLogout').classList.remove('hidden');
+  const panel = $('panel_' + sec);
+  const on = panel.querySelector('.sub.on');
+  showSub(sec, on ? on.dataset.sub : (sec === 'patient' ? 'p_choice' : 's_tx'), true);
+}
+
+function logout(quiet) {
+  pins.patient = ''; pins.stock = '';
+  staffData = { patient: null, stock: null };
+  Object.keys(loaded).forEach(k => delete loaded[k]);
+  patientSheets = null;
+  $('panel_patient').classList.add('hidden'); $('panel_stock').classList.add('hidden');
+  $('btnLogout').classList.add('hidden');
+  if (current) openSection(current);
+  if (!quiet) toast('ออกจากหน้า Admin แล้ว');
+}
+
+const loaded = {};
+function showSub(sec, id, fromPanel) {
+  const panel = $('panel_' + sec);
+  panel.querySelectorAll('.sub').forEach(b => b.classList.toggle('on', b.dataset.sub === id));
+  panel.querySelectorAll(':scope > div[id]').forEach(d => d.classList.toggle('hidden', d.id !== id));
+  const key = sec + ':' + id;
+  if (loaded[key] && fromPanel) return;
+  loaded[key] = true;
+  if (id === 'p_choice') loadChoices();
+  else if (id === 'p_staff') loadStaff('patient');
+  else if (id === 's_staff') loadStaff('stock');
+  else if (id === 'p_fiscal') loadPatientSettings();
+  else if (id === 'p_more' || id === 's_more') renderMore(sec);
+  else if (id === 's_items') loadItems();
+}
+
+// ---------------- ตัวเลือกดรอปดาวน์ ----------------
+async function loadChoices() {
+  const r = await act('adminGetChoices', pins.patient);
+  choiceLists = r.lists; choiceWork = {};
+  choiceLists.forEach(l => choiceWork[l.key] = l.values.slice());
+  const keep = $('choiceSel').value;
+  $('choiceSel').innerHTML = choiceLists.map(l => `<option value="${l.key}">${esc(l.label)} (${l.values.length})</option>`).join('');
+  if (keep) $('choiceSel').value = keep;
+  renderChoice();
+}
+function renderChoice() {
+  const k = $('choiceSel').value, l = choiceLists.find(x => x.key === k);
+  if (!l) return;
+  const vals = choiceWork[k];
+  $('choiceNote').innerText = (l.fromSheet ? '' : 'ตอนนี้ใช้ค่าเริ่มต้นของระบบ (ในชีตยังว่าง) ') + (l.note || '');
+  $('choiceList').innerHTML = vals.length ? vals.map((v, i) => `
+    <div class="flex items-center gap-2 bg-slate-50 rounded-xl px-3 py-2">
+      <span class="flex-1 text-sm break-all">${esc(v)}</span>
+      <button onclick="moveChoice(${i},-1)" class="w-7 h-7 rounded-lg hover:bg-white text-slate-500" ${i === 0 ? 'disabled' : ''}>↑</button>
+      <button onclick="moveChoice(${i},1)" class="w-7 h-7 rounded-lg hover:bg-white text-slate-500" ${i === vals.length - 1 ? 'disabled' : ''}>↓</button>
+      <button onclick="delChoice(${i})" class="w-7 h-7 rounded-lg hover:bg-rose-50 text-rose-500 font-bold">✕</button>
+    </div>`).join('') : '<div class="text-xs text-slate-400">ยังไม่มีตัวเลือก</div>';
+}
+function addChoice() {
+  const k = $('choiceSel').value, v = $('choiceNew').value.trim();
+  if (!v) return;
+  if (choiceWork[k].includes(v)) { toast('มีตัวเลือกนี้แล้ว'); return; }
+  choiceWork[k].push(v); $('choiceNew').value = ''; renderChoice();
+}
+function delChoice(i) { choiceWork[$('choiceSel').value].splice(i, 1); renderChoice(); }
+function moveChoice(i, d) {
+  const a = choiceWork[$('choiceSel').value], j = i + d;
+  if (j < 0 || j >= a.length) return;
+  [a[i], a[j]] = [a[j], a[i]]; renderChoice();
+}
+async function saveChoice() {
+  const k = $('choiceSel').value;
+  await act('adminSaveChoice', pins.patient, k, choiceWork[k]);
+  toast('บันทึกแล้ว ฟอร์มในหน้าคนไข้จะใช้ตัวเลือกใหม่');
+  loadChoices();
+}
+async function resetChoice() {
+  const k = $('choiceSel').value, l = choiceLists.find(x => x.key === k);
+  if (!confirm('ล้างรายการ "' + l.label + '" ในชีต แล้วกลับไปใช้ค่าเริ่มต้นของระบบ?')) return;
+  await act('adminSaveChoice', pins.patient, k, []);
+  toast('กลับไปใช้ค่าเริ่มต้นแล้ว');
+  loadChoices();
+}
+
+// ---------------- รายชื่อเจ้าหน้าที่ (ใช้ร่วมกันทั้ง 2 ส่วน) ----------------
+async function loadStaff(sec) {
+  const r = await act('adminGetStaff', sec, pins[sec]);
+  staffData[sec] = r.staff; staffRoles = r.roles;
+  renderStaff(sec);
+}
+function renderStaff(sec) {
+  const box = $(sec === 'patient' ? 'p_staff' : 's_staff');
+  const list = staffData[sec] || [];
+  const roleOpts = role => {
+    const all = staffRoles.includes(role) || !role ? staffRoles : staffRoles.concat([role]);
+    return '<option value="">— ตำแหน่ง —</option>' + all.map(x => `<option ${x === role ? 'selected' : ''}>${esc(x)}</option>`).join('');
+  };
+  box.innerHTML = `
+    <div>
+      <h2 class="font-bold text-slate-800">${sec === 'patient' ? 'รายชื่อเจ้าหน้าที่' : 'รายชื่อผู้บันทึก'}</h2>
+      <p class="text-xs text-slate-400">รายชื่อชุดเดียวกัน ใช้ทั้งช่อง Scrub / Circulation / นักรังสีเทคนิค / Anesthetist ในฟอร์มรับบริการ และช่องผู้บันทึกในหน้าสต๊อก
+      (ตำแหน่ง พยาบาล → Scrub/Circulation, นักรังสีเทคนิค → ช่องรังสี, แพทย์/วิสัญญี → Anesthetist)</p>
+    </div>
+    <div class="space-y-2">${list.map((s, i) => `
+      <div class="flex gap-2 items-center">
+        <input class="inp flex-1" value="${esc(s.name)}" oninput="staffData['${sec}'][${i}].name=this.value">
+        <select class="inp !w-40" onchange="staffData['${sec}'][${i}].role=this.value">${roleOpts(s.role)}</select>
+        <button onclick="staffData['${sec}'].splice(${i},1);renderStaff('${sec}')" class="w-9 h-9 shrink-0 rounded-xl hover:bg-rose-50 text-rose-500 font-bold">✕</button>
+      </div>`).join('')}
+    </div>
+    <div class="flex flex-wrap gap-2 justify-between">
+      <button onclick="staffData['${sec}'].push({name:'',role:''});renderStaff('${sec}')" class="btn btn-soft">+ เพิ่มชื่อ</button>
+      <button onclick="saveStaff('${sec}')" class="btn btn-main">บันทึกรายชื่อ</button>
+    </div>`;
+}
+async function saveStaff(sec) {
+  const list = staffData[sec].map(s => ({ name: String(s.name || '').trim(), role: s.role })).filter(s => s.name);
+  const r = await act('adminSaveStaff', sec, pins[sec], list);
+  toast('บันทึกแล้ว ' + r.count + ' คน');
+  const other = sec === 'patient' ? 'stock' : 'patient';
+  staffData[other] = null; loaded[other + ':' + (other === 'patient' ? 'p_staff' : 's_staff')] = false;
+  loadStaff(sec);
+}
+
+// ---------------- ลบเคส ----------------
+let caseRows = [];
+async function findCases() {
+  const r = await act('adminFindCases', pins.patient, $('cq').value, $('cfrom').value, $('cto').value);
+  caseRows = r.cases;
+  $('caseInfo').innerText = 'พบ ' + r.total + ' เคส' + (r.total > 200 ? ' (แสดง 200 เคสล่าสุด กรุณาค้นหาให้แคบลง)' : '');
+  renderCases();
+}
+function renderCases() {
+  $('caseList').innerHTML = caseRows.map((c, i) => `
+    <div class="flex items-start gap-3 bg-slate-50 rounded-2xl px-4 py-3">
+      <div class="flex-1 min-w-0">
+        <div class="text-sm font-semibold text-slate-800">${esc(c.name || '-')}${c.age ? ' (' + esc(c.age) + ' ปี)' : ''} <span class="text-pastelPurple font-medium">HN ${esc(c.hn || '-')}</span></div>
+        <div class="text-xs text-slate-500">${esc(c.date || '-')} · ${esc(c.operation || '-')} · ${esc(c.caseType || '')}</div>
+        <div class="text-[11px] text-slate-400">สถานะ: ${esc(c.status || '-')}${c.dx ? ' · Dx: ' + esc(c.dx) : ''} · ลำดับ ${esc(c.id)}</div>
+      </div>
+      <button onclick="deleteCase(${i})" class="btn btn-red whitespace-nowrap">ลบ</button>
+    </div>`).join('');
+}
+async function deleteCase(i) {
+  const c = caseRows[i];
+  if (!confirm(`ลบเคสนี้?\n\n${c.name || '-'} HN ${c.hn || '-'}\nวันที่ ${c.date || '-'} · ${c.operation || '-'}\n\nลบแล้วกู้คืนจากเว็บไม่ได้`)) return;
+  await act('adminDeleteCase', pins.patient, c.rowIndex, c.id);
+  toast('ลบเคสแล้ว');
+  findCases();
+}
+
+// ---------------- ไฟล์ปีงบ + LINE ----------------
+async function loadPatientSettings() {
+  const r = await act('adminGetPatientSettings', pins.patient);
+  $('fiscalLink').href = r.fiscal.folderUrl;
+  $('fiscalStatus').innerHTML = r.fiscal.nightly
+    ? '<span class="text-emerald-600">✅ อัปเดตอัตโนมัติทุกคืนเปิดอยู่</span>'
+    : '<span class="text-amber-600">⚠️ ยังไม่ได้เปิดอัปเดตอัตโนมัติทุกคืน</span>';
+  $('fiscalTrigBtn').classList.toggle('hidden', r.fiscal.nightly);
+  $('tokenStatus').innerHTML = r.line.hasToken ? '<span class="text-emerald-600">✅ ใส่ token ไว้แล้ว</span>' : '<span class="text-rose-600">❌ ยังไม่มี token</span>';
+  $('lineToken').value = '';
+  $('lineGroup').value = r.line.groupId;
+  $('lineQueue').value = r.line.queueGroupId;
+  patientSheets = r.sheets;
+}
+let patientSheets = null;
+async function syncFiscal() {
+  if (!confirm('อัปเดตไฟล์ปีงบจากข้อมูลล่าสุดตอนนี้เลยหรือไม่?')) return;
+  const r = await act('adminSyncFiscal', pins.patient);
+  toast('อัปเดตไฟล์ปีงบแล้ว ' + (r.summary || ''));
+}
+async function installFiscalTrigger() {
+  await act('adminInstallFiscalTrigger', pins.patient);
+  toast('เปิดอัปเดตอัตโนมัติทุกคืนแล้ว'); loadPatientSettings();
+}
+async function saveLine() {
+  await act('adminSaveLine', pins.patient, { token: $('lineToken').value, groupId: $('lineGroup').value, queueGroupId: $('lineQueue').value });
+  toast('บันทึกการตั้งค่า LINE แล้ว'); loadPatientSettings();
+}
+async function checkLine() {
+  const r = await act('adminCheckLine', pins.patient);
+  $('lineResult').innerText = r.lines.join('\n'); $('lineResult').classList.remove('hidden');
+}
+async function testLine() {
+  if (!confirm('ส่งข้อความทดสอบเข้ากลุ่ม LINE หลัก?')) return;
+  await act('adminTestLine', pins.patient);
+  toast('ส่งข้อความทดสอบแล้ว');
+}
+
+// ---------------- รหัส / อื่น ๆ ----------------
+async function renderMore(sec) {
+  const box = $(sec === 'patient' ? 'p_more' : 's_more');
+  let links = '';
+  try {
+    if (sec === 'patient') {
+      if (!patientSheets) patientSheets = (await call('adminGetPatientSettings', pins.patient)).sheets;
+      links = `<a target="_blank" href="${patientSheets.patient}" class="btn btn-soft">📄 เปิดชีต DB_Patient</a>
+               <a target="_blank" href="${patientSheets.setting}" class="btn btn-soft">📄 เปิดชีต DB_Setting</a>`;
+    } else {
+      const r = await call('adminGetStockSettings', pins.stock);
+      links = `<a target="_blank" href="${r.sheets.stock}" class="btn btn-soft">📄 เปิดชีตสต๊อก</a>`;
+    }
+  } catch (e) { links = ''; }
+  box.innerHTML = `
+    <div class="card p-5 space-y-3 mb-4">
+      <h2 class="font-bold text-slate-800">เปลี่ยนรหัสส่วน${SECTION_NAME[sec]}</h2>
+      <input id="${sec}_old" type="password" inputmode="numeric" maxlength="8" class="inp" placeholder="รหัสเดิม">
+      <input id="${sec}_new1" type="password" inputmode="numeric" maxlength="8" class="inp" placeholder="รหัสใหม่ (ตัวเลข 4–8 หลัก)">
+      <input id="${sec}_new2" type="password" inputmode="numeric" maxlength="8" class="inp" placeholder="รหัสใหม่อีกครั้ง">
+      <div class="flex justify-end"><button onclick="changePin('${sec}')" class="btn btn-main">เปลี่ยนรหัส</button></div>
+    </div>
+    <div class="card p-5 space-y-3">
+      <h2 class="font-bold text-slate-800">เครื่องมืออื่น ๆ</h2>
+      <p class="text-xs text-slate-500">ล้างแคช: ใช้เมื่อมีคนแก้ในชีตโดยตรงแล้วเว็บยังแสดงข้อมูลเก่า · เปิดชีต: สำหรับผู้ดูแลเท่านั้น ข้อมูลปกติให้แก้ผ่านเว็บ</p>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="clearCache('${sec}')" class="btn btn-soft">🧹 ล้างแคช / โหลดข้อมูลใหม่</button>
+        ${links}
+      </div>
+    </div>`;
+}
+async function changePin(sec) {
+  const o = $(sec + '_old').value.trim(), n1 = $(sec + '_new1').value.trim(), n2 = $(sec + '_new2').value.trim();
+  if (n1 !== n2) { alert('รหัสใหม่สองช่องไม่ตรงกัน'); return; }
+  await act('adminChangePin', sec, o, n1);
+  pins[sec] = n1;
+  ['_old', '_new1', '_new2'].forEach(x => $(sec + x).value = '');
+  toast('เปลี่ยนรหัสแล้ว');
+}
+async function clearCache(sec) {
+  await act('adminClearCache', sec, pins[sec]);
+  toast('ล้างแคชแล้ว');
+}
+
+// ---------------- รายการรับ-ใช้-คืน ----------------
+async function findTx() {
+  const r = await act('adminFindTx', pins.stock, $('tq').value, $('ttype').value, $('tfrom').value, $('tto').value);
+  txRows = r.rows;
+  $('txInfo').innerText = 'พบ ' + r.total + ' รายการ' + (r.total > 200 ? ' (แสดง 200 รายการล่าสุด กรุณาค้นหาให้แคบลง)' : '');
+  renderTx();
+}
+const typeBadge = t => {
+  const c = t === 'รับ' ? 'bg-emerald-50 text-emerald-700' : t === 'ใช้' ? 'bg-sky-50 text-sky-700' : 'bg-amber-50 text-amber-700';
+  return `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${c}">${esc(t || '-')}</span>`;
+};
+function renderTx() {
+  $('txList').innerHTML = txRows.map((t, i) => `
+    <div class="flex items-start gap-3 bg-slate-50 rounded-2xl px-4 py-3">
+      <div class="flex-1 min-w-0">
+        <div class="text-sm font-semibold text-slate-800 break-words">${typeBadge(t.type)} ${esc(t.itemName)} <span class="font-normal text-slate-500">x${esc(t.qty)}</span></div>
+        <div class="text-xs text-slate-500">${esc(t.date)} · ${esc(t.company)} · ${esc(t.category)}</div>
+        <div class="text-[11px] text-slate-400">หมดอายุ ${esc(t.expireDate || '-')} · ผู้บันทึก ${esc(t.recorder || '-')}${t.type === 'ใช้' ? ' · HN ' + esc(t.hn || '-') : ''} · ลำดับ ${esc(t.id)}</div>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <button onclick="editTx(${i})" class="btn btn-soft !py-1.5">แก้</button>
+        <button onclick="deleteTx(${i})" class="btn btn-red !py-1.5">ลบ</button>
+      </div>
+    </div>`).join('');
+}
+async function stockStaffNames() {
+  if (!staffData.stock) { const r = await act('adminGetStaff', 'stock', pins.stock); staffData.stock = r.staff; staffRoles = r.roles; }
+  return staffData.stock.map(s => s.name);
+}
+async function editTx(i) {
+  const t = txRows[i];
+  const names = await stockStaffNames();
+  const recs = names.includes(t.recorder) || !t.recorder ? names : names.concat([t.recorder]);
+  openModal('แก้รายการ #' + t.id, `
+    <div class="text-sm font-semibold text-slate-800">${esc(t.itemName)}</div>
+    <div class="text-xs text-slate-500 -mt-2">${esc(t.company)} · ${esc(t.category)}</div>
+    <div class="grid grid-cols-2 gap-3">
+      <div><label class="lbl">วันที่</label><input id="ex_date" type="date" class="inp" value="${dmyToIso(t.date)}"></div>
+      <div><label class="lbl">ประเภท</label><select id="ex_type" class="inp" onchange="$('ex_hnBox').classList.toggle('hidden', this.value!=='ใช้')">
+        ${['รับ', 'ใช้', 'คืน'].map(x => `<option ${x === t.type ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+      <div><label class="lbl">จำนวน</label><input id="ex_qty" type="number" min="1" class="inp" value="${esc(t.qty)}"></div>
+      <div><label class="lbl">วันหมดอายุ</label><input id="ex_exp" type="date" class="inp" value="${dmyToIso(t.expireDate)}"></div>
+    </div>
+    <div id="ex_hnBox" class="${t.type === 'ใช้' ? '' : 'hidden'}"><label class="lbl">HN ผู้ป่วย</label><input id="ex_hn" class="inp" value="${esc(t.hn === '-' ? '' : t.hn)}"></div>
+    <div><label class="lbl">ผู้บันทึก</label><select id="ex_rec" class="inp"><option value="">-</option>
+      ${recs.map(n => `<option ${n === t.recorder ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
+    <p class="text-[11px] text-slate-400">ถ้าบันทึกผิดอุปกรณ์ ให้ลบรายการนี้แล้วบันทึกใหม่ที่หน้าสต๊อก</p>
+    <div class="flex justify-end gap-2 pt-2">
+      <button onclick="closeModal()" class="btn btn-soft">ยกเลิก</button>
+      <button onclick="saveTx(${i})" class="btn btn-main">บันทึก</button>
+    </div>`);
+}
+async function saveTx(i) {
+  const t = txRows[i];
+  const f = { date: isoToDmy($('ex_date').value), type: $('ex_type').value, qty: $('ex_qty').value,
+    expireDate: isoToDmy($('ex_exp').value), recorder: $('ex_rec').value, hn: $('ex_hn').value };
+  await act('adminUpdateTx', pins.stock, t.rowIndex, t.id, f);
+  closeModal(); toast('แก้รายการแล้ว'); findTx();
+}
+async function deleteTx(i) {
+  const t = txRows[i];
+  if (!confirm(`ลบรายการนี้?\n\n${t.type} ${t.itemName} x${t.qty}\nวันที่ ${t.date}${t.type === 'ใช้' ? ' · HN ' + t.hn : ''}\n\nยอดคงเหลือจะคำนวณใหม่ ลบแล้วกู้คืนจากเว็บไม่ได้`)) return;
+  await act('adminDeleteTx', pins.stock, t.rowIndex, t.id);
+  toast('ลบรายการแล้ว'); findTx();
+}
+
+// ---------------- ข้อมูลอุปกรณ์ ----------------
+async function loadItems() {
+  const r = await act('adminGetItems', pins.stock);
+  items = r.items; itemCats = r.categories; itemCos = r.companies;
+  renderItems();
+}
+function renderItems() {
+  const q = $('iq').value.trim().toLowerCase();
+  const list = items.map((it, i) => ({ it, i })).filter(({ it }) =>
+    !q || [it.name, it.company, it.category, (it.barcodes || []).join(' ')].join(' ').toLowerCase().includes(q));
+  $('itemInfo').innerText = list.length + ' รายการ';
+  $('itemList').innerHTML = list.slice(0, 300).map(({ it, i }) => `
+    <button onclick="openItem(${i})" class="w-full text-left bg-slate-50 hover:bg-pastelPurpleLight/50 rounded-2xl px-4 py-3 transition-colors">
+      <div class="flex justify-between gap-2">
+        <div class="text-sm font-semibold text-slate-800 break-words">${esc(it.name)}</div>
+        <div class="text-xs font-semibold ${it.minQty !== null && it.stock <= it.minQty ? 'text-rose-600' : 'text-emerald-600'} whitespace-nowrap">คงเหลือ ${esc(it.stock)}</div>
+      </div>
+      <div class="text-xs text-slate-500">${esc(it.company)} · ${esc(it.category)}</div>
+      <div class="text-[11px] text-slate-400">Min ${it.minQty === null ? '-' : esc(it.minQty)} · ต้นทุน ${money(it.cost)} · เบิก ${money(it.charge)}${(it.barcodes || []).length ? ' · บาร์โค้ด ' + esc(it.barcodes.join(', ')) : ''}</div>
+    </button>`).join('');
+}
+function openItem(i) {
+  const it = i === null ? { name: '', company: '', category: '', minQty: null, barcodes: [], cost: null, charge: null } : items[i];
+  const dl = (id, arr) => `<datalist id="${id}">${arr.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
+  const num = v => v === null || v === undefined ? '' : v;
+  openModal(i === null ? 'เพิ่มอุปกรณ์' : 'แก้ข้อมูลอุปกรณ์', `
+    <div><label class="lbl">หมวดหมู่</label><input id="it_cat" class="inp" list="dlCat" value="${esc(it.category)}">${dl('dlCat', itemCats)}</div>
+    <div><label class="lbl">บริษัท</label><input id="it_co" class="inp" list="dlCo" value="${esc(it.company)}">${dl('dlCo', itemCos)}</div>
+    <div><label class="lbl">ชื่ออุปกรณ์</label><input id="it_name" class="inp" value="${esc(it.name)}"></div>
+    ${i !== null ? '<p class="text-[11px] text-amber-700 -mt-1">เปลี่ยนชื่อ/บริษัท/หมวด จะแก้ในประวัติรับ-ใช้-คืนทุกแถวของอุปกรณ์นี้ให้ด้วย</p>' : ''}
+    <div class="grid grid-cols-2 gap-3 items-end">
+      <div><label class="lbl">Min Qty (แจ้งเตือนเมื่อเหลือน้อย)</label><input id="it_min" type="number" min="0" class="inp" value="${num(it.minQty)}"></div>
+      <label class="flex items-center gap-2 text-xs text-slate-600 pb-2"><input id="it_nomin" type="checkbox" ${i !== null && it.minQty === null ? 'checked' : ''}> ไม่ใช้ Min Qty</label>
+    </div>
+    <div><label class="lbl">บาร์โค้ด (หลายเลขคั่นด้วยจุลภาค)</label><textarea id="it_bc" rows="2" class="inp">${esc((it.barcodes || []).join(', '))}</textarea></div>
+    <div class="grid grid-cols-2 gap-3">
+      <div><label class="lbl">ราคาต้นทุน (บาท)</label><input id="it_cost" inputmode="decimal" class="inp" value="${num(it.cost)}"></div>
+      <div><label class="lbl">ราคาเบิก (บาท)</label><input id="it_charge" inputmode="decimal" class="inp" value="${num(it.charge)}"></div>
+    </div>
+    <p class="text-[11px] text-slate-400">ราคาใหม่ใช้กับรายการ "ใช้" ที่บันทึกหลังจากนี้ รายการเก่ายังใช้ราคาที่จดไว้ตอนบันทึก</p>
+    <div class="flex flex-wrap justify-between gap-2 pt-2">
+      ${i !== null && it.inMaster ? `<button onclick="resetItem(${i})" class="btn btn-red">ล้างค่าที่ตั้ง</button>` : '<span></span>'}
+      <div class="flex gap-2">
+        <button onclick="closeModal()" class="btn btn-soft">ยกเลิก</button>
+        <button onclick="saveItem(${i})" class="btn btn-main">บันทึก</button>
+      </div>
+    </div>`);
+}
+async function saveItem(i) {
+  const orig = i === null ? null : { name: items[i].name, company: items[i].company };
+  const f = { category: $('it_cat').value, company: $('it_co').value, name: $('it_name').value,
+    minQty: $('it_min').value, noMin: $('it_nomin').checked, barcodes: $('it_bc').value,
+    cost: $('it_cost').value, charge: $('it_charge').value };
+  const r = await act('adminSaveItem', pins.stock, orig, f);
+  closeModal();
+  toast('บันทึกแล้ว' + (r.renamed ? ' (แก้ในประวัติ ' + r.renamed + ' แถว)' : ''));
+  loadItems();
+}
+async function resetItem(i) {
+  const it = items[i];
+  if (!confirm('ล้างค่าที่ตั้งในหน้า Admin ของ "' + it.name + '"?\n(Min Qty / บาร์โค้ด / ราคา จะกลับไปใช้ค่าจากประวัติรับ-ใช้-คืน ประวัติไม่ถูกลบ)')) return;
+  await act('adminResetItem', pins.stock, it.name, it.company);
+  closeModal(); toast('ล้างค่าที่ตั้งแล้ว'); loadItems();
+}
+</script>
+</body>
+</html>
