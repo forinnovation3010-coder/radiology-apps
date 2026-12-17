@@ -232,6 +232,7 @@ function qRoomSay_(id) { const st = qSettings_(); if (st['SAY_' + id]) return st
 /* ---------------- ข้อมูลตั้งต้น ---------------- */
 function queueInit(pin) {
   qCheckPin_(pin);
+  queueImportExamsOnce_();   // QueueExams.gs: รายการตรวจ XD… นำเข้าครั้งเดียว
   const ss = qss_();
   const exSh = ss.getSheetByName(QS_EXAMS);
   let exams = [];
