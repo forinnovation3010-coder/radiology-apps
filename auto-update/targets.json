@@ -11,9 +11,7 @@
           "^const ADMIN_PIN\\b.*$",
           "^const EDIT_PIN\\b.*$"
         ]
-      },
-      "deploy": false,
-      "_deployNote": "ปิด deploy อัตโนมัติชั่วคราว: รอเจ้าของกดอนุญาตสิทธิ์ใหม่ก่อน แล้วค่อยเปิด"
+      }
     },
     {
       "name": "Intervention Device",
