@@ -1,5 +1,5 @@
 /****************************************************************
- * ตัวอัปเดตเว็บอัตโนมัติ v2 — หลายโปรเจกต์ (โปรเจกต์ Apps Script แยก ไม่ใช่โปรเจกต์เว็บ)
+ * ตัวอัปเดตเว็บอัตโนมัติ v3 — หลายโปรเจกต์ (โปรเจกต์ Apps Script แยก ไม่ใช่โปรเจกต์เว็บ)
  *
  * ทุก 10 นาที: ถ้าโค้ดใน GitHub เปลี่ยน → วางโค้ดลงโปรเจกต์ที่ตรงกัน → สร้างเวอร์ชันใหม่ → Deploy ลิงก์เดิม
  * รายชื่อโปรเจกต์อยู่ในไฟล์ auto-update/targets.json ใน GitHub (ไม่ต้องแก้ในนี้)
@@ -35,34 +35,51 @@ function syncFromGitHub() { syncAll(); }
 function syncAll(force) {
   force = force === true;
   const props = PropertiesService.getScriptProperties();
-  const head = gh_('/commits/' + BRANCH).sha;
+  // โหลดทั้ง repo เป็น zip ครั้งเดียว (codeload ไม่ติด rate limit แบบ api.github.com ที่ IP ของ Google ใช้ร่วมกัน)
+  const repo = loadRepo_();
+  const head = digest_(Object.keys(repo).sort().map(k => k + '|' + repo[k]).join('\n\u0000'));
   if (!force && props.getProperty('HEAD_SHA') === head) return;
 
-  const cfg = JSON.parse(fetchText_(rawUrl_(CONFIG_PATH, head)));
+  const cfg = JSON.parse(repo[CONFIG_PATH]);
   const errors = [];
   cfg.targets.forEach(t => {
     const id = t.scriptId === 'SELF' ? ScriptApp.getScriptId() : t.scriptId;
     if (!id) return;                       // ยังไม่เปิดใช้โปรเจกต์นี้
-    try { syncTarget_(t, id, head, force, props); }
+    try { syncTarget_(t, id, repo, force, props); }
     catch (e) { errors.push(t.name + ': ' + e.message); }
   });
-  props.setProperty('HEAD_SHA', head);
+  props.setProperty('HEAD_SHA', errors.length ? '' : head);   // มีพลาด → รอบหน้าลองใหม่
   props.setProperty('LAST_ERROR', errors.join('\n'));
   if (errors.length) throw new Error('อัปเดตไม่สำเร็จบางโปรเจกต์ (รัน forceUpdate เพื่อลองใหม่)\n' + errors.join('\n'));
 }
 
-function syncTarget_(t, id, sha, force, props) {
-  const list = gh_('/contents/' + encodeURI(t.dir) + '?ref=' + sha)
-    .filter(f => f.type === 'file' && /\.(gs|html)$/.test(f.name));
-  if (!list.length) return;                // ยังไม่มีโค้ดใน GitHub → ไม่แตะโปรเจกต์
-  const repoFiles = list.map(f => ({
-    name: f.name.replace(/\.(gs|html)$/, ''),
-    type: /\.gs$/.test(f.name) ? 'SERVER_JS' : 'HTML',
-    source: fetchText_(f.download_url)
-  }));
+/** { 'path/in/repo': 'ข้อความ' } เฉพาะไฟล์ .gs .html .json */
+function loadRepo_() {
+  const r = UrlFetchApp.fetch('https://codeload.github.com/' + REPO + '/zip/refs/heads/' + BRANCH, { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('โหลดโค้ดจาก GitHub ไม่ได้ (' + r.getResponseCode() + ')');
+  const out = {};
+  Utilities.unzip(r.getBlob().setContentType('application/zip')).forEach(b => {
+    const path = b.getName().replace(/^[^\/]+\//, '');
+    if (/\.(gs|html|json)$/.test(path)) out[path] = b.getDataAsString('UTF-8');
+  });
+  if (!out[CONFIG_PATH]) throw new Error('ไม่พบ ' + CONFIG_PATH + ' ใน GitHub');
+  return out;
+}
+
+function syncTarget_(t, id, repo, force, props) {
+  const prefix = t.dir.replace(/\/$/, '') + '/';
+  const repoFiles = Object.keys(repo)
+    .filter(p => p.indexOf(prefix) === 0 && p.slice(prefix.length).indexOf('/') < 0 && /\.(gs|html)$/.test(p))
+    .sort()
+    .map(p => {
+      const n = p.slice(prefix.length);
+      return { name: n.replace(/\.(gs|html)$/, ''), type: /\.gs$/.test(n) ? 'SERVER_JS' : 'HTML', source: repo[p] };
+    });
+  if (!repoFiles.length) return;           // ยังไม่มีโค้ดใน GitHub → ไม่แตะโปรเจกต์
+  const sha = digest_(repoFiles.map(f => f.name + '|' + f.source).join('\n\u0000'));
 
   const hashKey = 'HASH_' + t.dir;
-  const hash = digest_(repoFiles.map(f => f.name + '|' + f.source).join('\n\u0000'));
+  const hash = sha;
   if (!force && props.getProperty(hashKey) === hash) return;
 
   const cur = api_('get', '/projects/' + id + '/content').files;
@@ -91,15 +108,15 @@ function syncTarget_(t, id, sha, force, props) {
   api_('put', '/projects/' + id + '/content', { files: files });
 
   if (t.deploy !== false) {
-    const desc = 'อัปเดตอัตโนมัติ ' + sha.slice(0, 7);
+    const desc = 'อัปเดตอัตโนมัติ ' + Utilities.formatDate(new Date(), 'Asia/Bangkok', 'd/M/yy HH:mm');
     const depId = t.deploymentId || findDeployment_(id);
     const ver = api_('post', '/projects/' + id + '/versions', { description: desc }).versionNumber;
     api_('put', '/projects/' + id + '/deployments/' + depId, {
       deploymentConfig: { scriptId: id, versionNumber: ver, manifestFileName: 'appsscript', description: desc }
     });
-    console.log(t.name + ': deploy เวอร์ชัน ' + ver + ' (' + sha.slice(0, 7) + ')');
+    console.log(t.name + ': deploy เวอร์ชัน ' + ver);
   } else {
-    console.log(t.name + ': อัปเดตโค้ดแล้ว (' + sha.slice(0, 7) + ')');
+    console.log(t.name + ': อัปเดตโค้ดแล้ว');
   }
   props.setProperty(hashKey, hash);
 }
@@ -209,11 +226,13 @@ function api_(method, path, body) {
   const r = UrlFetchApp.fetch('https://script.googleapis.com/v1' + path, opt);
   if (r.getResponseCode() >= 300) {
     const t = r.getContentText();
-    if (/has not been used|is disabled|User has not enabled the Apps Script API/i.test(t))
-      throw new Error('ยังไม่ได้เปิด Apps Script API → https://script.google.com/home/usersettings');
+    let msg = t;
+    try { msg = JSON.parse(t).error.message; } catch (e) {}
+    if (/User has not enabled the Apps Script API/i.test(msg))
+      throw new Error('ยังไม่ได้เปิด Apps Script API → https://script.google.com/home/usersettings (' + msg.slice(0, 200) + ')');
     if (r.getResponseCode() === 403 || r.getResponseCode() === 404)
-      throw new Error('ไม่มีสิทธิ์แก้โปรเจกต์ ' + path.split('/')[2] + ' — แชร์โปรเจกต์ให้บัญชีนี้เป็นผู้แก้ไข');
-    throw new Error('Apps Script API ' + r.getResponseCode() + ': ' + t.slice(0, 300));
+      throw new Error('Apps Script API ' + r.getResponseCode() + ' (' + path.split('/')[2] + '): ' + msg.slice(0, 300));
+    throw new Error('Apps Script API ' + r.getResponseCode() + ': ' + msg.slice(0, 300));
   }
   return r.getContentText() ? JSON.parse(r.getContentText()) : {};
 }
