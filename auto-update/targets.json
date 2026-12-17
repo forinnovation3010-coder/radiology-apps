@@ -4,9 +4,14 @@
     {
       "name": "เว็บงานรังสีวิทยา (ใบลา + X-ray + QA)",
       "dir": "apps-script",
-      "scriptId": "",
+      "scriptId": "12g9ENN6cT3iIpF1W65VQ04xyiavE22ZIMhpVSZiWmIB46agxNx3zng8T",
       "deploymentId": "AKfycbxAFHfMwW_2rIuu4WTVpXhDxJfyp8MUlMkOG56onP9SHURg9g0G4Y4zuTdbKcmpNLdOpA",
-      "keep": { "Leave": ["^const ADMIN_PIN\\b.*$", "^const EDIT_PIN\\b.*$"] }
+      "keep": {
+        "Leave": [
+          "^const ADMIN_PIN\\b.*$",
+          "^const EDIT_PIN\\b.*$"
+        ]
+      }
     },
     {
       "name": "Intervention Device",
@@ -31,7 +36,11 @@
       "dir": "auto-update",
       "scriptId": "SELF",
       "deploy": false,
-      "keep": { "AutoUpdate": ["^const SHARE_WITH\\b.*$"] }
+      "keep": {
+        "AutoUpdate": [
+          "^const SHARE_WITH\\b.*$"
+        ]
+      }
     }
   ]
 }
