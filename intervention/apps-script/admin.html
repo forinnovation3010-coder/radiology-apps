@@ -140,12 +140,11 @@ body { font-family: 'Prompt', sans-serif; background-color: #F8F5FF; }
         <h2 class="font-bold text-slate-800">ลบเคสผู้เข้ารับบริการ</h2>
         <p class="text-xs text-slate-400">ใช้ลบเคสที่บันทึกผิดหรือซ้ำ ลบแล้วกู้คืนจากเว็บไม่ได้ (แก้ไขเคสทำได้ที่หน้าคนไข้ตามปกติ)</p>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
-        <input id="cq" class="inp sm:col-span-2 self-end" placeholder="HN / ชื่อ / Dx / หัตถการ" onkeydown="if(event.key==='Enter')findCases()">
-        <label class="block"><span class="lbl">ตั้งแต่วันที่</span><input id="cfrom" type="date" class="inp"></label>
-        <label class="block"><span class="lbl">ถึงวันที่</span><input id="cto" type="date" class="inp"></label>
+      <div class="flex gap-2">
+        <input id="cq" class="inp" placeholder="พิมพ์ HN หรือชื่อคนไข้" onkeydown="if(event.key==='Enter')findCases()">
+        <button onclick="findCases()" class="btn btn-main whitespace-nowrap">🔍 ค้นหา</button>
       </div>
-      <div class="flex justify-end"><button onclick="findCases()" class="btn btn-main">🔍 ค้นหา</button></div>
+      <p class="text-[11px] text-slate-400 -mt-2">แสดงเฉพาะเคสตั้งแต่ 1 เดือนที่แล้ว (รวมเคสที่จองล่วงหน้า)</p>
       <div id="caseInfo" class="text-xs text-slate-500"></div>
       <div id="caseList" class="space-y-2"></div>
     </div>
@@ -206,12 +205,17 @@ body { font-family: 'Prompt', sans-serif; background-color: #F8F5FF; }
         <p class="text-xs text-slate-400">แสดงล่าสุดก่อน สูงสุด 200 รายการ ยอดคงเหลือคำนวณใหม่ให้เอง</p>
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-        <input id="tq" class="inp col-span-2 self-end" placeholder="ชื่อ / บริษัท / HN / ผู้บันทึก" onkeydown="if(event.key==='Enter')findTx()">
+        <div class="col-span-2 self-end flex gap-2">
+          <input id="tq" class="inp" placeholder="ชื่อ / บริษัท / HN / ผู้บันทึก" onkeydown="if(event.key==='Enter')findTx()">
+          <button onclick="$('txScanFile').click()" class="btn btn-main whitespace-nowrap !px-3">📷 สแกน</button>
+          <input type="file" id="txScanFile" accept="image/*" capture="environment" class="hidden" onchange="onAdminScan(this, 'tx')">
+        </div>
         <select id="ttype" class="inp self-end"><option value="">ทุกประเภท</option><option>รับ</option><option>ใช้</option><option>คืน</option></select>
         <label class="block"><span class="lbl">ตั้งแต่วันที่</span><input id="tfrom" type="date" class="inp"></label>
         <label class="block"><span class="lbl">ถึงวันที่</span><input id="tto" type="date" class="inp"></label>
       </div>
       <div class="flex justify-end"><button onclick="findTx()" class="btn btn-main">🔍 ค้นหา</button></div>
+      <div id="txScanStatus" class="text-[11px] hidden"></div>
       <div id="txInfo" class="text-xs text-slate-500"></div>
       <div id="txList" class="space-y-2"></div>
     </div>
@@ -225,7 +229,12 @@ body { font-family: 'Prompt', sans-serif; background-color: #F8F5FF; }
         </div>
         <button onclick="openItem(null)" class="btn btn-main whitespace-nowrap">+ เพิ่มอุปกรณ์</button>
       </div>
-      <input id="iq" class="inp" placeholder="ค้นหาชื่อ / บริษัท / หมวด / บาร์โค้ด" oninput="renderItems()">
+      <div class="flex gap-2">
+        <input id="iq" class="inp" placeholder="ค้นหาชื่อ / บริษัท / หมวด / บาร์โค้ด" oninput="renderItems()">
+        <button onclick="$('itemScanFile').click()" class="btn btn-main whitespace-nowrap !px-3">📷 สแกน</button>
+        <input type="file" id="itemScanFile" accept="image/*" capture="environment" class="hidden" onchange="onAdminScan(this, 'items')">
+      </div>
+      <div id="itemsScanStatus" class="text-[11px] hidden"></div>
       <div id="itemInfo" class="text-xs text-slate-500"></div>
       <div id="itemList" class="space-y-2"></div>
     </div>
@@ -483,9 +492,11 @@ async function saveStaff(sec) {
 // ---------------- ลบเคส ----------------
 let caseRows = [];
 async function findCases() {
-  const r = await act('adminFindCases', pins.patient, $('cq').value, $('cfrom').value, $('cto').value);
+  const q = $('cq').value.trim();
+  if (!q) { alert('พิมพ์ HN หรือชื่อคนไข้ก่อน'); $('cq').focus(); return; }
+  const r = await act('adminFindCases', pins.patient, q);
   caseRows = r.cases;
-  $('caseInfo').innerText = 'พบ ' + r.total + ' เคส' + (r.total > 200 ? ' (แสดง 200 เคสล่าสุด กรุณาค้นหาให้แคบลง)' : '');
+  $('caseInfo').innerText = r.total ? 'พบ ' + r.total + ' เคส (ตั้งแต่ ' + r.since + ')' : 'ไม่พบเคสของ "' + q + '" ตั้งแต่ ' + r.since;
   renderCases();
 }
 function renderCases() {
@@ -659,6 +670,7 @@ async function deleteTx(i) {
 async function loadItems() {
   const r = await act('adminGetItems', pins.stock);
   items = r.items; itemCats = r.categories; itemCos = r.companies;
+  appData.items = items;
   renderItems();
 }
 function renderItems() {
@@ -689,7 +701,12 @@ function openItem(i) {
       <div><label class="lbl">Min Qty (แจ้งเตือนเมื่อเหลือน้อย)</label><input id="it_min" type="number" min="0" class="inp" value="${num(it.minQty)}"></div>
       <label class="flex items-center gap-2 text-xs text-slate-600 pb-2"><input id="it_nomin" type="checkbox" ${i !== null && it.minQty === null ? 'checked' : ''}> ไม่ใช้ Min Qty</label>
     </div>
-    <div><label class="lbl">บาร์โค้ด (หลายเลขคั่นด้วยจุลภาค)</label><textarea id="it_bc" rows="2" class="inp">${esc((it.barcodes || []).join(', '))}</textarea></div>
+    <div><label class="lbl">บาร์โค้ด (หลายเลขคั่นด้วยจุลภาค)</label><textarea id="it_bc" rows="2" class="inp">${esc((it.barcodes || []).join(', '))}</textarea>
+      <div class="flex items-center gap-2 mt-1.5">
+        <button type="button" onclick="$('bcScanFile').click()" class="btn btn-soft !py-1.5 !px-3 text-xs">📷 สแกนเพิ่มบาร์โค้ด</button>
+        <input type="file" id="bcScanFile" accept="image/*" capture="environment" class="hidden" onchange="onAdminScan(this, 'modal')">
+        <span id="modalScanStatus" class="text-[11px] hidden"></span>
+      </div></div>
     <div class="grid grid-cols-2 gap-3">
       <div><label class="lbl">ราคาต้นทุน (บาท)</label><input id="it_cost" inputmode="decimal" class="inp" value="${num(it.cost)}"></div>
       <div><label class="lbl">ราคาเบิก (บาท)</label><input id="it_charge" inputmode="decimal" class="inp" value="${num(it.charge)}"></div>
@@ -718,6 +735,304 @@ async function resetItem(i) {
   if (!confirm('ล้างค่าที่ตั้งในหน้า Admin ของ "' + it.name + '"?\n(Min Qty / บาร์โค้ด / ราคา จะกลับไปใช้ค่าจากประวัติรับ-ใช้-คืน ประวัติไม่ถูกลบ)')) return;
   await act('adminResetItem', pins.stock, it.name, it.company);
   closeModal(); toast('ล้างค่าที่ตั้งแล้ว'); loadItems();
+}
+
+// ---------------- สแกนบาร์โค้ด (ตัวอ่านชุดเดียวกับหน้าสต๊อก) ----------------
+const appData = { items: [] };   // ใช้เลือกบาร์โค้ดที่ตรงกับอุปกรณ์ในระบบ เมื่อในรูปมีหลายบาร์โค้ด
+// ---------- สแกนบาร์โค้ดด้วยกล้องโทรศัพท์ ----------
+const normBarcode = s => String(s || '').trim().replace(/^0+/, '');
+// บาร์โค้ดทั้งหมดที่ผูกกับอุปกรณ์ตัวนี้ (รองรับข้อมูลเก่าที่มีแค่ barcode ตัวเดียว)
+const itemBarcodes = item => (item && item.barcodes && item.barcodes.length) ? item.barcodes : (item && item.barcode ? [item.barcode] : []);
+const itemHasBarcode = (item, nb) => itemBarcodes(item).some(b => normBarcode(b) === nb);
+
+// อ่านรหัส GS1 (GTIN / วันหมดอายุ / Lot) ที่พบบนอุปกรณ์การแพทย์ ถ้าไม่ใช่ GS1 จะคืนค่าว่าง
+function parseGS1(raw) {
+  const out = { gtin: '', expire: '', lot: '' };
+  let s = String(raw || '').replace(/^\][A-Za-z]\d/, '');   // ตัดตัวบอกชนิดบาร์โค้ด เช่น ]d2
+  const ai = {};
+  if (s.includes('(')) {
+    const re = /\((\d{2,4})\)([^(]*)/g; let m;
+    while ((m = re.exec(s))) ai[m[1]] = m[2].trim();
+  } else {
+    s = s.replace(/^[^0-9]+/, '');                          // ตัดอักขระควบคุมนำหน้า
+    const FIXED = { '00': 18, '01': 14, '02': 14, '11': 6, '12': 6, '13': 6, '15': 6, '16': 6, '17': 6, '20': 2 };
+    const VAR = ['10', '21', '22', '30', '37', '91', '92', '93', '94', '95', '96', '97', '98', '99'];
+    let i = 0;
+    while (i < s.length) {
+      if (s.charCodeAt(i) === 29) { i++; continue; }
+      const k = s.substr(i, 2);
+      if (FIXED[k]) { ai[k] = s.substr(i + 2, FIXED[k]); i += 2 + FIXED[k]; }
+      else if (VAR.includes(k)) {
+        let j = s.indexOf('\x1d', i + 2); if (j < 0) j = s.length;
+        ai[k] = s.substring(i + 2, j); i = j + 1;
+      }
+      else break;
+    }
+  }
+  if (/^\d{14}$/.test(ai['01'] || '')) out.gtin = ai['01'];
+  if (/^\d{6}$/.test(ai['17'] || '')) {
+    const mm = ai['17'].substr(2, 2);
+    const y = 2000 + parseInt(ai['17'].substr(0, 2), 10);
+    let dd = ai['17'].substr(4, 2);
+    if (dd === '00') dd = String(new Date(y, parseInt(mm, 10), 0).getDate()).padStart(2, '0');
+    out.expire = `${dd}/${mm}/${y}`;
+  }
+  out.lot = ai['10'] || '';
+  return out;
+}
+
+let zxingPromise = null;
+function loadZXing() {
+  if (window.ZXing) return Promise.resolve();
+  if (!zxingPromise) {
+    zxingPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+      s.onload = resolve;
+      s.onerror = () => { zxingPromise = null; reject(new Error('โหลดตัวอ่านบาร์โค้ดไม่สำเร็จ')); };
+      document.head.appendChild(s);
+    });
+  }
+  return zxingPromise;
+}
+
+// อ่านจากรูปที่ถ่าย: ลองหลายขนาด/มุม/ส่วนของภาพ (DataMatrix เล็ก ๆ บนกล่องมักอ่านยาก)
+function makeCanvas_(img, w, h, rot, crop) {
+  const sx = crop ? crop.x : 0, sy = crop ? crop.y : 0;
+  const sw = crop ? crop.w : img.width, sh = crop ? crop.h : img.height;
+  const c = document.createElement('canvas');
+  const swap = rot % 180 !== 0;
+  c.width = swap ? h : w; c.height = swap ? w : h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.translate(c.width / 2, c.height / 2);
+  g.rotate(rot * Math.PI / 180);
+  g.drawImage(img, sx, sy, sw, sh, -w / 2, -h / 2, w, h);
+  return c;
+}
+
+function zxingDecodeCanvas_(c, hints) {
+  const reader = new ZXing.MultiFormatReader();
+  reader.setHints(hints);
+  const src = new ZXing.HTMLCanvasElementLuminanceSource(c);
+  const tries = [
+    new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(src)),
+    new ZXing.BinaryBitmap(new ZXing.GlobalHistogramBinarizer(src))
+  ];
+  if (src.invert) {
+    const inv = src.invert();
+    tries.push(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(inv)));
+  }
+  for (const bb of tries) {
+    try { return reader.decode(bb).getText(); } catch (e) { /* ลองต่อ */ }
+  }
+  return null;
+}
+
+// รหัสที่อ่านได้ตรงกับอุปกรณ์ในระบบหรือไม่ (ใช้เลือกบาร์โค้ดที่ถูกตัวเมื่อในรูปมีหลายบาร์โค้ด)
+function codeMatchesItem_(raw) {
+  const g = parseGS1(raw);
+  const nb = normBarcode(g.gtin || String(raw || '').trim());
+  return !!(appData.items || []).find(x => itemHasBarcode(x, nb));
+}
+
+// ตัวอ่านหลัก zxing-wasm (ZXing-C++) อ่าน DataMatrix ที่เอียง/พิมพ์เป็นเม็ดได้ดีกว่าตัวสำรองมาก
+const ZXW_BASE_ = 'https://cdn.jsdelivr.net/npm/zxing-wasm@2/dist/reader/';
+let zxwPromise_ = null;
+function loadZxWasm_() {
+  if (!zxwPromise_) {
+    zxwPromise_ = import('https://cdn.jsdelivr.net/npm/zxing-wasm@2/dist/es/reader/index.js').then(m => {
+      const ov = { locateFile: (path, prefix) => path.endsWith('.wasm') ? ZXW_BASE_ + path : prefix + path };
+      if (typeof m.prepareZXingModule === 'function') m.prepareZXingModule({ overrides: ov, fireImmediately: false });
+      else if (typeof m.setZXingModuleOverrides === 'function') m.setZXingModuleOverrides(ov);
+      return m;
+    }).catch(e => { zxwPromise_ = null; throw e; });
+  }
+  return zxwPromise_;
+}
+async function decodeWithWasm_(file) {
+  let m;
+  try { m = await loadZxWasm_(); } catch (e) { window.scanDiag_ += ' | wasm โหลดไม่ได้: ' + (e && e.message || e); throw e; }
+  const formats = ['DataMatrix', 'QRCode', 'Code128', 'Code39', 'EAN13', 'EAN8', 'UPCA', 'ITF', 'PDF417'];
+  if (!SCAN_LITE_) { // เครื่องทั่วไป: แบบเดิม
+    const r0 = await m.readBarcodes(file, {
+      formats: formats, tryHarder: true, tryRotate: true, tryInvert: true, tryDownscale: true, maxNumberOfSymbols: 6
+    });
+    return (r0 || []).map(r => r.text).filter(Boolean);
+  }
+  const t0 = Date.now();
+  // รอบเร็วก่อน (พอสำหรับบาร์โค้ดที่ถ่ายชัด)
+  let res = await m.readBarcodes(file, {
+    formats: formats, tryHarder: false, tryRotate: true, tryInvert: false, tryDownscale: true, maxNumberOfSymbols: 1
+  });
+  let vals = (res || []).map(r => r.text).filter(Boolean);
+  if (vals.length) return vals;
+  // เครื่องช้า (iPhone รุ่นเก่า): ข้ามรอบละเอียด ไม่งั้นหน้าเว็บค้างจนกดอะไรไม่ได้
+  window.scanDiag_ += ' | wasm เร็ว ' + (Date.now() - t0) + 'ms';
+  if (Date.now() - t0 > 4000) return []; // ช้ามาก ข้ามรอบละเอียด กันหน้าเว็บค้าง
+  await new Promise(r => setTimeout(r, 0));
+  res = await m.readBarcodes(file, {
+    formats: formats, tryHarder: true, tryRotate: true, tryInvert: true, tryDownscale: true, maxNumberOfSymbols: 6
+  });
+  window.scanDiag_ += ' | wasm ละเอียด ' + (Date.now() - t0) + 'ms';
+  return (res || []).map(r => r.text).filter(Boolean);
+}
+// ข้อความช่วยหาสาเหตุ (แสดงต่อท้ายเมื่ออ่านไม่ได้)
+function scanDiagText_(e) {
+  if (!SCAN_LITE_) return '';
+  return ' [' + (window.scanDiag_ || '') + (e && e.message ? ' | ' + e.message : '') + ']';
+}
+
+// iPhone รุ่นเก่า (iOS ต่ำกว่า 15) ไม่มี createImageBitmap ให้ใช้รูปแบบ <img> แทน
+// ย่อรูปให้ด้านยาวไม่เกิน maxSide (คืนเป็น canvas)
+function shrinkForScan_(img, maxSide) {
+  const W = img.width, H = img.height;
+  const k = Math.min(1, maxSide / Math.max(W, H));
+  const c = document.createElement('canvas');
+  c.width = Math.round(W * k); c.height = Math.round(H * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+function canvasToBlob_(c) {
+  return new Promise(function (resolve) {
+    try { c.toBlob(function (b) { resolve(b); }, 'image/jpeg', 0.92); } catch (e) { resolve(null); }
+  });
+}
+async function loadImageForScan_(file) {
+  if (window.createImageBitmap) {
+    try { return await createImageBitmap(file); } catch (e) { /* ใช้แบบ <img> ต่อ */ }
+  }
+  return await new Promise(function (resolve, reject) {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = function () { resolve(img); };
+    img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('เปิดรูปไม่ได้')); };
+    img.src = url;
+  });
+}
+// โหมดประหยัดแรม: เฉพาะ iPhone/iPad ที่ใช้ iOS 16 ลงไป (เช่น iPhone XS ที่ห้อง) เครื่องอื่นอ่านแบบเดิมทุกอย่าง
+const SCAN_LITE_ = (function () {
+  const mm = navigator.userAgent.match(/OS (\d+)_\d+(_\d+)? like Mac OS X/);
+  return !!mm && Number(mm[1]) <= 16;
+})();
+async function decodeBarcodeFromFile(file) {
+  // ย่อรูปก่อนอ่าน: รูปกล้องเต็มขนาดกินแรมจน Safari บน iPhone รุ่นเก่าปิดหน้าเว็บ (เด้งออก)
+  const bmp0 = await loadImageForScan_(file);
+  const bmp = SCAN_LITE_ ? shrinkForScan_(bmp0, 1600) : bmp0;
+  window.scanDiag_ = 'iOS ' + ((navigator.userAgent.match(/OS (\d+)_/) || [])[1] || '-') + ' รูป ' + bmp0.width + 'x' + bmp0.height + (window.createImageBitmap ? '' : ' noCIB');
+  if (bmp0 !== bmp && bmp0.close) bmp0.close();
+  if (SCAN_LITE_) file = (await canvasToBlob_(bmp)) || file;
+  let firstFound = null;
+  // 1) ตัวอ่านของเบราว์เซอร์ (Chrome Android)
+  if ('BarcodeDetector' in window) {
+    try {
+      const det = new BarcodeDetector();
+      const found = await det.detect(bmp);
+      const vals = found.map(f => f.rawValue).filter(Boolean);
+      if (vals.length) {
+        const hit = vals.find(codeMatchesItem_);
+        if (hit) return hit;
+        firstFound = vals[0];
+      }
+    } catch (e) { /* ใช้ตัวสำรองต่อ */ }
+  }
+  // 2) zxing-wasm (แม่นที่สุด) ถ้าโหลดไม่ได้ค่อยใช้ตัวสำรองต่อ
+  try {
+    const vals = await decodeWithWasm_(file);
+    if (vals.length) {
+      const hit = vals.find(codeMatchesItem_);
+      if (hit) return hit;
+      return firstFound || vals[0];
+    }
+  } catch (e) { console.warn('zxing-wasm:', e); }
+  // 3) ZXing-js ลองหลายแบบ
+  await loadZXing();
+  const hints = new Map();
+  hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+    ZXing.BarcodeFormat.DATA_MATRIX, ZXing.BarcodeFormat.QR_CODE, ZXing.BarcodeFormat.CODE_128,
+    ZXing.BarcodeFormat.CODE_39, ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.EAN_8,
+    ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.ITF, ZXing.BarcodeFormat.PDF_417
+  ]);
+  const maxSides = SCAN_LITE_ ? [1600, 1000] : [1600, 1000, 2200];
+  const W0 = bmp.width, H0 = bmp.height;
+  // ส่วนของภาพ: ทั้งรูป + ช่อง 2x2 + 3x3 (ซ้อนทับกันเล็กน้อย)
+  const crops = [null];
+  [2, 3].forEach(n => {
+    const cw = W0 / n * 1.25, ch = H0 / n * 1.25;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const x = Math.min(Math.max(0, (W0 / n) * i - W0 / n * 0.125), W0 - cw);
+      const y = Math.min(Math.max(0, (H0 / n) * j - H0 / n * 0.125), H0 - ch);
+      crops.push({ x: x, y: y, w: cw, h: ch });
+    }
+  });
+  let n = 0;
+  const scanDeadline_ = Date.now() + (SCAN_LITE_ ? 10000 : 600000); // อ่านไม่เกิน 10 วินาที
+  for (const crop of crops) {
+    for (const ms of maxSides) {
+      const sw = crop ? crop.w : W0, sh = crop ? crop.h : H0;
+      const k = ms / Math.max(sw, sh);
+      const w = Math.round(sw * k), h = Math.round(sh * k);
+      for (const rot of [0, 90, 180, 270]) {
+        if (Date.now() > scanDeadline_) { if (firstFound) return firstFound; window.scanDiag_ += ' | js หมดเวลา ' + n + ' รอบ'; throw new Error('อ่านบาร์โค้ดจากรูปไม่ได้'); }
+        const c = makeCanvas_(bmp, w, h, rot, crop);
+        const t = zxingDecodeCanvas_(c, hints);
+        c.width = 0; c.height = 0; // คืนแรมทันที
+        if (t) {
+          if (codeMatchesItem_(t)) return t;
+          if (!firstFound) firstFound = t;
+        }
+        if (++n % 6 === 0) await new Promise(r => setTimeout(r, 0)); // ให้หน้าจอไม่ค้าง
+      }
+    }
+  }
+  if (firstFound) return firstFound;
+  window.scanDiag_ += ' | js ' + n + ' รอบ';
+  throw new Error('อ่านบาร์โค้ดจากรูปไม่ได้');
+}
+
+
+function scanStatus(where, html, cls) {
+  const el = $(where + 'ScanStatus');
+  el.classList.toggle('hidden', !html);
+  el.className = (where === 'modal' ? '' : 'block ') + 'text-[11px] ' + (cls || 'text-slate-400') + (html ? '' : ' hidden');
+  el.innerHTML = html || '';
+}
+async function onAdminScan(input, where) {
+  const f = input.files && input.files[0];
+  input.value = '';
+  if (!f) return;
+  if (!items.length) { try { await loadItems(); } catch (e) { return; } }
+  scanStatus(where, 'กำลังอ่านบาร์โค้ด...');
+  let code, g;
+  try {
+    const raw = await decodeBarcodeFromFile(f);
+    g = parseGS1(raw);
+    code = g.gtin || String(raw || '').trim();
+  } catch (e) {
+    scanStatus(where, 'อ่านบาร์โค้ดไม่ได้ ลองถ่ายให้ใกล้ ชัด และไม่สะท้อนแสง หรือพิมพ์เลขเอง' + scanDiagText_(e), 'text-rose-500');
+    return;
+  }
+  const item = items.find(x => itemHasBarcode(x, normBarcode(code)));
+  if (where === 'modal') {
+    const box = $('it_bc');
+    const list = box.value.split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
+    if (list.some(b => normBarcode(b) === normBarcode(code))) { scanStatus('modal', 'มีบาร์โค้ด ' + esc(code) + ' อยู่แล้ว', 'text-amber-600'); return; }
+    list.push(code); box.value = list.join(', ');
+    scanStatus('modal', item ? '⚠️ บาร์โค้ดนี้ผูกกับ ' + esc(item.name) + ' อยู่แล้ว' : '✓ เพิ่ม ' + esc(code), item ? 'text-amber-600' : 'text-emerald-600');
+    return;
+  }
+  if (where === 'tx') {
+    if (!item) { scanStatus('tx', 'ไม่พบอุปกรณ์ที่ผูกกับบาร์โค้ด ' + esc(code), 'text-amber-600'); return; }
+    $('tq').value = item.name;
+    scanStatus('tx', '✓ พบ <b>' + esc(item.name) + '</b>', 'text-emerald-600');
+    findTx();
+    return;
+  }
+  // where === 'items'
+  $('iq').value = item ? item.name : code;
+  renderItems();
+  scanStatus('items', item ? '✓ พบ <b>' + esc(item.name) + '</b> แตะรายการเพื่อแก้' : 'ไม่พบอุปกรณ์ที่ผูกกับบาร์โค้ด ' + esc(code) + ' เพิ่มบาร์โค้ดนี้ให้อุปกรณ์ได้ที่หน้าต่างแก้ข้อมูล', item ? 'text-emerald-600' : 'text-amber-600');
 }
 </script>
 </body>

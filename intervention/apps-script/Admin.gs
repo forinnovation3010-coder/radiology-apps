@@ -207,27 +207,25 @@ function clearSettingCache_() {
 // ==========================================
 // ลบเคสผู้เข้ารับบริการ
 // ==========================================
-// ค้นหาเคส: q = HN / ชื่อ / Dx / หัตถการ, from/to = yyyy-mm-dd (วันที่ทำหรือวันจอง)
-function adminFindCases(pin, q, from, to) {
+// ค้นหาเคสที่จะลบ: q = HN หรือชื่อ (ต้องใส่) แสดงเฉพาะเคสตั้งแต่ 1 เดือนที่แล้ว (รวมเคสจองล่วงหน้า)
+function adminFindCases(pin, q) {
   return adminRun_(() => {
     checkPin_('patient', pin);
-    clearCaseCache_();
     const text = String(q || '').trim().toLowerCase();
-    const f = isoMs_(from), t = isoMs_(to);
+    if (!text) throw new Error('พิมพ์ HN หรือชื่อคนไข้ก่อน');
+    clearCaseCache_();
+    const since = new Date(); since.setHours(0, 0, 0, 0); since.setMonth(since.getMonth() - 1);
+    const sinceMs = since.getTime();
     const list = loadCasesAll_().filter(c => {
-      if (text && [c.hn, c.name, c.dx, c.operation, c.bookedOp].join(' ').toLowerCase().indexOf(text) < 0) return false;
-      if (!isNaN(f) || !isNaN(t)) {
-        const ms = dmyMs_(c.opDate || c.bookDate);
-        if (isNaN(ms)) return false;
-        if (!isNaN(f) && ms < f) return false;
-        if (!isNaN(t) && ms > t) return false;
-      }
-      return true;
+      if (String(c.hn || '').toLowerCase().indexOf(text) < 0 && String(c.name || '').toLowerCase().indexOf(text) < 0) return false;
+      const ms = dmyMs_(c.opDate || c.bookDate);
+      return !isNaN(ms) && ms >= sinceMs;
     });
     list.sort((a, b) => (dmyMs_(b.opDate || b.bookDate) || 0) - (dmyMs_(a.opDate || a.bookDate) || 0));
     return {
       total: list.length,
-      cases: list.slice(0, 200).map(c => ({
+      since: formatDateCE(since),
+      cases: list.slice(0, 100).map(c => ({
         rowIndex: c.rowIndex, id: c.id, hn: c.hn, name: c.name, age: c.age,
         date: c.opDate || c.bookDate, status: c.status, operation: c.operation || c.bookedOp, dx: c.dx, caseType: c.caseType
       }))
