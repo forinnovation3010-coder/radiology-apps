@@ -5,14 +5,14 @@
  *   - รหัสที่มีในชีตอยู่แล้ว (ไม่สนตัวพิมพ์เล็ก/ใหญ่) ไม่แตะ — ชื่อย่อ/ห้อง/ปุ่มลัดที่ตั้งไว้เองยังอยู่
  *   - รหัสใหม่ เพิ่มต่อท้าย (ห้อง: PANORAMIC / Cephalometry = ห้องฟัน, ที่เหลือ = General)
  ****************************************************************/
-const Q_EXAMS_IMPORT_KEY = 'Q_EXAMS_IMPORT_V2';
+const Q_EXAMS_IMPORT_KEY = 'Q_EXAMS_IMPORT_V3';
 
 // การตรวจที่ไม่มีรหัสใน HIS — ใช้รหัสสั้นภายในระบบคิวแทน (ห้อง = จุดตรวจที่จะโผล่ในหน้าจุดตรวจ/จอทีวี)
 //   [รหัส, ชื่อ, ห้อง, ปุ่มลัด]  ถ้ามีชื่อนี้ในชีตอยู่แล้ว (เช่น ฟัน) จะไม่เพิ่มซ้ำ
 const Q_EXAM_EXTRA = [
   ['FLUORO', 'Fluoroscopy', 'ห้องฟลู', 3],
   ['US', 'US (อัลตราซาวด์)', 'ห้อง US', 4],
-  ['CT', 'CT', 'ห้อง CT', 5],
+  ['CT', 'CT', 'ห้องฟัน', 5],          // CT ทำที่ห้องฟัน
   ['DENTAL', 'ฟัน', 'ห้องฟัน', 6]
 ];
 const Q_EXAM_CODES = [
@@ -283,6 +283,13 @@ function queueImportExams() {
     const add = Q_EXAM_CODES.filter(e => !have[e[0].toUpperCase()]).map(e => [e[0], e[1], e[2], ''])
       .concat(Q_EXAM_EXTRA.filter(e => !have[e[0]] && !names[e[1].toLowerCase()]).map(e => [e[0], e[1], e[2], e[3]]));
     if (add.length) sh.getRange(Math.max(2, last + 1), 1, add.length, 4).setNumberFormat('@').setValues(add);
+    // รายการที่ไม่มีรหัส HIS ที่มีอยู่แล้ว: ปรับห้องให้ตรงกับรายการด้านบน
+    if (last >= 2) {
+      const rng = sh.getRange(2, 1, last - 1, 3), v = rng.getValues();
+      let ch = false;
+      v.forEach(r => { const e = Q_EXAM_EXTRA.filter(x => x[0] === String(r[0]).trim().toUpperCase())[0]; if (e && r[2] !== e[2]) { r[2] = e[2]; ch = true; } });
+      if (ch) sh.getRange(2, 3, v.length, 1).setValues(v.map(r => [r[2]]));
+    }
     PropertiesService.getScriptProperties().setProperty(Q_EXAMS_IMPORT_KEY, new Date().toISOString());
     try { CacheService.getScriptCache().remove('Q_INIT'); } catch (e) {}
     Logger.log('เพิ่มรายการตรวจ ' + add.length + ' รายการ (มีอยู่แล้ว ' + (Q_EXAM_CODES.length + Q_EXAM_EXTRA.length - add.length) + ')');
