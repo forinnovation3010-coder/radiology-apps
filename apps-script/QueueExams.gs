@@ -5,7 +5,16 @@
  *   - รหัสที่มีในชีตอยู่แล้ว (ไม่สนตัวพิมพ์เล็ก/ใหญ่) ไม่แตะ — ชื่อย่อ/ห้อง/ปุ่มลัดที่ตั้งไว้เองยังอยู่
  *   - รหัสใหม่ เพิ่มต่อท้าย (ห้อง: PANORAMIC / Cephalometry = ห้องฟัน, ที่เหลือ = General)
  ****************************************************************/
-const Q_EXAMS_IMPORT_KEY = 'Q_EXAMS_IMPORT_V1';
+const Q_EXAMS_IMPORT_KEY = 'Q_EXAMS_IMPORT_V2';
+
+// การตรวจที่ไม่มีรหัสใน HIS — ใช้รหัสสั้นภายในระบบคิวแทน (ห้อง = จุดตรวจที่จะโผล่ในหน้าจุดตรวจ/จอทีวี)
+//   [รหัส, ชื่อ, ห้อง, ปุ่มลัด]  ถ้ามีชื่อนี้ในชีตอยู่แล้ว (เช่น ฟัน) จะไม่เพิ่มซ้ำ
+const Q_EXAM_EXTRA = [
+  ['FLUORO', 'Fluoroscopy', 'ห้องฟลู', 3],
+  ['US', 'US (อัลตราซาวด์)', 'ห้อง US', 4],
+  ['CT', 'CT', 'ห้อง CT', 5],
+  ['DENTAL', 'ฟัน', 'ห้องฟัน', 6]
+];
 const Q_EXAM_CODES = [
   ['XD102', "FACIAL BONE", 'General'],
   ['XD103', "SKULL AP", 'General'],
@@ -267,13 +276,16 @@ function queueImportExams() {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const last = sh.getLastRow();
-    const have = {};
-    if (last >= 2) sh.getRange(2, 1, last - 1, 1).getValues().forEach(r => { have[String(r[0]).trim().toUpperCase()] = 1; });
-    const add = Q_EXAM_CODES.filter(e => !have[e[0].toUpperCase()]).map(e => [e[0], e[1], e[2], '']);
+    const have = {}, names = {};
+    if (last >= 2) sh.getRange(2, 1, last - 1, 2).getValues().forEach(r => {
+      have[String(r[0]).trim().toUpperCase()] = 1; names[String(r[1]).trim().toLowerCase()] = 1;
+    });
+    const add = Q_EXAM_CODES.filter(e => !have[e[0].toUpperCase()]).map(e => [e[0], e[1], e[2], ''])
+      .concat(Q_EXAM_EXTRA.filter(e => !have[e[0]] && !names[e[1].toLowerCase()]).map(e => [e[0], e[1], e[2], e[3]]));
     if (add.length) sh.getRange(Math.max(2, last + 1), 1, add.length, 4).setNumberFormat('@').setValues(add);
     PropertiesService.getScriptProperties().setProperty(Q_EXAMS_IMPORT_KEY, new Date().toISOString());
     try { CacheService.getScriptCache().remove('Q_INIT'); } catch (e) {}
-    Logger.log('เพิ่มรายการตรวจ ' + add.length + ' รายการ (มีอยู่แล้ว ' + (Q_EXAM_CODES.length - add.length) + ')');
+    Logger.log('เพิ่มรายการตรวจ ' + add.length + ' รายการ (มีอยู่แล้ว ' + (Q_EXAM_CODES.length + Q_EXAM_EXTRA.length - add.length) + ')');
     return { added: add.length };
   } finally { lock.releaseLock(); }
 }
