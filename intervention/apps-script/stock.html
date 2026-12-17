@@ -1,0 +1,2053 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>ระบบคลังอุปกรณ์ Intervention</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: { extend: {
+    fontFamily: { prompt: ['Prompt', 'sans-serif'] },
+    colors: {
+      pastelBg: '#F8F5FF', pastelPurple: '#9381FF', pastelPurpleLight: '#EDE8FF', pastelBorder: '#F0ECFC',
+      pastelGreen: '#D7F9E8', pastelGreenText: '#269968', pastelRedText: '#D9534F'
+    },
+    boxShadow: { 'soft-3d': '0 10px 25px -5px rgba(147, 129, 255, 0.12), 0 8px 10px -6px rgba(147, 129, 255, 0.08)' }
+  } }
+}
+</script>
+<style>
+body { font-family: 'Prompt', sans-serif; background-color: #F8F5FF; }
+/* ช่องกรอกเล็กกว่า 16px ทำให้ iPhone ซูมหน้าจอทุกครั้งที่แตะ */
+@media (max-width: 640px) { input, select, textarea { font-size: 16px !important; } }
+</style>
+</head>
+<body class="text-slate-700 min-h-screen p-3 md:p-6 relative">
+
+<!-- เมนู Slide Drawer ด้านซ้าย -->
+<div id="drawerOverlay" onclick="closeDrawer()" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40 hidden transition-opacity"></div>
+<aside id="drawerMenu" class="fixed top-0 left-0 bottom-0 w-72 bg-white z-50 shadow-2xl p-5 flex flex-col justify-between transform -translate-x-full transition-transform duration-300 ease-in-out border-r border-pastelBorder">
+  <div class="space-y-6">
+    <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+      <div class="flex items-center gap-2">
+        <span class="text-2xl">🏥</span>
+        <span class="font-bold text-slate-800 text-sm">ระบบงาน Intervention</span>
+      </div>
+      <button onclick="closeDrawer()" class="text-slate-400 hover:text-slate-600 text-2xl font-bold">&times;</button>
+    </div>
+    <nav class="space-y-2">
+      <button type="button" onclick="goToPatient()" class="w-full text-left px-4 py-3 rounded-2xl hover:bg-slate-50 text-slate-600 font-semibold text-xs flex items-center gap-3 transition-colors">
+        <span class="text-base">📅</span> ระบบคนไข้และปฏิทิน
+      </button>
+      <button onclick="closeDrawer()" class="w-full text-left px-4 py-3 rounded-2xl bg-pastelPurple text-white font-semibold text-xs flex items-center gap-3 shadow-md shadow-pastelPurple/20">
+        <span class="text-base">📦</span> ระบบคลังอุปกรณ์ (Stock)
+      </button>
+    </nav>
+  </div>
+  <div class="text-[11px] text-slate-400 text-center">รพ.ระยอง Intervention Unit</div>
+</aside>
+
+<!-- Filter Drawer ด้านข้างขวา -->
+<div id="filterOverlay" onclick="closeFilterDrawer()" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40 hidden transition-opacity"></div>
+<aside id="filterDrawer" class="fixed top-0 right-0 h-full w-[88vw] max-w-sm bg-white shadow-2xl z-50 transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col font-sans">
+  <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+    <div class="flex items-center gap-2">
+      <button onclick="closeFilterDrawer()" class="w-8 h-8 -ml-1 rounded-full text-slate-500 hover:bg-slate-200 hover:text-slate-800 text-lg font-bold">←</button>
+      <h3 class="text-sm font-bold text-slate-800">ตัวกรอง &amp; สรุปยอด</h3>
+    </div>
+    <button type="button" onclick="resetFilters()" class="text-[11px] text-slate-500 hover:text-rose-600 font-semibold underline">ล้างทั้งหมด</button>
+  </div>
+
+  <div class="flex-1 overflow-y-auto p-3 space-y-3 text-xs bg-slate-50/60">
+
+    <!-- ส่วนที่ 1: กรองรายการอุปกรณ์ -->
+    <section class="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+      <div class="px-4 py-2.5 bg-slate-100 flex items-center justify-between">
+        <span class="font-bold text-slate-700">🔍 กรองรายการอุปกรณ์</span>
+        <span class="text-[10px] text-slate-500">ผลเปลี่ยนทันที</span>
+      </div>
+      <div class="p-4 space-y-3">
+        <div id="ms_fltCategory">
+            <label class="font-semibold text-slate-600 block mb-1">หมวดหมู่ <span class="font-normal text-slate-400">(เลือกได้หลายรายการ)</span></label>
+            <button type="button" onclick="msToggle('fltCategory')" class="w-full flex items-center justify-between gap-2 px-3 py-2 bg-white border border-slate-200 rounded-xl text-left hover:border-pastelPurple">
+              <span id="msLabel_fltCategory" class="truncate text-slate-700">ทั้งหมด</span><span id="msArrow_fltCategory" class="text-slate-400 shrink-0">▾</span>
+            </button>
+            <div id="msPanel_fltCategory" class="hidden mt-1.5 border border-pastelBorder rounded-xl bg-white shadow-sm overflow-hidden">
+              <div class="p-2 flex gap-1.5 border-b border-slate-100 bg-slate-50">
+                <input type="text" id="msQ_fltCategory" oninput="msRender('fltCategory')" placeholder="พิมพ์ค้นหา..." class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg outline-none focus:border-pastelPurple">
+                <button type="button" onclick="msClear('fltCategory')" class="px-2.5 py-1.5 text-[11px] text-slate-500 hover:text-rose-600 font-semibold">ล้าง</button>
+                <button type="button" onclick="msToggle('fltCategory')" class="px-2.5 py-1.5 bg-pastelPurple text-white rounded-lg text-[11px] font-semibold">ตกลง</button>
+              </div>
+              <div id="msList_fltCategory" class="max-h-56 overflow-y-auto"></div>
+            </div>
+            <div id="msChips_fltCategory" class="flex flex-wrap gap-1 mt-1.5 empty:hidden"></div>
+          </div>
+        <div id="ms_fltCompany">
+            <label class="font-semibold text-slate-600 block mb-1">บริษัท <span class="font-normal text-slate-400">(เลือกได้หลายรายการ)</span></label>
+            <button type="button" onclick="msToggle('fltCompany')" class="w-full flex items-center justify-between gap-2 px-3 py-2 bg-white border border-slate-200 rounded-xl text-left hover:border-pastelPurple">
+              <span id="msLabel_fltCompany" class="truncate text-slate-700">ทั้งหมด</span><span id="msArrow_fltCompany" class="text-slate-400 shrink-0">▾</span>
+            </button>
+            <div id="msPanel_fltCompany" class="hidden mt-1.5 border border-pastelBorder rounded-xl bg-white shadow-sm overflow-hidden">
+              <div class="p-2 flex gap-1.5 border-b border-slate-100 bg-slate-50">
+                <input type="text" id="msQ_fltCompany" oninput="msRender('fltCompany')" placeholder="พิมพ์ค้นหา..." class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg outline-none focus:border-pastelPurple">
+                <button type="button" onclick="msClear('fltCompany')" class="px-2.5 py-1.5 text-[11px] text-slate-500 hover:text-rose-600 font-semibold">ล้าง</button>
+                <button type="button" onclick="msToggle('fltCompany')" class="px-2.5 py-1.5 bg-pastelPurple text-white rounded-lg text-[11px] font-semibold">ตกลง</button>
+              </div>
+              <div id="msList_fltCompany" class="max-h-56 overflow-y-auto"></div>
+            </div>
+            <div id="msChips_fltCompany" class="flex flex-wrap gap-1 mt-1.5 empty:hidden"></div>
+          </div>
+        <div id="ms_fltItemName">
+            <label class="font-semibold text-slate-600 block mb-1">ชื่ออุปกรณ์ <span class="font-normal text-slate-400">(เลือกได้หลายรายการ)</span></label>
+            <button type="button" onclick="msToggle('fltItemName')" class="w-full flex items-center justify-between gap-2 px-3 py-2 bg-white border border-slate-200 rounded-xl text-left hover:border-pastelPurple">
+              <span id="msLabel_fltItemName" class="truncate text-slate-700">ทั้งหมด</span><span id="msArrow_fltItemName" class="text-slate-400 shrink-0">▾</span>
+            </button>
+            <div id="msPanel_fltItemName" class="hidden mt-1.5 border border-pastelBorder rounded-xl bg-white shadow-sm overflow-hidden">
+              <div class="p-2 flex gap-1.5 border-b border-slate-100 bg-slate-50">
+                <input type="text" id="msQ_fltItemName" oninput="msRender('fltItemName')" placeholder="พิมพ์ค้นหา..." class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg outline-none focus:border-pastelPurple">
+                <button type="button" onclick="msClear('fltItemName')" class="px-2.5 py-1.5 text-[11px] text-slate-500 hover:text-rose-600 font-semibold">ล้าง</button>
+                <button type="button" onclick="msToggle('fltItemName')" class="px-2.5 py-1.5 bg-pastelPurple text-white rounded-lg text-[11px] font-semibold">ตกลง</button>
+              </div>
+              <div id="msList_fltItemName" class="max-h-56 overflow-y-auto"></div>
+            </div>
+            <div id="msChips_fltItemName" class="flex flex-wrap gap-1 mt-1.5 empty:hidden"></div>
+          </div>
+        <div>
+          <div class="flex justify-between items-center mb-1">
+            <label class="font-semibold text-slate-600">📅 วันหมดอายุ (เริ่ม - สิ้นสุด)</label>
+            <button type="button" onclick="clearDateFilter()" class="text-[10px] text-pastelPurple hover:underline font-semibold">ล้างวันที่</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><span class="text-[10px] text-slate-400">ตั้งแต่</span><input type="date" id="fltExpireStart" onchange="applyFilters()" class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl outline-none focus:border-pastelPurple text-xs"></div>
+            <div><span class="text-[10px] text-slate-400">ถึง</span><input type="date" id="fltExpireEnd" onchange="applyFilters()" class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl outline-none focus:border-pastelPurple text-xs"></div>
+          </div>
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">สถานะยอดคงเหลือ</label>
+          <select id="fltStockStatus" onchange="applyFilters()" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl outline-none focus:border-pastelPurple">
+            <option value="">ทั้งหมด</option>
+            <option value="available">มีของคงเหลือ (&gt;0)</option>
+            <option value="low">เหลือน้อย (&lt;= 2)</option>
+            <option value="zero">หมดสต๊อก (= 0)</option>
+          </select>
+        </div>
+        <button type="button" onclick="closeFilterDrawer(); switchMainView('list');" id="btnShowList" class="w-full px-3 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-semibold shadow-sm">แสดงรายการอุปกรณ์</button>
+      </div>
+    </section>
+
+    <!-- ส่วนที่ 2: ยอดคงเหลือ (ใช้ตัวกรองด้านบน + ติ๊กของ รพ.) -->
+    <section class="rounded-2xl border border-emerald-200 bg-white overflow-hidden">
+      <div class="px-4 py-2.5 bg-emerald-50 flex items-center justify-between">
+        <span class="font-bold text-emerald-800">📦 ยอดคงเหลือ</span>
+        <span id="balCount" class="text-[10px] text-emerald-700 font-semibold"></span>
+      </div>
+      <div class="p-4 space-y-3">
+        <div>
+          <label class="flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer select-none">
+            <input type="checkbox" id="balHospOnly" onchange="updateBalCount()" class="w-4 h-4 accent-emerald-600">
+            <span class="text-slate-700">🏥 เฉพาะ “ของ รพ.”</span>
+          </label>
+        </div>
+        <button type="button" onclick="openBalanceTable()" class="w-full px-3 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold shadow-sm">ดูตารางยอดคงเหลือ</button>
+        <p class="text-[10px] text-slate-400">แสดงเฉพาะอุปกรณ์ที่ยังมีของเหลือ ตามหมวดหมู่ / บริษัท / ชื่อ ที่เลือกในส่วนกรองด้านบน</p>
+      </div>
+    </section>
+
+    <!-- ส่วนที่ 3: สรุปยอดใช้ -->
+    <section class="rounded-2xl border border-violet-200 bg-white overflow-hidden">
+      <div class="px-4 py-2.5 bg-violet-50 flex items-center justify-between">
+        <span class="font-bold text-violet-800">📊 สรุปยอดใช้</span>
+        <span class="text-[10px] text-violet-600">ใช้ชื่อ/หมวด/บริษัท จากส่วนกรอง</span>
+      </div>
+      <div class="p-4 space-y-2">
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="setSumPreset('month')" class="px-2.5 py-1.5 rounded-lg bg-white border border-violet-200 text-violet-700 text-[11px] font-semibold hover:bg-violet-100">เดือนนี้</button>
+          <button type="button" onclick="setSumPreset('3m')" class="px-2.5 py-1.5 rounded-lg bg-white border border-violet-200 text-violet-700 text-[11px] font-semibold hover:bg-violet-100">3 เดือน</button>
+          <button type="button" onclick="setSumPreset('6m')" class="px-2.5 py-1.5 rounded-lg bg-white border border-violet-200 text-violet-700 text-[11px] font-semibold hover:bg-violet-100">6 เดือน</button>
+          <button type="button" onclick="setSumPreset('year')" class="px-2.5 py-1.5 rounded-lg bg-white border border-violet-200 text-violet-700 text-[11px] font-semibold hover:bg-violet-100">ปีนี้</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><span class="text-[10px] text-slate-400">ตั้งแต่</span><input type="date" id="sumStart" class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl outline-none focus:border-pastelPurple text-xs"></div>
+          <div><span class="text-[10px] text-slate-400">ถึง</span><input type="date" id="sumEnd" class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl outline-none focus:border-pastelPurple text-xs"></div>
+        </div>
+        <button type="button" onclick="openUsageSummary()" class="w-full px-3 py-2.5 bg-pastelPurple hover:bg-violet-600 text-white rounded-xl text-xs font-semibold shadow-sm">ดูตารางสรุปยอดใช้</button>
+      </div>
+    </section>
+  </div>
+
+</aside>
+
+<div class="max-w-6xl mx-auto space-y-3.5">
+  <!-- Top Header -->
+  <header class="flex justify-between items-center bg-white/80 backdrop-blur-md p-4 md:p-5 rounded-3xl shadow-soft-3d border border-pastelBorder">
+    <div class="flex items-center gap-3">
+      <button onclick="openDrawer()" class="w-11 h-11 rounded-full bg-pastelPurpleLight/60 hover:bg-pastelPurpleLight flex items-center justify-center text-lg text-pastelPurple font-bold transition-all active:scale-95">☰</button>
+      <div>
+        <h1 class="text-base md:text-xl font-bold text-slate-800 tracking-tight leading-tight">Intervention Device</h1>
+        <p class="text-[11px] md:text-xs text-slate-400">ระบบคลังและบันทึก รับ-ใช้-คืน อุปกรณ์ (ปี ค.ศ.)</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2.5">
+      <button id="nearExpMiniAlert" onclick="openExpModal()" type="button" class="hidden relative w-10 h-10 md:w-11 md:h-11 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-600 flex items-center justify-center transition-all active:scale-95 shadow-sm" title="ดูการแจ้งเตือน">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 md:h-6 md:w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+        <span id="nearExpCountBadge" class="absolute -top-1.5 -right-1 w-5 h-5 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white shadow-sm">0</span>
+      </button>
+      <button onclick="openModal()" class="px-5 py-2.5 bg-pastelPurple hover:bg-violet-600 text-white rounded-full text-xs md:text-sm font-semibold shadow-md shadow-pastelPurple/30 transition-all flex items-center gap-1.5 active:scale-95">
+        <span>+ บันทึก รับ-ใช้-คืน</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- แท็บสลับ รายการสินค้า / ปฏิทินการใช้ -->
+  <div class="flex justify-center items-center gap-2">
+    <button id="tabList" onclick="switchMainView('list')" class="px-5 py-2.5 rounded-full text-xs font-bold bg-pastelPurple text-white shadow-sm transition-all">📦 รายการสินค้า</button>
+    <button id="tabUsage" onclick="switchMainView('usage')" class="px-5 py-2.5 rounded-full text-xs font-bold bg-white text-slate-600 hover:bg-slate-50 border border-pastelBorder transition-all">📅 ปฏิทินการใช้รายวัน</button>
+  </div>
+
+  <!-- ค้นหา, Filter, Export -->
+  <section id="listToolbar" class="bg-white p-3.5 md:p-4 rounded-3xl shadow-soft-3d border border-pastelBorder">
+    <div class="flex flex-wrap items-center gap-2.5">
+      <div class="relative flex-1 min-w-[200px]">
+        <input type="text" id="searchInput" oninput="applyFiltersDebounced()" placeholder="🔍 ค้นหาชื่อ / บริษัท / บาร์โค้ด..." class="w-full px-4 py-2 rounded-2xl bg-pastelPurpleLight/30 border border-transparent focus:border-pastelPurple focus:bg-white focus:outline-none text-xs md:text-sm transition-all">
+      </div>
+      <button type="button" onclick="$('searchBarcodeFile').click()" class="px-3.5 py-2 bg-pastelPurple hover:bg-violet-600 text-white rounded-2xl text-xs md:text-sm font-semibold shadow-sm transition-all flex items-center gap-1.5 active:scale-95">📷 สแกน</button>
+      <input type="file" id="searchBarcodeFile" accept="image/*" capture="environment" class="hidden" onchange="onSearchBarcodeFile(this)">
+      <button onclick="openFilterDrawer()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl text-xs md:text-sm font-semibold transition-all flex items-center gap-1.5 active:scale-95 shadow-sm">
+        <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
+        <span>ตัวกรอง (Filter)</span>
+        <span id="activeFilterDot" class="w-2 h-2 rounded-full bg-pastelPurple hidden"></span>
+      </button>
+      <button onclick="exportStockToExcel()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs md:text-sm font-semibold shadow-sm transition-all flex items-center gap-1.5 active:scale-95">
+        <span>📥 Export Sheet</span>
+      </button>
+    </div>
+    <div id="searchScanStatus" class="hidden mt-2 text-[11px]"></div>
+  </section>
+
+  <!-- Main Layout -->
+  <main id="viewList" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <div class="bg-white p-4 rounded-3xl shadow-soft-3d border border-pastelBorder lg:col-span-1 flex flex-col justify-between">
+      <div>
+        <div class="flex justify-between items-center mb-3 px-1">
+          <h2 class="text-sm font-bold text-slate-700">รายการอุปกรณ์</h2>
+          <span id="itemCountBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-pastelPurpleLight text-pastelPurple font-semibold">0</span>
+        </div>
+        <div id="itemList" class="space-y-2.5">
+          <div class="text-center py-8 text-slate-400 text-xs">กำลังโหลดข้อมูล...</div>
+        </div>
+      </div>
+      <div id="paginationBar" class="flex justify-between items-center pt-3 mt-3 border-t border-slate-100 text-xs">
+        <button id="btnPrevPage" onclick="changePage(-1)" class="px-3 py-1.5 rounded-xl border border-pastelBorder bg-white text-slate-600 disabled:opacity-30 disabled:pointer-events-none hover:bg-slate-50 font-medium">← ก่อนหน้า</button>
+        <span id="pageIndicator" class="text-slate-400 font-medium">1 / 1</span>
+        <button id="btnNextPage" onclick="changePage(1)" class="px-3 py-1.5 rounded-xl border border-pastelBorder bg-white text-slate-600 disabled:opacity-30 disabled:pointer-events-none hover:bg-slate-50 font-medium">ถัดไป →</button>
+      </div>
+    </div>
+    <div id="detailContainer" class="bg-white p-5 md:p-6 rounded-3xl shadow-soft-3d border border-pastelBorder lg:col-span-2">
+      <div class="text-center py-16 text-slate-400 text-xs md:text-sm">เลือกรายการอุปกรณ์เพื่อดูรายละเอียด</div>
+    </div>
+  </main>
+
+  <!-- ตารางยอดคงเหลือ (เปิดจากตัวกรอง) -->
+  <section id="viewBalance" class="hidden bg-white rounded-3xl shadow-soft-3d border border-pastelBorder p-4 md:p-6 space-y-3">
+    <div class="flex flex-wrap justify-between items-start gap-2">
+      <div>
+        <h2 class="text-sm md:text-base font-bold text-slate-800">📦 ยอดคงเหลืออุปกรณ์</h2>
+        <p id="balSubtitle" class="text-[11px] text-slate-400"></p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <select id="balSort" onchange="renderBalanceTable()" class="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs">
+          <option value="name">เรียง: ชื่อ A-Z / ก-ฮ</option>
+          <option value="company">เรียง: บริษัท</option>
+          <option value="low">เรียง: คงเหลือน้อยก่อน</option>
+        </select>
+        <button onclick="openFilterDrawer()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5"><svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>ตัวกรอง</button>
+        <button onclick="exportBalance()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold">📥 Export</button>
+        <button onclick="switchMainView('list')" class="px-3 py-2 border border-pastelBorder text-slate-600 rounded-xl text-xs font-semibold">✕ ปิด</button>
+      </div>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead class="bg-emerald-50 text-slate-500 border-b border-pastelBorder">
+          <tr>
+            <th class="py-2.5 px-2 w-8">#</th>
+            <th class="py-2.5 px-2">อุปกรณ์</th>
+            <th class="py-2.5 px-2">บริษัท</th>
+            <th class="py-2.5 px-2 hidden sm:table-cell">หมวดหมู่</th>
+            <th class="py-2.5 px-2 text-right">คงเหลือ</th>
+          </tr>
+        </thead>
+        <tbody id="balBody" class="divide-y divide-pastelBorder"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ตารางสรุปยอดใช้ (เปิดจากตัวกรอง) -->
+  <section id="viewSummary" class="hidden bg-white rounded-3xl shadow-soft-3d border border-pastelBorder p-4 md:p-6 space-y-3">
+    <div class="flex flex-wrap justify-between items-start gap-2">
+      <div>
+        <h2 class="text-sm md:text-base font-bold text-slate-800">📊 สรุปยอดใช้อุปกรณ์</h2>
+        <p id="sumSubtitle" class="text-[11px] text-slate-400"></p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <div class="flex p-1 bg-pastelPurpleLight/40 rounded-xl border border-pastelBorder">
+          <button id="sumModeItem" onclick="setSumMode('item')" class="px-3 py-1.5 rounded-lg text-xs font-semibold">ตามอุปกรณ์</button>
+          <button id="sumModePatient" onclick="setSumMode('patient')" class="px-3 py-1.5 rounded-lg text-xs font-semibold">แยกตามคนไข้</button>
+        </div>
+        <button onclick="openFilterDrawer()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5"><svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>ตัวกรอง</button>
+        <button onclick="exportUsageSummary()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold">📥 Export</button>
+        <button onclick="switchMainView('list')" class="px-3 py-2 border border-pastelBorder text-slate-600 rounded-xl text-xs font-semibold">✕ ปิด</button>
+      </div>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead id="sumHead" class="bg-pastelPurpleLight/30 text-slate-500 border-b border-pastelBorder"></thead>
+        <tbody id="sumBody" class="divide-y divide-pastelBorder"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ปฏิทินการใช้อุปกรณ์รายวัน -->
+  <section id="viewUsage" class="hidden bg-white rounded-3xl shadow-soft-3d border border-pastelBorder p-4 md:p-6">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="lg:col-span-2 space-y-4">
+        <div class="flex justify-between items-center">
+          <div>
+            <h2 id="usageMonthLabel" class="text-sm md:text-base font-bold text-slate-800">เดือน ปี</h2>
+            <p id="usageMonthSummary" class="text-[11px] text-slate-400"></p>
+          </div>
+          <div class="flex gap-1.5">
+            <button onclick="changeUsageMonth(-1)" class="w-8 h-8 rounded-xl bg-pastelPurpleLight/40 text-pastelPurple text-xs font-bold hover:bg-pastelPurpleLight">&lt;</button>
+            <button onclick="usageToday()" class="px-3 h-8 rounded-xl bg-pastelPurpleLight/40 text-pastelPurple text-[11px] font-bold hover:bg-pastelPurpleLight">วันนี้</button>
+            <button onclick="changeUsageMonth(1)" class="w-8 h-8 rounded-xl bg-pastelPurpleLight/40 text-pastelPurple text-xs font-bold hover:bg-pastelPurpleLight">&gt;</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-400 py-1 border-b border-pastelBorder">
+          <div>อา.</div><div>จ.</div><div>อ.</div><div>พ.</div><div>พฤ.</div><div>ศ.</div><div>ส.</div>
+        </div>
+        <div id="usageGrid" class="grid grid-cols-7 gap-1 md:gap-1.5"></div>
+      </div>
+      <div class="lg:col-span-1 flex flex-col space-y-3">
+        <div class="p-4 rounded-2xl bg-pastelPurpleLight/20 border border-pastelBorder">
+          <div class="text-xs font-bold text-slate-700 flex justify-between items-center">
+            <span id="usageDateTitle">รายการใช้วันที่เลือก</span>
+            <span id="usageDateBadge" class="text-[10px] bg-pastelPurpleLight text-pastelPurple px-2.5 py-0.5 rounded-full font-bold">0 ชิ้น</span>
+          </div>
+        </div>
+        <div id="usageDateItems" class="space-y-1.5 text-xs overflow-y-auto max-h-[450px] pr-1">
+          <div class="text-slate-400 text-center py-3">แตะเลือกวันที่บนปฏิทินเพื่อดูรายการที่ใช้</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Modal ฟอร์มบันทึกข้อมูล (รับ - ใช้ - คืน) -->
+<div id="txModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 hidden transition-all">
+  <div class="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-pastelBorder w-full max-w-lg p-5 relative max-h-[90vh] overflow-y-auto">
+    <div class="flex justify-between items-center mb-3 pb-2 border-b border-pastelBorder">
+      <h3 class="text-base md:text-lg font-bold text-slate-800">บันทึก รับ - ใช้ - คืน สินค้า</h3>
+      <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">&times;</button>
+    </div>
+    <form id="txForm" onsubmit="handleFormSubmit(event)" class="space-y-3">
+      <!-- สแกนบาร์โค้ดด้วยกล้องโทรศัพท์ (ถ่ายรูปบาร์โค้ด) หรือพิมพ์เลขเอง -->
+      <div class="p-3 rounded-2xl bg-pastelPurpleLight/40 border border-pastelBorder space-y-2">
+        <label class="text-[11px] font-semibold text-pastelPurple block">บาร์โค้ดสินค้า (ไม่บังคับ)</label>
+        <div class="flex gap-2">
+          <input type="text" id="barcodeInput" placeholder="สแกน หรือพิมพ์เลขบาร์โค้ด" onchange="onBarcodeTyped()" class="flex-1 min-w-0 px-3.5 py-2 rounded-xl bg-white border border-pastelBorder focus:border-pastelPurple focus:outline-none text-xs">
+          <button type="button" onclick="$('barcodeFile').click()" class="shrink-0 px-3.5 py-2 bg-pastelPurple hover:bg-violet-600 text-white rounded-xl text-xs font-semibold shadow-sm active:scale-95">📷 สแกน</button>
+        </div>
+        <input type="file" id="barcodeFile" accept="image/*" capture="environment" class="hidden" onchange="onBarcodeFile(this)">
+        <div id="barcodeStatus" class="text-[11px] text-slate-400">กด 📷 แล้วถ่ายรูปบาร์โค้ดให้ชัดและเต็มกรอบ</div>
+      </div>
+      <div>
+        <label class="text-[11px] font-medium text-slate-500 mb-1 block">วันรับใช้*</label>
+        <input type="date" id="txDate" required class="w-full px-3.5 py-2 rounded-xl bg-pastelPurpleLight/30 border border-pastelBorder focus:border-pastelPurple focus:outline-none text-xs">
+      </div>
+      <div id="categoryCombo">
+        <label class="text-[11px] font-medium text-slate-500 mb-1 block">หมวดหมู่*</label>
+        <div class="relative">
+          <input type="text" id="categorySelect" autocomplete="off" placeholder="พิมพ์ค้นหา หรือแตะเลือกหมวดหมู่..." onfocus="comboOpen('category')" oninput="comboOpen('category')" onkeydown="comboKey(event, 'category')" class="w-full pl-3.5 pr-8 py-2 rounded-xl bg-pastelPurpleLight/30 border border-pastelBorder focus:border-pastelPurple focus:outline-none text-xs">
+          <button type="button" tabindex="-1" onclick="comboClear('category')" class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 text-slate-400 hover:text-slate-600 text-base leading-none">&times;</button>
+          <div id="categoryDropList" class="hidden absolute z-30 left-0 right-0 mt-1 max-h-56 overflow-y-auto bg-white border border-pastelBorder rounded-xl shadow-lg"></div>
+        </div>
+        <div id="categoryHint" class="hidden text-[10px] text-rose-500 mt-1"></div>
+      </div>
+      <div id="companyCombo">
+        <label class="text-[11px] font-medium text-slate-500 mb-1 block">บริษัท*</label>
+        <div class="relative">
+          <input type="text" id="companySelect" autocomplete="off" placeholder="พิมพ์ค้นหา หรือแตะเลือกบริษัท..." onfocus="comboOpen('company')" oninput="comboOpen('company')" onkeydown="comboKey(event, 'company')" class="w-full pl-3.5 pr-8 py-2 rounded-xl bg-pastelPurpleLight/30 border border-pastelBorder focus:border-pastelPurple focus:outline-none text-xs">
+          <button type="button" tabindex="-1" onclick="comboClear('company')" class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 text-slate-400 hover:text-slate-600 text-base leading-none">&times;</button>
+          <div id="companyDropList" class="hidden absolute z-30 left-0 right-0 mt-1 max-h-56 overflow-y-auto bg-white border border-pastelBorder rounded-xl shadow-lg"></div>
+        </div>
+        <div id="companyHint" class="hidden text-[10px] text-rose-500 mt-1"></div>
+      </div>
+      <div id="itemCombo">
+        <label class="text-[11px] font-medium text-slate-500 mb-1 block">ชื่อรายการสินค้า*</label>
+        <div class="relative">
+          <input type="text" id="itemSelect" autocomplete="off" placeholder="พิมพ์ค้นหา หรือแตะเลือกรายการ..." onfocus="comboOpen('item')" oninput="comboOpen('item')" onkeydown="comboKey(event, 'item')" class="w-full pl-3.5 pr-8 py-2 rounded-xl bg-pastelPurpleLight/30 border border-pastelBorder focus:border-pastelPurple focus:outline-none text-xs">
+          <button type="button" tabindex="-1" onclick="comboClear('item')" class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 text-slate-400 hover:text-slate-600 text-base leading-none">&times;</button>
+          <div id="itemDropList" class="hidden absolute z-30 left-0 right-0 mt-1 max-h-56 overflow-y-auto bg-white border border-pastelBorder rounded-xl shadow-lg"></div>
+        </div>
+        <div id="itemHint" class="hidden text-[10px] text-rose-500 mt-1"></div>
+      </div>
+      <div>
+        <div class="flex justify-between items-center mb-1">
+          <label class="text-[11px] font-medium text-slate-500">วันหมดอายุ (ค.ศ.)*</label>
+          <button type="button" onclick="toggleCustomInput('expire')" class="text-[10px] text-pastelPurple font-semibold hover:underline">+ วันใหม่ (ปฏิทิน)</button>
+        </div>
+        <select id="expireSelect" class="w-full px-3.5 py-2 rounded-xl bg-pastelPurpleLight/30 border border-pastelBorder focus:border-pastelPurple focus:outline-none text-xs">
+          <option value="">-- เลือกวันหมดอายุ --</option>
+        </select>
+        <input type="date" id="expireCustom" class="hidden w-full mt-1.5 px-3.5 py-2 rounded-xl bg-pastelPurpleLight/30 border border-pastelBorder focus:border-pastelPurple focus:outline-none text-xs">
+      </div>
+      <div>
+        <label class="text-[11px] font-medium text-slate-500 mb-1 block">ประเภท(รับ-ใช้-คืน)*</label>
+        <div class="grid grid-cols-3 gap-1.5 p-1 bg-pastelPurpleLight/40 rounded-xl border border-pastelBorder">
+          <button type="button" id="btnTypeIn" onclick="setType('รับ')" class="py-2 rounded-lg font-semibold text-xs transition-all bg-pastelPurple text-white shadow-sm">รับ (+)</button>
+          <button type="button" id="btnTypeOut" onclick="setType('ใช้')" class="py-2 rounded-lg font-semibold text-xs transition-all text-slate-600 hover:bg-white/60">ใช้ (-)</button>
+          <button type="button" id="btnTypeRet" onclick="setType('คืน')" class="py-2 rounded-lg font-semibold text-xs transition-all text-slate-600 hover:bg-white/60">คืนบริษัท (-)</button>
+        </div>
+        <input type="hidden" id="txType" value="รับ">
+      </div>
+      <div id="hnContainer" class="hidden">
+        <label class="text-[11px] font-semibold text-pastelPurple mb-1 block">Hospital Number (HN ผู้ป่วย)</label>
+        <div class="flex gap-2 items-start">
+          <div class="relative flex-1">
+          <input type="text" id="hnNumber" onblur="validateHnLive()" placeholder="ระบุเลข HN เช่น 1234567" class="w-full px-3.5 py-2 rounded-xl bg-pastelPurpleLight/50 border border-pastelPurple focus:outline-none text-xs">
+          <span id="hnCheckingSpinner" class="hidden absolute right-3 top-2 text-[10px] text-pastelPurple font-medium">ตรวจ HN...</span>
+        </div>
+          <button type="button" onclick="document.getElementById('hnBarcodeFile').click()" class="px-3 py-2 bg-pastelPurple text-white rounded-xl text-xs font-semibold shrink-0">📷 สแกน</button>
+          <input type="file" id="hnBarcodeFile" accept="image/*" capture="environment" class="hidden" onchange="onHnBarcodeFile(this)">
+        </div>
+        <div id="hnAlertText" class="hidden text-[11px] text-rose-500 font-semibold mt-1">⚠️ ไม่พบเลข HN นี้ในบันทึกเคสหัตถการ!</div>
+      </div>
+      <div>
+        <label class="text-[11px] font-medium text-slate-500 mb-1 block">จำนวน*</label>
+        <div class="flex items-center gap-2.5">
+          <button type="button" onclick="adjustQty(-1)" class="w-11 h-11 rounded-xl bg-pastelPurpleLight/60 text-slate-700 text-lg font-bold hover:bg-pastelPurpleLight active:scale-95 transition-all flex items-center justify-center">-</button>
+          <input type="number" id="quantity" value="1" min="1" required class="flex-1 text-center py-2 rounded-xl bg-pastelPurpleLight/30 border border-pastelBorder font-bold text-lg focus:border-pastelPurple focus:outline-none">
+          <button type="button" onclick="adjustQty(1)" class="w-11 h-11 rounded-xl bg-pastelPurpleLight/60 text-slate-700 text-lg font-bold hover:bg-pastelPurpleLight active:scale-95 transition-all flex items-center justify-center">+</button>
+        </div>
+      </div>
+      <div>
+        <div class="flex justify-between items-center mb-1">
+          <label class="text-[11px] font-medium text-slate-500">ผู้บันทึก*</label>
+          <button type="button" onclick="toggleCustomInput('recorder')" class="text-[10px] text-pastelPurple font-semibold hover:underline">+ พิมพ์เอง</button>
+        </div>
+        <select id="recorderSelect" class="w-full px-3.5 py-2 rounded-xl bg-pastelPurpleLight/30 border border-pastelBorder focus:border-pastelPurple focus:outline-none text-xs">
+          <option value="">-- เลือกผู้บันทึก --</option>
+        </select>
+        <input type="text" id="recorderCustom" placeholder="พิมพ์ชื่อผู้บันทึก..." class="hidden w-full mt-1.5 px-3.5 py-2 rounded-xl bg-pastelPurpleLight/30 border border-pastelBorder focus:border-pastelPurple focus:outline-none text-xs">
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button type="button" onclick="closeModal()" class="w-1/3 py-2.5 rounded-xl border border-slate-200 text-slate-500 text-xs font-medium hover:bg-slate-50">ยกเลิก</button>
+        <button type="submit" id="submitBtn" class="w-2/3 py-2.5 bg-pastelPurple hover:bg-violet-600 text-white rounded-xl text-xs font-semibold shadow-md shadow-pastelPurple/30 transition-all">บันทึกข้อมูล</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal แสดงรายการแจ้งเตือนสต๊อกและวันหมดอายุ -->
+<div id="expModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-3 hidden">
+  <div class="bg-white rounded-3xl w-full max-w-lg p-5 space-y-4 text-xs border border-pastelBorder shadow-2xl">
+    <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+      <div class="flex items-center gap-2">
+        <span class="text-base">🔔</span>
+        <h3 class="font-bold text-slate-800 text-sm">รายการแจ้งเตือนคลังอุปกรณ์</h3>
+      </div>
+      <button onclick="closeExpModal()" class="text-slate-400 hover:text-slate-600 text-2xl font-bold leading-none">&times;</button>
+    </div>
+    <div id="expModalContent" class="space-y-3">
+      <div class="text-center text-slate-400 py-4">กำลังโหลดข้อมูล...</div>
+    </div>
+    <div class="flex justify-end pt-2 border-t border-slate-100">
+      <button type="button" onclick="closeExpModal()" class="px-5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold rounded-xl text-xs transition-colors">ปิด</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let appData = { items: [], transactions: [], categories: [], companies: [], rawList: [], staffList: [] };
+let filteredItems = [];
+let selectedItem = null;
+let currentPage = 1;
+const itemsPerPage = 10;
+let isHnValid = true;
+let lastValidHn = '';
+const $ = id => document.getElementById(id);
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+function enc(s) { return encodeURIComponent(s).replace(/'/g, '%27'); }
+// toISOString เป็นเวลา UTC: ก่อน 7 โมงเช้าจะได้วันของเมื่อวาน (เคสกลางคืนลงวันผิด)
+function localISO(d) {
+  d = d || new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function debounce(fn, ms) {
+  let t;
+  return function () { clearTimeout(t); t = setTimeout(fn, ms); };
+}
+const applyFiltersDebounced = debounce(() => applyFilters(), 250);
+
+function cleanName(str) {
+  return String(str || '').replace(/[\u201C\u201D"']/g, '').replace(/\s+/g, '').trim().toLowerCase();
+}
+
+function normalizeDateStr(dStr) {
+  if (!dStr) return '';
+  const str = String(dStr).trim();
+  if (str.includes('/')) {
+    const parts = str.split('/');
+    if (parts.length === 3) {
+      let y = parseInt(parts[2]);
+      if (y > 2400) y -= 543;
+      return `${parts[0].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${y}`;
+    }
+  }
+  if (str.includes('-')) {
+    const parts = str.split('-');
+    if (parts.length === 3) {
+      let y = parseInt(parts[0]);
+      if (y > 2400) y -= 543;
+      return `${parts[2].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${y}`;
+    }
+  }
+  return str;
+}
+
+function getDaysUntilExpire(expStr) {
+  if (!expStr || expStr.includes('ไม่ระบุ')) return null;
+  const parts = normalizeDateStr(expStr).split('/');
+  if (parts.length !== 3) return null;
+  const expDate = new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0]));
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.ceil((expDate.getTime() - today.getTime()) / 86400000);
+}
+
+// เฉพาะล็อตที่มียอดคงเหลือ > 0 เรียงล็อตใกล้หมดอายุก่อน (FEFO) ล็อตไม่ระบุวันไว้ท้าย
+function getActiveBatches(item) {
+  if (!item || !item.batches) return [];
+  const k = b => expDateToISO(b.expireDate) || '9999-99-99';
+  return item.batches.filter(b => Number(b.stock) > 0).sort((a, b) => k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : 0);
+}
+
+function renderExpireBadge(expStr) {
+  const days = getDaysUntilExpire(expStr);
+  const e = esc(expStr);
+  if (days === null) return `<span class="text-xs text-slate-400 font-medium">${e}</span>`;
+  if (days <= 0) return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200">🔴 หมดอายุแล้ว (${e})</span>`;
+  if (days <= 90) return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">⚠️ เหลืออีก ${days} วัน (${e})</span>`;
+  return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-emerald-50 text-emerald-700">${e}</span>`;
+}
+
+function openDrawer() { $('drawerMenu').classList.remove('-translate-x-full'); $('drawerOverlay').classList.remove('hidden'); }
+function closeDrawer() { $('drawerMenu').classList.add('-translate-x-full'); $('drawerOverlay').classList.add('hidden'); }
+function openFilterDrawer() { $('filterOverlay').classList.remove('hidden'); $('filterDrawer').classList.remove('translate-x-full'); }
+function closeFilterDrawer() { $('filterOverlay').classList.add('hidden'); $('filterDrawer').classList.add('translate-x-full'); }
+
+window.onload = function () {
+  try {
+    if (window.top && window.top.location.search.indexOf('page=stock') === -1) {
+      const url = new URL(window.top.location.href);
+      url.searchParams.set('page', 'stock');
+      window.top.history.replaceState(null, '', url.toString());
+    }
+  } catch (err) {
+    window.history.replaceState(null, '', window.location.pathname + '?page=stock');
+  }
+  $('txDate').value = localISO();
+  setType('รับ');
+  loadData();
+};
+
+function goToPatient() {
+  google.script.run.withSuccessHandler(function (baseUrl) {
+    const targetUrl = baseUrl + '?page=patient';
+    try {
+      const a = document.createElement('a');
+      a.href = targetUrl;
+      a.target = '_top';
+      document.body.appendChild(a);
+      a.click();
+    } catch (e) {
+      window.location.href = targetUrl;
+    }
+  }).getScriptUrl();
+}
+
+function loadData() {
+  google.script.run.withSuccessHandler(function (response) {
+    if (!response || !response.items || response.error) {
+      $('itemList').innerHTML = '<div class="text-center py-8 text-red-400 text-xs">เกิดข้อผิดพลาด: ' + esc(response ? response.error : 'ไม่พบข้อมูล') + '</div>';
+      return;
+    }
+    appData = response;
+    initDropdowns();
+    applyFilters();
+    processStockAlerts(appData.items);
+    if (selectedItem) {
+      const exists = filteredItems.find(x => x.key === selectedItem.key);
+      if (exists) selectItem(selectedItem.key);
+      else if (filteredItems.length > 0) selectItem(filteredItems[0].key || filteredItems[0].name);
+      else clearDetail();
+    } else if (filteredItems.length > 0) {
+      selectItem(filteredItems[0].key || filteredItems[0].name);
+    }
+  }).withFailureHandler(function (err) {
+    $('itemList').innerHTML = '<div class="text-center py-8 text-red-400 text-xs">โหลดข้อมูลไม่สำเร็จ: ' + esc(err.message) + '</div>';
+  }).getInventoryData();
+}
+
+function clearDetail() {
+  selectedItem = null;
+  $('detailContainer').innerHTML = '<div class="text-center py-16 text-slate-400 text-xs md:text-sm">เลือกรายการอุปกรณ์เพื่อดูรายละเอียด</div>';
+}
+
+// ตรวจแจ้งเตือน (ล็อตที่เหลือ > 0 และใกล้หมดอายุ / สต๊อก <= Min Qty)
+function processStockAlerts(items) {
+  let nearExpCount = 0, lowStockCount = 0;
+  const nearExpList = [], lowStockList = [];
+  (items || []).forEach(item => {
+    if (item.minQty !== null && item.minQty !== undefined && item.minQty !== '') {
+      const minThreshold = Number(item.minQty), currentStock = Number(item.stock);
+      if (!isNaN(minThreshold) && currentStock <= minThreshold) {
+        lowStockCount++;
+        lowStockList.push({ key: item.key || item.name, name: item.name, company: item.company || '-', stock: currentStock, minQty: minThreshold });
+      }
+    }
+    getActiveBatches(item).forEach(b => {
+      if (b.expireDate && b.expireDate !== 'ไม่ระบุวันหมดอายุ') {
+        const diffDays = getDaysUntilExpire(b.expireDate);
+        if (diffDays !== null && diffDays <= 90) {
+          nearExpCount++;
+          nearExpList.push({ key: item.key || item.name, name: item.name, company: item.company || '-', expireDate: b.expireDate, stock: b.stock, diffDays: diffDays });
+        }
+      }
+    });
+  });
+  const total = nearExpCount + lowStockCount;
+  const alertBtn = $('nearExpMiniAlert');
+  if (total > 0) {
+    alertBtn.classList.remove('hidden');
+    $('nearExpCountBadge').innerText = total;
+  } else {
+    alertBtn.classList.add('hidden');
+  }
+  window.stockAlertData = { nearExpList: nearExpList, lowStockList: lowStockList };
+}
+
+function openExpModal() {
+  const modal = $('expModal');
+  const data = window.stockAlertData || { nearExpList: [], lowStockList: [] };
+  const lowHtml = data.lowStockList.length === 0
+    ? '<div class="text-slate-400 text-center py-2 text-[11px]">ไม่มีอุปกรณ์ที่เหลือน้อยกว่าขั้นต่ำ</div>'
+    : data.lowStockList.map(item => `
+        <div onclick="goAlertItem(decodeURIComponent('${enc(item.key)}'))" class="flex justify-between items-center bg-white p-2.5 rounded-xl border border-rose-100 shadow-xs cursor-pointer hover:border-rose-300">
+          <div>
+            <div class="font-bold text-slate-800 text-xs">${esc(item.name)}</div>
+            <div class="text-[10px] text-slate-400">บริษัท: ${esc(item.company)} | ขั้นต่ำ: ${item.minQty} ชิ้น</div>
+          </div>
+          <span class="text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-lg">เหลือ ${item.stock} ชิ้น</span>
+        </div>`).join('');
+  const expHtml = data.nearExpList.length === 0
+    ? '<div class="text-slate-400 text-center py-2 text-[11px]">ไม่มีอุปกรณ์ใกล้หมดอายุ</div>'
+    : data.nearExpList.map(item => `
+        <div onclick="goAlertItem(decodeURIComponent('${enc(item.key)}'))" class="flex justify-between items-center bg-white p-2.5 rounded-xl border border-amber-100 shadow-xs cursor-pointer hover:border-amber-300">
+          <div>
+            <div class="font-bold text-slate-800 text-xs">${esc(item.name)}</div>
+            <div class="text-[10px] ${item.diffDays <= 0 ? 'text-rose-600 font-bold' : 'text-amber-600'}">
+              Exp: ${esc(item.expireDate)} (${item.diffDays <= 0 ? 'หมดอายุแล้ว' : 'เหลือ ' + item.diffDays + ' วัน'})
+            </div>
+          </div>
+          <span class="text-xs font-semibold text-slate-600">${item.stock} ชิ้น</span>
+        </div>`).join('');
+  $('expModalContent').innerHTML = `
+    <div class="space-y-4 max-h-[70vh] overflow-y-auto pr-1">
+      <div class="border border-rose-200 rounded-2xl p-3 bg-rose-50/50">
+        <div class="font-bold text-rose-700 mb-2 flex items-center justify-between">
+          <span class="flex items-center gap-1.5"><span>📉</span> อุปกรณ์คงเหลือน้อยกว่าขั้นต่ำ (Min Qty)</span>
+          <span class="px-2 py-0.5 rounded-full bg-rose-200 text-rose-800 text-[10px] font-bold">${data.lowStockList.length} รายการ</span>
+        </div>
+        <div class="space-y-1.5 max-h-44 overflow-y-auto">${lowHtml}</div>
+      </div>
+      <div class="border border-amber-200 rounded-2xl p-3 bg-amber-50/50">
+        <div class="font-bold text-amber-800 mb-2 flex items-center justify-between">
+          <span class="flex items-center gap-1.5"><span>⚠️</span> หมดอายุ / ใกล้หมดอายุ (≤ 90 วัน)</span>
+          <span class="px-2 py-0.5 rounded-full bg-amber-200 text-amber-800 text-[10px] font-bold">${data.nearExpList.length} ล็อต</span>
+        </div>
+        <div class="space-y-1.5 max-h-44 overflow-y-auto">${expHtml}</div>
+      </div>
+    </div>`;
+  modal.classList.remove('hidden');
+}
+function closeExpModal() { $('expModal').classList.add('hidden'); }
+function goAlertItem(key) {
+  closeExpModal();
+  switchMainView('list');
+  resetFilters();
+  const i = filteredItems.findIndex(x => x.key === key);
+  if (i >= 0) { currentPage = Math.floor(i / itemsPerPage) + 1; selectItem(key, true); }
+}
+// ปิดหน้าต่างด้วยปุ่ม Esc หรือแตะพื้นที่มืดรอบนอก
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  closeExpModal(); closeModal(); closeFilterDrawer(); closeDrawer();
+});
+['txModal', 'expModal'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('click', e => { if (e.target === el) el.classList.add('hidden'); });
+});
+
+function optionsHtml(list) {
+  return list.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+}
+function datalistHtml(list) {
+  return list.map(v => `<option value="${esc(v)}"></option>`).join('');
+}
+
+function initDropdowns() {
+  ['fltCategory', 'fltCompany', 'fltItemName'].forEach(msRender);
+  $('recorderSelect').innerHTML = '<option value="">-- เลือกผู้บันทึก --</option>' + optionsHtml(appData.staffList || []);
+  applyLastRecorder();
+  updateModalItemOptions();
+}
+
+// ชื่อบริษัทที่มีคำว่า "ของ รพ." แทรกอยู่ในประโยค (ยอมให้เว้นวรรค/ไม่เว้นวรรค และ "ของโรงพยาบาล")
+const HOSP_RE = /ของ\s*(รพ|โรงพยาบาล)/;
+
+function applyFilters() {
+  const rawQ = ($('searchInput').value || '').trim();
+  const q = cleanName(rawQ);
+  const qDigits = /^\d+$/.test(rawQ) ? normBarcode(rawQ) : '';
+  const names = msSel.fltItemName, cats = msSel.fltCategory, comps = msSel.fltCompany;
+  const expStart = $('fltExpireStart').value || '';
+  const expEnd = $('fltExpireEnd').value || '';
+  const stockStatus = $('fltStockStatus').value || '';
+
+  $('activeFilterDot').classList.toggle('hidden', !(names.size || cats.size || comps.size || expStart || expEnd || stockStatus));
+
+  filteredItems = (appData.items || []).filter(item => {
+    const n = cleanName(item.name), c = cleanName(item.company);
+    if (q && !n.includes(q) && !c.includes(q)) {
+      const bcOk = itemBarcodes(item).some(b => cleanName(b).includes(q) || (qDigits && normBarcode(b).includes(qDigits)));
+      if (!bcOk) return false;
+    }
+    if (names.size && !names.has(item.name)) return false;
+    if (cats.size && !cats.has(item.category)) return false;
+    if (comps.size && !comps.has(item.company)) return false;
+    if (expStart || expEnd) {
+      const ok = getActiveBatches(item).some(b => {
+        const iso = expDateToISO(b.expireDate);
+        if (!iso) return false;
+        if (expStart && iso < expStart) return false;
+        if (expEnd && iso > expEnd) return false;
+        return true;
+      });
+      if (!ok) return false;
+    }
+    if (stockStatus === 'available' && !(item.stock > 0)) return false;
+    if (stockStatus === 'low' && !(item.stock > 0 && item.stock <= 2)) return false;
+    if (stockStatus === 'zero' && !(item.stock <= 0)) return false;
+    return true;
+  });
+
+  currentPage = 1;
+  $('itemCountBadge').innerText = filteredItems.length;
+  $('btnShowList').innerText = `แสดงรายการอุปกรณ์ (${filteredItems.length})`;
+  updateBalCount();
+  if (!$('viewSummary').classList.contains('hidden') && sumRaw) renderUsageSummary();
+  // รายการที่เปิดค้างไว้ไม่อยู่ในผลค้นหาแล้ว: ไม่ให้ค้าง (กันกด + บันทึก แล้วฟอร์มเติมอุปกรณ์ผิดตัว)
+  if (selectedItem && !filteredItems.some(x => x.key === selectedItem.key)) {
+    if (filteredItems.length === 1) { selectItem(filteredItems[0].key); return; }
+    clearDetail();
+  }
+  renderItemList();
+}
+
+function onSearchChange() { currentPage = 1; applyFilters(); }
+
+function expDateToISO(dStr) {
+  if (!dStr || dStr.includes('ไม่ระบุ')) return '';
+  const parts = normalizeDateStr(dStr).split('/');
+  if (parts.length === 3) {
+    let y = parseInt(parts[2], 10);
+    if (y > 2400) y -= 543;
+    return `${y}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+  }
+  return '';
+}
+
+function clearDateFilter() {
+  $('fltExpireStart').value = '';
+  $('fltExpireEnd').value = '';
+  applyFilters();
+}
+
+// ---------- ดรอปดาวน์เลือกได้หลายรายการ (หมวดหมู่ / บริษัท / ชื่ออุปกรณ์) ----------
+const msSel = { fltCategory: new Set(), fltCompany: new Set(), fltItemName: new Set() };
+const msView = {};
+const sortTh = l => Array.from(new Set((l || []).map(x => String(x || '').trim()).filter(Boolean))).sort((x, y) => x.localeCompare(y, 'th'));
+function msOptions(id) {
+  const items = appData.items || [];
+  if (id === 'fltCategory') return sortTh(appData.categories);
+  if (id === 'fltCompany') return sortTh(appData.companies);
+  // ชื่ออุปกรณ์: แสดงเฉพาะที่ตรงกับหมวดหมู่ / บริษัทที่เลือกไว้
+  const cats = msSel.fltCategory, comps = msSel.fltCompany;
+  return sortTh(items.filter(it => (!cats.size || cats.has(it.category)) && (!comps.size || comps.has(it.company))).map(it => it.name));
+}
+function msChanged(id) {
+  {
+    if (id !== 'fltItemName') {
+      // ชื่อที่เลือกไว้แต่ไม่อยู่ในหมวดหมู่/บริษัทที่เลือกแล้ว ให้เอาออก (กันผลว่างโดยไม่รู้ตัว)
+      const ok = new Set(msOptions('fltItemName'));
+      [...msSel.fltItemName].forEach(v => { if (!ok.has(v)) msSel.fltItemName.delete(v); });
+      msRender('fltItemName');
+    }
+    applyFilters();
+  }
+}
+function msRender(id) {
+  const sel = msSel[id], all = msOptions(id);
+  const q = cleanName(($('msQ_' + id) || {}).value || '');
+  const list = q ? all.filter(v => cleanName(v).includes(q)) : all;
+  msView[id] = list;
+  $('msList_' + id).innerHTML = list.length
+    ? list.map((v, i) => `<label class="flex items-center gap-2.5 px-3 py-2.5 border-b border-slate-50 last:border-0 cursor-pointer hover:bg-pastelPurpleLight/30 ${sel.has(v) ? 'bg-pastelPurpleLight/40' : ''}">
+        <input type="checkbox" ${sel.has(v) ? 'checked' : ''} onchange="msPick('${id}', ${i}, this.checked)" class="w-4 h-4 shrink-0 accent-violet-600">
+        <span class="text-slate-700">${esc(v)}</span></label>`).join('')
+    : '<div class="px-3 py-3 text-[11px] text-slate-400">ไม่พบรายการ</div>';
+  const n = sel.size;
+  $('msLabel_' + id).innerText = !n ? 'ทั้งหมด' : (n === 1 ? [...sel][0] : `เลือกแล้ว ${n} รายการ`);
+  $('msLabel_' + id).className = 'truncate ' + (n ? 'text-pastelPurple font-semibold' : 'text-slate-700');
+  $('msChips_' + id).innerHTML = [...sel].map(v =>
+    `<span class="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 bg-pastelPurple text-white rounded-lg text-[11px]">${esc(v)}<button type="button" onclick="msRemove('${id}', decodeURIComponent('${enc(v)}'))" class="w-5 h-5 leading-none text-sm">&times;</button></span>`).join('');
+}
+function msPick(id, i, on) {
+  const v = msView[id][i];
+  if (v === undefined) return;
+  if (on) msSel[id].add(v); else msSel[id].delete(v);
+  msRender(id);
+  msChanged(id);
+}
+function msRemove(id, v) { msSel[id].delete(v); msRender(id); msChanged(id); }
+function msClear(id) { msSel[id].clear(); $('msQ_' + id).value = ''; msRender(id); msChanged(id); }
+function msToggle(id) {
+  const panel = $('msPanel_' + id), open = panel.classList.contains('hidden');
+  Object.keys(msSel).forEach(k => { $('msPanel_' + k).classList.add('hidden'); $('msArrow_' + k).innerText = '▾'; });
+  if (open) {
+    panel.classList.remove('hidden');
+    $('msArrow_' + id).innerText = '▴';
+    $('msQ_' + id).value = '';
+    msRender(id);
+  }
+}
+
+// ---------- ตารางยอดคงเหลือ (เลือกบริษัท / ของ รพ. แยกจากส่วนกรองรายการ) ----------
+let balRows = [];
+function balanceItems() {
+  const hosp = $('balHospOnly').checked;
+  return filteredItems.filter(it => Number(it.stock) > 0
+    && (!hosp || HOSP_RE.test(String(it.company || ''))));
+}
+function updateBalCount() {
+  const l = balanceItems();
+  $('balCount').innerText = `${l.length} รายการ • ${l.reduce((t, x) => t + Number(x.stock), 0)} ชิ้น`;
+  if (!$('viewBalance').classList.contains('hidden')) renderBalanceTable();
+}
+function openBalanceTable() {
+  closeFilterDrawer();
+  switchMainView('balance');
+  renderBalanceTable();
+}
+function renderBalanceTable() {
+  const sort = $('balSort').value;
+  balRows = balanceItems().sort((a, b) =>
+    sort === 'low' ? (a.stock - b.stock) || a.name.localeCompare(b.name, 'th')
+    : sort === 'company' ? String(a.company).localeCompare(String(b.company), 'th') || a.name.localeCompare(b.name, 'th')
+    : a.name.localeCompare(b.name, 'th'));
+  const parts = [msSel.fltCompany.size ? [...msSel.fltCompany].join(', ') : 'ทุกบริษัท'];
+  if (msSel.fltCategory.size) parts.push([...msSel.fltCategory].join(', '));
+  if ($('balHospOnly').checked) parts.push('เฉพาะของ รพ.');
+  $('balSubtitle').innerText = `${parts.join(' • ')} • ${balRows.length} รายการ`;
+  $('balBody').innerHTML = !balRows.length
+    ? '<tr><td colspan="5" class="text-center py-8 text-slate-400">ไม่มีอุปกรณ์คงเหลือตามที่เลือก</td></tr>'
+    : balRows.map((it, i) => `<tr onclick="switchMainView('list'); resetFilters(); selectItem(decodeURIComponent('${enc(it.key)}'), true)" class="hover:bg-emerald-50/50 cursor-pointer">
+        <td class="py-2.5 px-2 text-slate-400">${i + 1}</td>
+        <td class="py-2.5 px-2 font-semibold text-slate-800">${esc(it.name)}</td>
+        <td class="py-2.5 px-2 text-slate-500">${esc(it.company || '-')}</td>
+        <td class="py-2.5 px-2 hidden sm:table-cell text-slate-500">${esc(it.category || '-')}</td>
+        <td class="py-2.5 px-2 text-right font-bold text-pastelGreenText">${it.stock}</td>
+      </tr>`).join('');
+}
+function exportBalance() {
+  if (!balRows.length) { alert('ไม่มีข้อมูลสำหรับ Export'); return; }
+  loadXLSX().then(() => {
+    const ws = XLSX.utils.json_to_sheet(balRows.map((r, i) => ({
+      'ลำดับ': i + 1, 'ชื่อรายการสินค้า': r.name, 'บริษัท': r.company || '-', 'หมวดหมู่': r.category || '-', 'คงเหลือ (ชิ้น)': r.stock
+    })));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'ยอดคงเหลือ');
+    XLSX.writeFile(wb, `ยอดคงเหลือ_${msSel.fltCompany.size === 1 ? [...msSel.fltCompany][0] : (msSel.fltCompany.size ? 'หลายบริษัท' : 'ทุกบริษัท')}_${localISO()}.xlsx`);
+  }).catch(err => alert(err.message));
+}
+
+function resetFilters() {
+  ['fltItemName', 'fltCategory', 'fltCompany'].forEach(k => { msSel[k].clear(); msRender(k); });
+  ['fltExpireStart', 'fltExpireEnd', 'fltStockStatus', 'searchInput']
+    .forEach(id => { const el = $(id); if (el) el.value = ''; });
+  $('balHospOnly').checked = false;
+  updateBalCount();
+  applyFilters();
+}
+
+function changePage(direction) {
+  const maxPage = Math.ceil(filteredItems.length / itemsPerPage) || 1;
+  currentPage = Math.min(Math.max(1, currentPage + direction), maxPage);
+  renderItemList();
+}
+
+function renderItemList() {
+  const listDiv = $('itemList');
+  const totalItems = filteredItems.length;
+  if (totalItems === 0) {
+    listDiv.innerHTML = '<div class="text-center py-8 text-slate-400 text-xs">ไม่พบรายการอุปกรณ์</div>';
+    $('pageIndicator').innerText = '0 / 0';
+    $('btnPrevPage').disabled = true;
+    $('btnNextPage').disabled = true;
+    return;
+  }
+  const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
+  if (currentPage > totalPages) currentPage = totalPages;
+  const start = (currentPage - 1) * itemsPerPage;
+  $('pageIndicator').innerText = `${currentPage} / ${totalPages}`;
+  $('btnPrevPage').disabled = (currentPage === 1);
+  $('btnNextPage').disabled = (currentPage === totalPages);
+
+  listDiv.innerHTML = filteredItems.slice(start, start + itemsPerPage).map(item => {
+    const lots = getActiveBatches(item).length;
+    const isSelected = selectedItem && selectedItem.key === item.key;
+    return `
+      <div onclick="selectItem(decodeURIComponent('${enc(item.key || item.name)}'), true)" class="p-3 rounded-2xl border cursor-pointer transition-all ${isSelected ? 'bg-pastelPurpleLight border-pastelPurple shadow-sm' : 'border-pastelBorder/70 bg-white hover:bg-slate-50/70 shadow-sm'}">
+        <div class="text-xs md:text-sm font-bold text-slate-800 line-clamp-1">${esc(item.name)}</div>
+        <div class="text-[11px] text-slate-400 mt-0.5 flex justify-between">
+          <span>🏢 ${esc(item.company || '-')}</span>
+          <span>${esc(item.category || '-')}</span>
+        </div>
+        <div class="flex justify-between items-center mt-2 pt-1.5 border-t border-slate-100">
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded-lg ${item.stock > 0 ? 'bg-pastelGreen text-pastelGreenText' : 'bg-red-50 text-pastelRedText'}">คงเหลือ ${item.stock} ชิ้น</span>
+          <span class="text-[10px] text-slate-400">📦 ${lots} ล็อต</span>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function selectItem(identifier, fromTap) {
+  if (!appData || !appData.items) return;
+  selectedItem = appData.items.find(x => x.key === identifier || x.name === identifier);
+  renderItemList();
+  const detailDiv = $('detailContainer');
+  if (!selectedItem) { clearDetail(); return; }
+
+  const nameKey = cleanName(selectedItem.name), compKey = cleanName(selectedItem.company);
+  const itemTxHistory = (appData.transactions || []).filter(t =>
+    cleanName(t.itemName) === nameKey && (!selectedItem.company || cleanName(t.company) === compKey));
+
+  const stockBadgeColor = selectedItem.stock > 0
+    ? 'bg-pastelGreen text-pastelGreenText'
+    : (selectedItem.stock === 0 ? 'bg-slate-100 text-slate-500' : 'bg-red-100 text-pastelRedText');
+
+  const activeBatches = getActiveBatches(selectedItem);
+  const batchesHtml = activeBatches.length === 0
+    ? '<div class="text-slate-400 text-xs py-4 text-center col-span-2 bg-slate-50 rounded-2xl border border-dashed border-slate-200">ไม่มีล็อตที่มีสินค้าคงเหลือ</div>'
+    : activeBatches.map((b, i) => `
+        <div class="flex items-center justify-between p-3 bg-pastelPurpleLight/25 rounded-2xl border ${i === 0 && activeBatches.length > 1 ? 'border-pastelPurple' : 'border-pastelBorder'}">
+          <div>
+            <span class="text-[10px] font-semibold text-slate-400 block mb-0.5">วันหมดอายุ (ค.ศ.)${i === 0 && activeBatches.length > 1 ? ' <span class="ml-1 px-1.5 py-0.5 rounded bg-pastelPurple text-white">ใช้ล็อตนี้ก่อน</span>' : ''}</span>
+            <div>${renderExpireBadge(b.expireDate)}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-lg text-xs font-bold bg-pastelGreen text-pastelGreenText">คงเหลือ ${b.stock}</span>
+            <button onclick="quickUse('${esc(b.expireDate)}')" class="px-2.5 py-1 bg-pastelPurple active:scale-95 text-white rounded-lg text-[11px] font-medium shadow-sm">เบิกใช้</button>
+          </div>
+        </div>`).join('');
+
+  const typeBadge = t => {
+    if (t === 'รับ') return '<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-pastelGreen text-pastelGreenText">รับ (+)</span>';
+    if (t === 'คืน') return '<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-100 text-amber-800">คืนบริษัท (-)</span>';
+    return '<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-red-50 text-pastelRedText">ใช้ (-)</span>';
+  };
+  const rowsHtml = itemTxHistory.length === 0
+    ? '<tr><td colspan="6" class="py-4 text-center text-slate-400">ไม่มีประวัติรายการ</td></tr>'
+    : itemTxHistory.slice(0, 10).map(t => `
+        <tr class="hover:bg-pastelPurpleLight/10">
+          <td class="py-2 text-slate-600">${esc(t.date)}</td>
+          <td class="py-2">${typeBadge(t.type)}</td>
+          <td class="py-2 text-slate-600">${esc(t.expireDate || '-')}</td>
+          <td class="py-2 text-center font-bold text-slate-700">${t.qty}</td>
+          <td class="py-2 text-slate-600 font-mono">${esc(t.hn || '-')}</td>
+          <td class="py-2 text-slate-500">${esc(t.recorder || '-')}</td>
+        </tr>`).join('');
+
+  detailDiv.innerHTML = `
+    <div class="space-y-4">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-pastelBorder pb-3">
+        <div class="space-y-0.5">
+          <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-pastelPurpleLight text-pastelPurple inline-block">${esc(selectedItem.category || 'ไม่ระบุหมวดหมู่')}</span>
+          <h2 class="text-lg md:text-2xl font-extrabold text-slate-800 tracking-tight leading-snug">${esc(selectedItem.name)}</h2>
+          <p class="text-xs text-slate-500">🏢 บริษัท: <b class="text-slate-700">${esc(selectedItem.company || '-')}</b></p>
+          ${itemBarcodes(selectedItem).length ? `<p class="text-[11px] text-slate-400 break-all">บาร์โค้ด: ${itemBarcodes(selectedItem).map(esc).join(' , ')}</p>` : ''}
+        </div>
+        <div class="text-left sm:text-right shrink-0">
+          <span class="text-[11px] text-slate-400 block">ยอดคงเหลือรวม</span>
+          <span class="text-xl md:text-2xl font-extrabold px-3.5 py-1 rounded-2xl ${stockBadgeColor} inline-block">${selectedItem.stock} ชิ้น</span>
+        </div>
+      </div>
+      <div>
+        <h3 class="text-xs font-bold text-slate-700 mb-2">วันหมดอายุแต่ละล็อตที่มีของคงเหลือ (${activeBatches.length} ล็อต)</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${batchesHtml}</div>
+      </div>
+      <div>
+        <h3 class="text-xs font-bold text-slate-700 mb-2">ประวัติการทำรายการล่าสุด</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="text-slate-400 border-b border-pastelBorder">
+              <tr>
+                <th class="py-2">วันรับใช้</th><th class="py-2">ประเภท</th><th class="py-2">วันหมดอายุ (ค.ศ.)</th>
+                <th class="py-2 text-center">จำนวน</th><th class="py-2">HN</th><th class="py-2">ผู้บันทึก</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-pastelBorder">${rowsHtml}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>`;
+
+  if (fromTap && window.innerWidth < 1024) detailDiv.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// โหลดไลบรารี Excel เฉพาะตอนกด Export (ไม่ถ่วงการเปิดหน้า)
+function loadXLSX() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('โหลดตัวสร้างไฟล์ Excel ไม่สำเร็จ'));
+    document.head.appendChild(s);
+  });
+}
+
+function exportStockToExcel() {
+  if (!filteredItems || filteredItems.length === 0) { alert('ไม่มีข้อมูลสำหรับ Export'); return; }
+  loadXLSX().then(() => {
+    const rows = [];
+    filteredItems.forEach(item => {
+      const active = getActiveBatches(item);
+      const base = { 'หมวดหมู่': item.category || 'ไม่ระบุหมวดหมู่', 'ชื่อรายการสินค้า': item.name || '-', 'บริษัท': item.company || '-' };
+      if (active.length > 0) {
+        active.forEach(b => rows.push({ ...base, 'วันหมดอายุ (Lot ค.ศ.)': b.expireDate || '-', 'ยอดคงเหลือ': b.stock || 0 }));
+      } else {
+        rows.push({ ...base, 'วันหมดอายุ (Lot ค.ศ.)': '-', 'ยอดคงเหลือ': item.stock || 0 });
+      }
+    });
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'สต็อกอุปกรณ์');
+    XLSX.writeFile(wb, `รายงานสต็อกอุปกรณ์_${localISO()}.xlsx`);
+  }).catch(err => alert(err.message));
+}
+
+// ตรวจ HN: ถ้าเพิ่งตรวจผ่านเลขเดิมแล้ว ไม่ต้องเรียกเซิร์ฟเวอร์ซ้ำ
+function validateHnLive(callback) {
+  const type = $('txType').value;
+  const hnInput = $('hnNumber');
+  const hnVal = hnInput.value.trim();
+  const alertText = $('hnAlertText');
+  const spinner = $('hnCheckingSpinner');
+
+  if (type !== 'ใช้' || !hnVal) {
+    isHnValid = true;
+    alertText.classList.add('hidden');
+    hnInput.classList.remove('border-rose-400', 'bg-rose-50');
+    if (callback) callback(true);
+    return;
+  }
+  if (hnVal === lastValidHn) {
+    isHnValid = true;
+    if (callback) callback(true);
+    return;
+  }
+  spinner.classList.remove('hidden');
+  google.script.run.withSuccessHandler(function (res) {
+    spinner.classList.add('hidden');
+    if (res.exists) {
+      isHnValid = true;
+      lastValidHn = hnVal;
+      alertText.classList.add('hidden');
+      hnInput.classList.remove('border-rose-400', 'bg-rose-50');
+      hnInput.classList.add('border-emerald-400');
+      if (callback) callback(true);
+    } else {
+      isHnValid = false;
+      lastValidHn = '';
+      alertText.classList.remove('hidden');
+      hnInput.classList.add('border-rose-400', 'bg-rose-50');
+      hnInput.classList.remove('border-emerald-400');
+      if (callback) callback(false);
+    }
+  }).withFailureHandler(function () {
+    spinner.classList.add('hidden');
+    if (callback) callback(true);
+  }).validateHnExists(hnVal);
+}
+
+function quickUse(expDate) {
+  openModal();
+  setType('ใช้');
+  if (expDate && expDate !== 'ไม่ระบุวันหมดอายุ') {
+    const expSelect = $('expireSelect');
+    for (let i = 0; i < expSelect.options.length; i++) {
+      if (expSelect.options[i].value === expDate) { expSelect.selectedIndex = i; break; }
+    }
+  }
+}
+
+function openModal() {
+  $('txModal').classList.remove('hidden');
+  if (selectedItem) {
+    $('categorySelect').value = selectedItem.category || '';
+    $('companySelect').value = selectedItem.company || '';
+    updateModalItemOptions();
+    $('itemSelect').value = selectedItem.name;
+    onItemSelectChange();
+    $('barcodeInput').value = selectedItem.barcode || '';
+  }
+}
+
+function closeModal() {
+  $('txModal').classList.add('hidden');
+  $('hnAlertText').classList.add('hidden');
+}
+
+function setType(type) {
+  $('txType').value = type;
+  const btnIn = $('btnTypeIn'), btnOut = $('btnTypeOut'), btnRet = $('btnTypeRet');
+  const hnContainer = $('hnContainer'), hnInput = $('hnNumber');
+  const base = 'py-2 rounded-lg font-semibold text-xs transition-all ';
+  [btnIn, btnOut, btnRet].forEach(b => b.className = base + 'text-slate-600 hover:bg-white/60');
+  $('hnAlertText').classList.add('hidden');
+  hnInput.classList.remove('border-rose-400', 'bg-rose-50', 'border-emerald-400');
+
+  if (type === 'รับ') {
+    btnIn.className = base + 'bg-pastelPurple text-white shadow-sm';
+    hnContainer.classList.add('hidden');
+    hnInput.value = '';
+    isHnValid = true;
+  } else if (type === 'คืน') {
+    btnRet.className = base + 'bg-amber-500 text-white shadow-sm';
+    hnContainer.classList.add('hidden');
+    hnInput.value = '';
+    isHnValid = true;
+  } else {
+    btnOut.className = base + 'bg-pastelPurple text-white shadow-sm';
+    hnContainer.classList.remove('hidden');
+  }
+}
+
+function adjustQty(amount) {
+  const input = $('quantity');
+  input.value = Math.max(1, (parseInt(input.value) || 1) + amount);
+}
+
+function toggleCustomInput(field) {
+  const select = $(field + 'Select'), custom = $(field + 'Custom');
+  if (select && custom) {
+    select.classList.toggle('hidden');
+    custom.classList.toggle('hidden');
+  }
+}
+
+function onCategorySelectChange() { updateModalItemOptions(); updateExpireOptions(); }
+function onCompanySelectChange() { updateModalItemOptions(); updateExpireOptions(); }
+
+function updateModalItemOptions() {
+  const catVal = $('categorySelect').value;
+  const compVal = $('companySelect').value;
+  let filtered = appData.rawList || [];
+  if (catVal) filtered = filtered.filter(x => cleanName(x.category) === cleanName(catVal));
+  if (compVal) filtered = filtered.filter(x => cleanName(x.company) === cleanName(compVal));
+  const seen = new Set(), names = [];
+  filtered.forEach(x => {
+    const name = String(x.itemName || '').trim();
+    const k = cleanName(name);
+    if (name && !seen.has(k)) { seen.add(k); names.push(name); }
+  });
+  modalItemNames = names;
+}
+
+// ---------- จำผู้บันทึกคนล่าสุด ----------
+const REC_KEY = 'ivLastRecorder';
+function applyLastRecorder() {
+  let name = '';
+  try { name = localStorage.getItem(REC_KEY) || ''; } catch (e) {}
+  if (!name) return;
+  const inList = (appData.staffList || []).includes(name);
+  const custom = !$('recorderCustom').classList.contains('hidden');
+  if (inList) { if (custom) toggleCustomInput('recorder'); $('recorderSelect').value = name; }
+  else { if (!custom) toggleCustomInput('recorder'); $('recorderCustom').value = name; }
+}
+function saveLastRecorder(name) { try { if (name) localStorage.setItem(REC_KEY, name); } catch (e) {} }
+
+// ---------- ช่องค้นหา+เลือก (combo) ----------
+let modalItemNames = [];
+const comboMatches = { category: [], company: [], item: [] };
+const COMBO_LABEL = { category: 'หมวดหมู่', company: 'บริษัท', item: 'ชื่อรายการ' };
+function uniqNames(list) {
+  const seen = new Set(), out = [];
+  list.forEach(v => { const t = String(v || '').trim(), k = cleanName(t); if (t && !seen.has(k)) { seen.add(k); out.push(t); } });
+  return out;
+}
+// รายการทั้งหมดที่เลือกได้ (ใช้ตรวจว่าค่าที่พิมพ์มีในระบบจริง)
+function comboAll(f) {
+  if (f === 'category') return appData.categories || [];
+  if (f === 'company') return appData.companies || [];
+  return modalItemNames;
+}
+// รายการที่แสดงให้เลือก: กรองตามช่องอื่นที่เลือกไว้แล้ว
+function comboSource(f) {
+  const raw = appData.rawList || [];
+  if (f === 'category') {
+    const comp = cleanName($('companySelect').value);
+    const l = comp ? uniqNames(raw.filter(x => cleanName(x.company) === comp).map(x => x.category)) : [];
+    return l.length ? l : comboAll(f);
+  }
+  if (f === 'company') {
+    const cat = cleanName($('categorySelect').value);
+    const l = cat ? uniqNames(raw.filter(x => cleanName(x.category) === cat).map(x => x.company)) : [];
+    return l.length ? l : comboAll(f);
+  }
+  return modalItemNames;
+}
+function comboOpen(f) {
+  ['category', 'company', 'item'].forEach(o => { if (o !== f) comboClose(o); });
+  $(f + 'Hint').classList.add('hidden');
+  const q = cleanName($(f + 'Select').value);
+  const src = comboSource(f);
+  const m = q ? src.filter(v => cleanName(v).includes(q)) : src.slice();
+  comboMatches[f] = m;
+  const box = $(f + 'DropList');
+  box.innerHTML = m.length
+    ? m.slice(0, 80).map((v, i) => `<div onclick="comboPick('${f}', ${i})" class="px-3.5 py-2.5 text-xs text-slate-700 hover:bg-pastelPurpleLight/50 active:bg-pastelPurpleLight cursor-pointer border-b border-slate-50 last:border-0">${esc(v)}</div>`).join('')
+      + (m.length > 80 ? `<div class="px-3.5 py-2 text-[10px] text-slate-400">พิมพ์เพิ่มเพื่อค้นหา (มีอีก ${m.length - 80} รายการ)</div>` : '')
+    : `<div class="px-3.5 py-2.5 text-[11px] text-slate-400">ไม่พบ${COMBO_LABEL[f]}นี้ในระบบ</div>`;
+  box.classList.remove('hidden');
+}
+function comboClose(f) { const b = $(f + 'DropList'); if (b) b.classList.add('hidden'); }
+function comboChanged(f) {
+  if (f === 'category') onCategorySelectChange();
+  else if (f === 'company') onCompanySelectChange();
+  else onItemSelectChange();
+}
+function comboPick(f, i) {
+  const v = comboMatches[f][i];
+  if (v === undefined) return;
+  $(f + 'Select').value = v;
+  comboClose(f);
+  $(f + 'Hint').classList.add('hidden');
+  comboChanged(f);
+}
+function comboClear(f) {
+  $(f + 'Select').value = '';
+  comboChanged(f);
+  $(f + 'Select').focus();
+}
+function comboKey(e, f) {
+  if (e.key === 'Enter') { e.preventDefault(); if (comboMatches[f].length) comboPick(f, 0); }
+  else if (e.key === 'Escape') comboClose(f);
+}
+// ตรวจค่าที่พิมพ์ค้างไว้: ตรงกับในระบบ = ปรับเป็นชื่อจริง, ไม่ตรง = ล้างทิ้ง  คืนค่า true ถ้าใช้ได้
+function comboValidate(f) {
+  const el = $(f + 'Select'), v = el.value.trim();
+  if (!v) return true;
+  const hit = comboAll(f).find(x => cleanName(x) === cleanName(v));
+  if (hit) {
+    if (hit !== el.value) { el.value = hit; comboChanged(f); }
+    return true;
+  }
+  el.value = '';
+  const h = $(f + 'Hint');
+  h.innerText = `"${v}" ไม่มีในระบบ กรุณาเลือกจากรายการ`;
+  h.classList.remove('hidden');
+  comboChanged(f);
+  return false;
+}
+// แตะนอกช่อง = ปิดรายการและตรวจค่า
+document.addEventListener('click', e => {
+  ['category', 'company', 'item'].forEach(f => {
+    const wrap = $(f + 'Combo'), list = $(f + 'DropList');
+    if (wrap && list && !list.classList.contains('hidden') && !wrap.contains(e.target)) {
+      comboClose(f);
+      comboValidate(f);
+    }
+  });
+});
+
+function onItemSelectChange() {
+  const selectedName = $('itemSelect').value;
+  if (!selectedName) { updateExpireOptions(); return; }
+  const compVal = $('companySelect').value;
+  const matched = (appData.rawList || []).find(x =>
+    cleanName(x.itemName) === cleanName(selectedName) && (!compVal || cleanName(x.company) === cleanName(compVal)));
+  if (matched) {
+    if (matched.company && !compVal) $('companySelect').value = matched.company;
+    if (matched.category) $('categorySelect').value = matched.category;
+  }
+  updateExpireOptions();
+}
+
+// ตัวเลือกวันหมดอายุ: เฉพาะล็อตที่ยังมีของคงเหลือ
+function updateExpireOptions() {
+  const selectedName = $('itemSelect').value;
+  const compVal = $('companySelect').value;
+  const expireSelect = $('expireSelect');
+  expireSelect.innerHTML = '<option value="">-- เลือกวันหมดอายุ (ค.ศ.) --</option>';
+  if (!selectedName) return;
+  const targetItem = (appData.items || []).find(x =>
+    cleanName(x.name) === cleanName(selectedName) && (!compVal || cleanName(x.company) === cleanName(compVal)));
+  if (targetItem) {
+    getActiveBatches(targetItem).forEach(b => {
+      if (b.expireDate && b.expireDate !== 'ไม่ระบุวันหมดอายุ') {
+        const opt = document.createElement('option');
+        opt.value = b.expireDate;
+        opt.textContent = `${b.expireDate} (คงเหลือ: ${b.stock})` + (expireSelect.options.length === 1 ? ' ⭐ ใช้ก่อน' : '');
+        expireSelect.appendChild(opt);
+      }
+    });
+  }
+  if (expireSelect.options.length > 1) expireSelect.selectedIndex = 1;
+}
+
+// รวมผลที่เซิร์ฟเวอร์ส่งกลับเข้าข้อมูลในเครื่อง (ไม่ต้องโหลดทั้งคลังใหม่)
+function mergeSaved(res) {
+  const it = res.item, tx = res.tx;
+  const i = appData.items.findIndex(x => x.key === it.key);
+  if (i >= 0) appData.items[i] = it; else appData.items.push(it);
+  appData.transactions.unshift(tx);
+  if (tx.category && !appData.categories.includes(tx.category)) appData.categories.push(tx.category);
+  if (tx.company && !appData.companies.includes(tx.company)) appData.companies.push(tx.company);
+  if (!appData.rawList.some(r => r.category === tx.category && r.company === tx.company && r.itemName === tx.itemName)) {
+    appData.rawList.push({ category: tx.category, company: tx.company, itemName: tx.itemName });
+  }
+  initDropdowns();
+  applyFilters();
+  processStockAlerts(appData.items);
+  selectItem(it.key);
+}
+
+
+// ---------- สแกนบาร์โค้ดด้วยกล้องโทรศัพท์ ----------
+const normBarcode = s => String(s || '').trim().replace(/^0+/, '');
+// บาร์โค้ดทั้งหมดที่ผูกกับอุปกรณ์ตัวนี้ (รองรับข้อมูลเก่าที่มีแค่ barcode ตัวเดียว)
+const itemBarcodes = item => (item && item.barcodes && item.barcodes.length) ? item.barcodes : (item && item.barcode ? [item.barcode] : []);
+const itemHasBarcode = (item, nb) => itemBarcodes(item).some(b => normBarcode(b) === nb);
+
+// อ่านรหัส GS1 (GTIN / วันหมดอายุ / Lot) ที่พบบนอุปกรณ์การแพทย์ ถ้าไม่ใช่ GS1 จะคืนค่าว่าง
+function parseGS1(raw) {
+  const out = { gtin: '', expire: '', lot: '' };
+  let s = String(raw || '').replace(/^\][A-Za-z]\d/, '');   // ตัดตัวบอกชนิดบาร์โค้ด เช่น ]d2
+  const ai = {};
+  if (s.includes('(')) {
+    const re = /\((\d{2,4})\)([^(]*)/g; let m;
+    while ((m = re.exec(s))) ai[m[1]] = m[2].trim();
+  } else {
+    s = s.replace(/^[^0-9]+/, '');                          // ตัดอักขระควบคุมนำหน้า
+    const FIXED = { '00': 18, '01': 14, '02': 14, '11': 6, '12': 6, '13': 6, '15': 6, '16': 6, '17': 6, '20': 2 };
+    const VAR = ['10', '21', '22', '30', '37', '91', '92', '93', '94', '95', '96', '97', '98', '99'];
+    let i = 0;
+    while (i < s.length) {
+      if (s.charCodeAt(i) === 29) { i++; continue; }
+      const k = s.substr(i, 2);
+      if (FIXED[k]) { ai[k] = s.substr(i + 2, FIXED[k]); i += 2 + FIXED[k]; }
+      else if (VAR.includes(k)) {
+        let j = s.indexOf('\x1d', i + 2); if (j < 0) j = s.length;
+        ai[k] = s.substring(i + 2, j); i = j + 1;
+      }
+      else break;
+    }
+  }
+  if (/^\d{14}$/.test(ai['01'] || '')) out.gtin = ai['01'];
+  if (/^\d{6}$/.test(ai['17'] || '')) {
+    const mm = ai['17'].substr(2, 2);
+    const y = 2000 + parseInt(ai['17'].substr(0, 2), 10);
+    let dd = ai['17'].substr(4, 2);
+    if (dd === '00') dd = String(new Date(y, parseInt(mm, 10), 0).getDate()).padStart(2, '0');
+    out.expire = `${dd}/${mm}/${y}`;
+  }
+  out.lot = ai['10'] || '';
+  return out;
+}
+
+let zxingPromise = null;
+function loadZXing() {
+  if (window.ZXing) return Promise.resolve();
+  if (!zxingPromise) {
+    zxingPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+      s.onload = resolve;
+      s.onerror = () => { zxingPromise = null; reject(new Error('โหลดตัวอ่านบาร์โค้ดไม่สำเร็จ')); };
+      document.head.appendChild(s);
+    });
+  }
+  return zxingPromise;
+}
+
+// อ่านจากรูปที่ถ่าย: ลองหลายขนาด/มุม/ส่วนของภาพ (DataMatrix เล็ก ๆ บนกล่องมักอ่านยาก)
+function makeCanvas_(img, w, h, rot, crop) {
+  const sx = crop ? crop.x : 0, sy = crop ? crop.y : 0;
+  const sw = crop ? crop.w : img.width, sh = crop ? crop.h : img.height;
+  const c = document.createElement('canvas');
+  const swap = rot % 180 !== 0;
+  c.width = swap ? h : w; c.height = swap ? w : h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.translate(c.width / 2, c.height / 2);
+  g.rotate(rot * Math.PI / 180);
+  g.drawImage(img, sx, sy, sw, sh, -w / 2, -h / 2, w, h);
+  return c;
+}
+
+function zxingDecodeCanvas_(c, hints) {
+  const reader = new ZXing.MultiFormatReader();
+  reader.setHints(hints);
+  const src = new ZXing.HTMLCanvasElementLuminanceSource(c);
+  const tries = [
+    new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(src)),
+    new ZXing.BinaryBitmap(new ZXing.GlobalHistogramBinarizer(src))
+  ];
+  if (src.invert) {
+    const inv = src.invert();
+    tries.push(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(inv)));
+  }
+  for (const bb of tries) {
+    try { return reader.decode(bb).getText(); } catch (e) { /* ลองต่อ */ }
+  }
+  return null;
+}
+
+// รหัสที่อ่านได้ตรงกับอุปกรณ์ในระบบหรือไม่ (ใช้เลือกบาร์โค้ดที่ถูกตัวเมื่อในรูปมีหลายบาร์โค้ด)
+function codeMatchesItem_(raw) {
+  const g = parseGS1(raw);
+  const nb = normBarcode(g.gtin || String(raw || '').trim());
+  return !!(appData.items || []).find(x => itemHasBarcode(x, nb));
+}
+
+// ตัวอ่านหลัก zxing-wasm (ZXing-C++) อ่าน DataMatrix ที่เอียง/พิมพ์เป็นเม็ดได้ดีกว่าตัวสำรองมาก
+const ZXW_BASE_ = 'https://cdn.jsdelivr.net/npm/zxing-wasm@2/dist/reader/';
+let zxwPromise_ = null;
+function loadZxWasm_() {
+  if (!zxwPromise_) {
+    zxwPromise_ = import('https://cdn.jsdelivr.net/npm/zxing-wasm@2/dist/es/reader/index.js').then(m => {
+      const ov = { locateFile: (path, prefix) => path.endsWith('.wasm') ? ZXW_BASE_ + path : prefix + path };
+      if (typeof m.prepareZXingModule === 'function') m.prepareZXingModule({ overrides: ov, fireImmediately: false });
+      else if (typeof m.setZXingModuleOverrides === 'function') m.setZXingModuleOverrides(ov);
+      return m;
+    }).catch(e => { zxwPromise_ = null; throw e; });
+  }
+  return zxwPromise_;
+}
+async function decodeWithWasm_(file) {
+  let m;
+  try { m = await loadZxWasm_(); } catch (e) { window.scanDiag_ += ' | wasm โหลดไม่ได้: ' + (e && e.message || e); throw e; }
+  const formats = ['DataMatrix', 'QRCode', 'Code128', 'Code39', 'EAN13', 'EAN8', 'UPCA', 'ITF', 'PDF417'];
+  if (!SCAN_LITE_) { // เครื่องทั่วไป: แบบเดิม
+    const r0 = await m.readBarcodes(file, {
+      formats: formats, tryHarder: true, tryRotate: true, tryInvert: true, tryDownscale: true, maxNumberOfSymbols: 6
+    });
+    return (r0 || []).map(r => r.text).filter(Boolean);
+  }
+  const t0 = Date.now();
+  // รอบเร็วก่อน (พอสำหรับบาร์โค้ดที่ถ่ายชัด)
+  let res = await m.readBarcodes(file, {
+    formats: formats, tryHarder: false, tryRotate: true, tryInvert: false, tryDownscale: true, maxNumberOfSymbols: 1
+  });
+  let vals = (res || []).map(r => r.text).filter(Boolean);
+  if (vals.length) return vals;
+  // เครื่องช้า (iPhone รุ่นเก่า): ข้ามรอบละเอียด ไม่งั้นหน้าเว็บค้างจนกดอะไรไม่ได้
+  window.scanDiag_ += ' | wasm เร็ว ' + (Date.now() - t0) + 'ms';
+  if (Date.now() - t0 > 4000) return []; // ช้ามาก ข้ามรอบละเอียด กันหน้าเว็บค้าง
+  await new Promise(r => setTimeout(r, 0));
+  res = await m.readBarcodes(file, {
+    formats: formats, tryHarder: true, tryRotate: true, tryInvert: true, tryDownscale: true, maxNumberOfSymbols: 6
+  });
+  window.scanDiag_ += ' | wasm ละเอียด ' + (Date.now() - t0) + 'ms';
+  return (res || []).map(r => r.text).filter(Boolean);
+}
+// ข้อความช่วยหาสาเหตุ (แสดงต่อท้ายเมื่ออ่านไม่ได้)
+function scanDiagText_(e) {
+  if (!SCAN_LITE_) return '';
+  return ' [' + (window.scanDiag_ || '') + (e && e.message ? ' | ' + e.message : '') + ']';
+}
+
+// สแกนบาร์โค้ด HN คนไข้ (ถ่ายรูปสติกเกอร์/ป้ายข้อมือ) แล้วตรวจ HN ต่อทันที
+async function onHnBarcodeFile(input) {
+  const f = input.files && input.files[0];
+  input.value = '';
+  if (!f) return;
+  const box = $('hnNumber'), old = box.placeholder;
+  box.placeholder = 'กำลังอ่านบาร์โค้ด...';
+  try {
+    const raw = String(await decodeBarcodeFromFile(f) || '').trim();
+    if (!raw) throw new Error('empty');
+    const m = raw.match(/\d{4,}/);
+    box.value = m ? m[0] : raw;
+    validateHnLive();
+  } catch (e) {
+    alert('อ่านบาร์โค้ด HN ไม่ได้ ลองถ่ายให้ใกล้ ชัด และไม่สะท้อนแสง หรือพิมพ์เลขเอง' + scanDiagText_(e));
+  } finally {
+    box.placeholder = old;
+  }
+}
+
+// iPhone รุ่นเก่า (iOS ต่ำกว่า 15) ไม่มี createImageBitmap ให้ใช้รูปแบบ <img> แทน
+// ย่อรูปให้ด้านยาวไม่เกิน maxSide (คืนเป็น canvas)
+function shrinkForScan_(img, maxSide) {
+  const W = img.width, H = img.height;
+  const k = Math.min(1, maxSide / Math.max(W, H));
+  const c = document.createElement('canvas');
+  c.width = Math.round(W * k); c.height = Math.round(H * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+function canvasToBlob_(c) {
+  return new Promise(function (resolve) {
+    try { c.toBlob(function (b) { resolve(b); }, 'image/jpeg', 0.92); } catch (e) { resolve(null); }
+  });
+}
+async function loadImageForScan_(file) {
+  if (window.createImageBitmap) {
+    try { return await createImageBitmap(file); } catch (e) { /* ใช้แบบ <img> ต่อ */ }
+  }
+  return await new Promise(function (resolve, reject) {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = function () { resolve(img); };
+    img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('เปิดรูปไม่ได้')); };
+    img.src = url;
+  });
+}
+// โหมดประหยัดแรม: เฉพาะ iPhone/iPad ที่ใช้ iOS 16 ลงไป (เช่น iPhone XS ที่ห้อง) เครื่องอื่นอ่านแบบเดิมทุกอย่าง
+const SCAN_LITE_ = (function () {
+  const mm = navigator.userAgent.match(/OS (\d+)_\d+(_\d+)? like Mac OS X/);
+  return !!mm && Number(mm[1]) <= 16;
+})();
+async function decodeBarcodeFromFile(file) {
+  // ย่อรูปก่อนอ่าน: รูปกล้องเต็มขนาดกินแรมจน Safari บน iPhone รุ่นเก่าปิดหน้าเว็บ (เด้งออก)
+  const bmp0 = await loadImageForScan_(file);
+  const bmp = SCAN_LITE_ ? shrinkForScan_(bmp0, 1600) : bmp0;
+  window.scanDiag_ = 'iOS ' + ((navigator.userAgent.match(/OS (\d+)_/) || [])[1] || '-') + ' รูป ' + bmp0.width + 'x' + bmp0.height + (window.createImageBitmap ? '' : ' noCIB');
+  if (bmp0 !== bmp && bmp0.close) bmp0.close();
+  if (SCAN_LITE_) file = (await canvasToBlob_(bmp)) || file;
+  let firstFound = null;
+  // 1) ตัวอ่านของเบราว์เซอร์ (Chrome Android)
+  if ('BarcodeDetector' in window) {
+    try {
+      const det = new BarcodeDetector();
+      const found = await det.detect(bmp);
+      const vals = found.map(f => f.rawValue).filter(Boolean);
+      if (vals.length) {
+        const hit = vals.find(codeMatchesItem_);
+        if (hit) return hit;
+        firstFound = vals[0];
+      }
+    } catch (e) { /* ใช้ตัวสำรองต่อ */ }
+  }
+  // 2) zxing-wasm (แม่นที่สุด) ถ้าโหลดไม่ได้ค่อยใช้ตัวสำรองต่อ
+  try {
+    const vals = await decodeWithWasm_(file);
+    if (vals.length) {
+      const hit = vals.find(codeMatchesItem_);
+      if (hit) return hit;
+      return firstFound || vals[0];
+    }
+  } catch (e) { console.warn('zxing-wasm:', e); }
+  // 3) ZXing-js ลองหลายแบบ
+  await loadZXing();
+  const hints = new Map();
+  hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+    ZXing.BarcodeFormat.DATA_MATRIX, ZXing.BarcodeFormat.QR_CODE, ZXing.BarcodeFormat.CODE_128,
+    ZXing.BarcodeFormat.CODE_39, ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.EAN_8,
+    ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.ITF, ZXing.BarcodeFormat.PDF_417
+  ]);
+  const maxSides = SCAN_LITE_ ? [1600, 1000] : [1600, 1000, 2200];
+  const W0 = bmp.width, H0 = bmp.height;
+  // ส่วนของภาพ: ทั้งรูป + ช่อง 2x2 + 3x3 (ซ้อนทับกันเล็กน้อย)
+  const crops = [null];
+  [2, 3].forEach(n => {
+    const cw = W0 / n * 1.25, ch = H0 / n * 1.25;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const x = Math.min(Math.max(0, (W0 / n) * i - W0 / n * 0.125), W0 - cw);
+      const y = Math.min(Math.max(0, (H0 / n) * j - H0 / n * 0.125), H0 - ch);
+      crops.push({ x: x, y: y, w: cw, h: ch });
+    }
+  });
+  let n = 0;
+  const scanDeadline_ = Date.now() + (SCAN_LITE_ ? 10000 : 600000); // อ่านไม่เกิน 10 วินาที
+  for (const crop of crops) {
+    for (const ms of maxSides) {
+      const sw = crop ? crop.w : W0, sh = crop ? crop.h : H0;
+      const k = ms / Math.max(sw, sh);
+      const w = Math.round(sw * k), h = Math.round(sh * k);
+      for (const rot of [0, 90, 180, 270]) {
+        if (Date.now() > scanDeadline_) { if (firstFound) return firstFound; window.scanDiag_ += ' | js หมดเวลา ' + n + ' รอบ'; throw new Error('อ่านบาร์โค้ดจากรูปไม่ได้'); }
+        const c = makeCanvas_(bmp, w, h, rot, crop);
+        const t = zxingDecodeCanvas_(c, hints);
+        c.width = 0; c.height = 0; // คืนแรมทันที
+        if (t) {
+          if (codeMatchesItem_(t)) return t;
+          if (!firstFound) firstFound = t;
+        }
+        if (++n % 6 === 0) await new Promise(r => setTimeout(r, 0)); // ให้หน้าจอไม่ค้าง
+      }
+    }
+  }
+  if (firstFound) return firstFound;
+  window.scanDiag_ += ' | js ' + n + ' รอบ';
+  throw new Error('อ่านบาร์โค้ดจากรูปไม่ได้');
+}
+
+function setBarcodeStatus(html, cls) {
+  const st = $('barcodeStatus');
+  st.className = 'text-[11px] ' + (cls || 'text-slate-400');
+  st.innerHTML = html;
+}
+
+async function onBarcodeFile(input) {
+  const f = input.files && input.files[0];
+  input.value = '';
+  if (!f) return;
+  setBarcodeStatus('กำลังอ่านบาร์โค้ด...');
+  try {
+    applyScannedCode(await decodeBarcodeFromFile(f));
+  } catch (e) {
+    setBarcodeStatus('อ่านบาร์โค้ดไม่ได้ ลองถ่ายให้ใกล้ ชัด และไม่สะท้อนแสง หรือพิมพ์เลขเอง' + scanDiagText_(e), 'text-rose-500');
+  }
+}
+
+function onBarcodeTyped() {
+  const v = $('barcodeInput').value.trim();
+  if (v) applyScannedCode(v); else setBarcodeStatus('');
+}
+
+function applyScannedCode(raw) {
+  const g = parseGS1(raw);
+  const code = g.gtin || String(raw || '').trim();
+  $('barcodeInput').value = code;
+
+  const nb = normBarcode(code);
+  const item = (appData.items || []).find(x => itemHasBarcode(x, nb));
+  const extra = [g.lot ? 'Lot: ' + esc(g.lot) : '', g.expire ? 'หมดอายุ: ' + esc(g.expire) : ''].filter(Boolean).join(' • ');
+  if (item) {
+    $('categorySelect').value = item.category || '';
+    $('companySelect').value = item.company || '';
+    updateModalItemOptions();
+    $('itemSelect').value = item.name;
+    onItemSelectChange();
+    setBarcodeStatus(`✓ พบ <b>${esc(item.name)}</b>` + (extra ? '<br>' + extra : ''), 'text-emerald-600');
+  } else {
+    if (!g.gtin && code.length > 20) {
+      setBarcodeStatus('อ่านได้ข้อความยาวที่ไม่ใช่รูปแบบ GS1: <span class="break-all">' + esc(code) + '</span><br>ลองถ่ายใหม่ให้เห็นเฉพาะรหัสสี่เหลี่ยม หรือพิมพ์เลขเอง' + scanDiagText_(e), 'text-rose-500');
+    } else {
+      setBarcodeStatus('ยังไม่มีอุปกรณ์ผูกกับบาร์โค้ดนี้ เลือกรายการเอง แล้วกดบันทึก ระบบจะจำให้สแกนครั้งหน้า' + (extra ? '<br>' + extra : ''), 'text-amber-600');
+    }
+  }
+  if (g.expire) applyScannedExpire(g.expire);
+}
+
+// ใส่วันหมดอายุที่อ่านได้: เลือกล็อตที่มีอยู่ ถ้าเป็นการรับของล็อตใหม่ ให้ใส่ในช่องวันที่ใหม่
+function applyScannedExpire(dmy) {
+  const sel = $('expireSelect');
+  let matched = false;
+  for (let i = 0; i < sel.options.length; i++) {
+    if (sel.options[i].value === dmy) { sel.selectedIndex = i; matched = true; break; }
+  }
+  if (!matched && $('txType').value === 'รับ') {
+    const [d, m, y] = dmy.split('/');
+    if ($('expireCustom').classList.contains('hidden')) toggleCustomInput('expire');
+    $('expireCustom').value = `${y}-${m}-${d}`;
+  }
+}
+
+
+// ---------- สแกนบาร์โค้ดจากช่องค้นหา ----------
+function showSearchScan(html, cls) {
+  const el = $('searchScanStatus');
+  el.className = 'mt-2 text-[11px] ' + (cls || 'text-slate-400');
+  el.innerHTML = html;
+}
+
+async function onSearchBarcodeFile(input) {
+  const f = input.files && input.files[0];
+  input.value = '';
+  if (!f) return;
+  showSearchScan('กำลังอ่านบาร์โค้ด...');
+  try {
+    const raw = await decodeBarcodeFromFile(f);
+    const g = parseGS1(raw);
+    const code = g.gtin || String(raw || '').trim();
+    const nb = normBarcode(code);
+    const item = (appData.items || []).find(x => itemHasBarcode(x, nb));
+    resetFilters();
+    if (item) {
+      $('searchInput').value = item.name;
+      applyFilters();
+      selectItem(item.key);
+      showSearchScan(`✓ พบ <b>${esc(item.name)}</b>` + (g.expire ? ` • บนบาร์โค้ดระบุหมดอายุ ${esc(g.expire)}` : ''), 'text-emerald-600');
+    } else {
+      $('searchInput').value = code;
+      applyFilters();
+      showSearchScan(`ไม่พบอุปกรณ์ที่ผูกกับบาร์โค้ด ${esc(code)} (ผูกได้ตอนกดบันทึก รับ-ใช้-คืน แล้วสแกนในฟอร์ม)`, 'text-amber-600');
+    }
+  } catch (e) {
+    showSearchScan('อ่านบาร์โค้ดไม่ได้ ลองถ่ายให้ใกล้ ชัด และไม่สะท้อนแสง', 'text-rose-500');
+  }
+}
+
+function handleFormSubmit(e) {
+  e.preventDefault();
+  validateHnLive(function (valid) {
+    if (!valid) {
+      alert('❌ ไม่พบ HN ที่ระบุในระบบเคสหัตถการ กรุณาตรวจสอบเลข HN อีกครั้ง');
+      $('hnNumber').focus();
+      return;
+    }
+    const submitBtn = $('submitBtn');
+    const pick = (field, selId, customId) => {
+      const c = $(customId);
+      return (!c.classList.contains('hidden') && c.value.trim()) ? c.value.trim() : $(selId).value;
+    };
+    ['category', 'company', 'item'].forEach(comboClose);
+    const okCombo = ['category', 'company', 'item'].map(comboValidate).every(Boolean);
+    if (!okCombo) { alert('หมวดหมู่ / บริษัท / ชื่อรายการ ต้องเลือกจากรายการที่มีในระบบเท่านั้น'); return; }
+    const category = $('categorySelect').value.trim();
+    const company = $('companySelect').value.trim();
+    const itemName = $('itemSelect').value.trim();
+    const recorder = pick('recorder', 'recorderSelect', 'recorderCustom');
+    const expCustom = $('expireCustom');
+    const expireDate = (!expCustom.classList.contains('hidden') && expCustom.value) ? expCustom.value : $('expireSelect').value;
+
+    if (!category || !itemName || !company || !recorder) {
+      alert('กรุณากรอกข้อมูลสำคัญ (หมวดหมู่, บริษัท, ชื่อรายการ, ผู้บันทึก) ให้ครบถ้วน');
+      return;
+    }
+    // เตือนเมื่อเบิกใช้/คืน มากกว่าของที่เหลือในล็อตนั้น (กันยอดติดลบจากการกดผิด)
+    const txType = $('txType').value, qtyNum = Number($('quantity').value) || 0;
+    if (txType !== 'รับ') {
+      const it = (appData.items || []).find(x => cleanName(x.name) === cleanName(itemName) && cleanName(x.company) === cleanName(company));
+      const lot = it && expireDate ? (it.batches || []).find(b => normalizeDateStr(b.expireDate) === normalizeDateStr(expireDate)) : null;
+      const have = lot ? Number(lot.stock) : (it ? Number(it.stock) : 0);
+      if (qtyNum > have && !confirm(`ล็อตนี้เหลือ ${have} ชิ้น แต่จะ${txType === 'ใช้' ? 'เบิกใช้' : 'คืน'} ${qtyNum} ชิ้น ยอดจะติดลบ ยืนยันบันทึกหรือไม่?`)) return;
+    }
+    submitBtn.disabled = true;
+    submitBtn.innerText = 'กำลังบันทึก...';
+
+    const formData = {
+      txDate: $('txDate').value, type: $('txType').value, category: category, company: company,
+      itemName: itemName, expireDate: expireDate, quantity: $('quantity').value,
+      hn: $('hnNumber').value || '-', recorder: recorder,
+      barcode: ($('barcodeInput').value || '').trim()
+    };
+
+    google.script.run.withSuccessHandler(function (res) {
+      submitBtn.disabled = false;
+      submitBtn.innerText = 'บันทึกข้อมูล';
+      if (res && res.success) {
+        closeModal();
+        $('txForm').reset();
+        $('txDate').value = localISO();
+        setType('รับ');
+        ['expire', 'recorder'].forEach(f => {
+          if (!$(f + 'Custom').classList.contains('hidden')) toggleCustomInput(f);
+        });
+        ['category', 'company', 'item'].forEach(f => $(f + 'Hint').classList.add('hidden'));
+        modalItemNames = [];
+        updateModalItemOptions();
+        saveLastRecorder(recorder);
+        applyLastRecorder();
+        lastValidHn = '';
+        setBarcodeStatus('กด 📷 แล้วถ่ายรูปบาร์โค้ดให้ชัดและเต็มกรอบ');
+        if (formData.type === 'ใช้' && formData.txDate) {
+          const [yy, mo2] = formData.txDate.split('-');
+          delete usageCache[`${yy}-${parseInt(mo2, 10)}`];
+          if (!$('viewUsage').classList.contains('hidden')) loadUsageMonth();
+        }
+        if (res.item && res.tx) mergeSaved(res); else loadData();
+      } else {
+        alert('เกิดข้อผิดพลาดในการบันทึก: ' + ((res && res.error) || ''));
+      }
+    }).withFailureHandler(function (err) {
+      submitBtn.disabled = false;
+      submitBtn.innerText = 'บันทึกข้อมูล';
+      alert('เกิดข้อผิดพลาด: ' + err.message);
+    }).saveTransaction(formData);
+  });
+}
+
+// ---------- ปฏิทินการใช้รายวัน ----------
+const thaiMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+let usageMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let usageSelDate = '';
+const usageCache = {};   // 'ปี-เดือน' -> แถวการใช้ของเดือนนั้น
+let usageByDate = {};
+
+function switchMainView(v) {
+  const usage = v === 'usage', list = v === 'list';
+  $('viewList').classList.toggle('hidden', !list);
+  $('listToolbar').classList.toggle('hidden', !list);
+  $('viewUsage').classList.toggle('hidden', !usage);
+  $('viewSummary').classList.toggle('hidden', v !== 'summary');
+  $('viewBalance').classList.toggle('hidden', v !== 'balance');
+  const on = 'px-5 py-2.5 rounded-full text-xs font-bold bg-pastelPurple text-white shadow-sm transition-all';
+  const off = 'px-5 py-2.5 rounded-full text-xs font-bold bg-white text-slate-600 hover:bg-slate-50 border border-pastelBorder transition-all';
+  $('tabList').className = list ? on : off;
+  $('tabUsage').className = usage ? on : off;
+  if (usage) {
+    if (!usageSelDate) {
+      const n = new Date();
+      if (usageMonth.getFullYear() === n.getFullYear() && usageMonth.getMonth() === n.getMonth())
+        usageSelDate = `${String(n.getDate()).padStart(2, '0')}/${String(n.getMonth() + 1).padStart(2, '0')}/${n.getFullYear()}`;
+    }
+    loadUsageMonth();
+  }
+}
+
+// ---------- ตารางสรุปยอดใช้ (จากตัวกรอง) ----------
+let sumRows = [], sumRaw = null, sumMode = 'item';
+function setSumPreset(p) {
+  const n = new Date();
+  let s;
+  if (p === 'month') s = new Date(n.getFullYear(), n.getMonth(), 1);
+  else if (p === '3m') s = new Date(n.getFullYear(), n.getMonth() - 2, 1);
+  else if (p === '6m') s = new Date(n.getFullYear(), n.getMonth() - 5, 1);
+  else s = new Date(n.getFullYear(), 0, 1);
+  $('sumStart').value = localISO(s);
+  $('sumEnd').value = localISO(n);
+}
+const fmtThaiDate = iso => iso ? iso.split('-').reverse().join('/') : '';
+function openUsageSummary() {
+  if (!$('sumStart').value && !$('sumEnd').value) setSumPreset('month');
+  const start = $('sumStart').value, end = $('sumEnd').value;
+  if (start && end && start > end) { alert('วันที่เริ่มต้องไม่เกินวันที่สิ้นสุด'); return; }
+  closeFilterDrawer();
+  switchMainView('summary');
+  $('sumSubtitle').innerText = `ช่วงวันที่ ${fmtThaiDate(start) || 'เริ่มต้น'} ถึง ${fmtThaiDate(end) || 'ล่าสุด'}`;
+  $('sumBody').innerHTML = '<tr><td colspan="6" class="text-center py-8 text-slate-400">กำลังคำนวณ...</td></tr>';
+  google.script.run.withSuccessHandler(res => {
+    if (!res || !res.success) {
+      $('sumBody').innerHTML = `<tr><td colspan="6" class="text-center py-8 text-red-400">โหลดไม่สำเร็จ: ${esc(res && res.error)}</td></tr>`;
+      return;
+    }
+    sumRaw = { rows: res.rows || [], start: start, end: end };
+    renderUsageSummary();
+  }).withFailureHandler(err => {
+    $('sumBody').innerHTML = `<tr><td colspan="6" class="text-center py-8 text-red-400">โหลดไม่สำเร็จ: ${esc(err.message)}</td></tr>`;
+  }).getUsageRange(start, end);
+}
+function setSumMode(m) {
+  sumMode = m;
+  if (sumRaw) renderUsageSummary(); else paintSumMode();
+}
+function paintSumMode() {
+  const m = sumMode;
+  const on = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-pastelPurple text-white shadow-sm';
+  const off = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-white/70';
+  $('sumModeItem').className = m === 'item' ? on : off;
+  $('sumModePatient').className = m === 'patient' ? on : off;
+}
+function renderUsageSummary() {
+  if (!sumRaw) return;
+  paintSumMode();
+  const { rows, start, end } = sumRaw;
+  const nameK = new Set([...msSel.fltItemName].map(cleanName)), catK = new Set([...msSel.fltCategory].map(cleanName));
+  const compK = new Set([...msSel.fltCompany].map(cleanName));
+  // แถว: [วันที่, ชื่อ, บริษัท, หมวดหมู่, จำนวน, HN, ชื่อคนไข้]
+  const use = rows.filter(r => (!nameK.size || nameK.has(cleanName(r[1])))
+    && (!catK.size || catK.has(cleanName(r[3]))) && (!compK.size || compK.has(cleanName(r[2]))));
+  const total = use.reduce((t, r) => t + (Number(r[4]) || 0), 0);
+  const range = `ช่วง ${fmtThaiDate(start) || 'เริ่มต้น'} – ${fmtThaiDate(end) || 'ล่าสุด'}`;
+  const TH = 'py-2.5 px-2';
+
+  if (sumMode === 'patient') {
+    const map = {};
+    use.forEach(r => {
+      const hn = String(r[5] || '-').trim() || '-';
+      const key = hn + '|' + r[0];   // แยกตาม HN + วันที่มาทำ
+      const p = map[key] || (map[key] = { hn: hn, date: r[0], pname: r[6] || '', qty: 0, items: {} });
+      if (!p.pname && r[6]) p.pname = r[6];
+      p.qty += Number(r[4]) || 0;
+      const k = r[1] + '|' + r[2];
+      const it = p.items[k] || (p.items[k] = { name: r[1], company: r[2], qty: 0 });
+      it.qty += Number(r[4]) || 0;
+    });
+    const dKey = d => { const p = String(d || '').split('/'); return p.length === 3 ? p[2] + p[1] + p[0] : ''; };
+    sumRows = Object.values(map).sort((a, b) => dKey(b.date).localeCompare(dKey(a.date)) || (a.hn === '-') - (b.hn === '-') || a.hn.localeCompare(b.hn));
+    $('sumSubtitle').innerText = `${range} • ${sumRows.filter(p => p.hn !== '-').length} เคส • ใช้ ${total} ชิ้น`;
+    $('sumHead').innerHTML = `<tr><th class="${TH} w-8">#</th><th class="${TH}">วันที่มาทำ</th><th class="${TH}">คนไข้</th><th class="${TH}">อุปกรณ์ที่ใช้</th><th class="${TH} text-right">รวม</th></tr>`;
+    $('sumBody').innerHTML = !sumRows.length
+      ? '<tr><td colspan="5" class="text-center py-8 text-slate-400">ไม่มีการใช้อุปกรณ์ในช่วงนี้</td></tr>'
+      : sumRows.map((p, i) => `
+        <tr class="align-top hover:bg-pastelPurpleLight/10 ${i && sumRows[i - 1].date !== p.date ? 'border-t-2 border-pastelPurple/30' : ''}">
+          <td class="py-2.5 px-2 text-slate-400">${i + 1}</td>
+          <td class="py-2.5 px-2 whitespace-nowrap font-semibold text-slate-700">${esc(p.date)}</td>
+          <td class="py-2.5 px-2 whitespace-nowrap">${p.hn === '-' ? '<span class="text-slate-400">ไม่ระบุ HN</span>' : `<div class="font-bold text-pastelPurple">HN ${esc(p.hn)}</div><div class="text-[11px] text-slate-500">${esc(p.pname || '')}</div>`}</td>
+          <td class="py-2.5 px-2 space-y-0.5">${Object.values(p.items).sort((a, b) => b.qty - a.qty).map(it =>
+            `<div class="flex justify-between gap-2"><span class="text-slate-700">${esc(it.name)} <span class="text-[10px] text-slate-400">${esc(it.company || '')}</span></span><b class="text-pastelRedText shrink-0">×${it.qty}</b></div>`).join('')}</td>
+          <td class="py-2.5 px-2 text-right font-bold text-pastelRedText">${p.qty}</td>
+        </tr>`).join('');
+    return;
+  }
+
+  const map = {};
+  use.forEach(r => {
+    const k = cleanName(r[1]) + '|' + cleanName(r[2]);
+    const o = map[k] || (map[k] = { name: r[1], company: r[2], category: r[3], qty: 0 });
+    o.qty += Number(r[4]) || 0;
+  });
+  sumRows = Object.values(map).map(o => {
+    const it = (appData.items || []).find(x => cleanName(x.name) === cleanName(o.name) && cleanName(x.company) === cleanName(o.company));
+    return { name: o.name, company: o.company, category: o.category, qty: o.qty, stock: it ? it.stock : '' };
+  }).sort((a, b) => b.qty - a.qty);
+  $('sumSubtitle').innerText = `${range} • ${sumRows.length} รายการ • ใช้ ${total} ชิ้น`;
+  $('sumHead').innerHTML = `<tr><th class="${TH} w-8">#</th><th class="${TH}">อุปกรณ์</th><th class="${TH} hidden sm:table-cell">หมวดหมู่</th><th class="${TH} text-right">ยอดใช้</th><th class="${TH} text-right">คงเหลือ</th></tr>`;
+  $('sumBody').innerHTML = !sumRows.length
+    ? '<tr><td colspan="5" class="text-center py-8 text-slate-400">ไม่มีการใช้อุปกรณ์ในช่วงนี้</td></tr>'
+    : sumRows.map((r, i) => `
+      <tr class="hover:bg-pastelPurpleLight/10">
+        <td class="py-2 px-2 text-slate-400">${i + 1}</td>
+        <td class="py-2 px-2"><div class="font-semibold text-slate-800">${esc(r.name)}</div><div class="text-[10px] text-slate-400">🏢 ${esc(r.company || '-')}</div></td>
+        <td class="py-2 px-2 hidden sm:table-cell text-slate-500">${esc(r.category || '-')}</td>
+        <td class="py-2 px-2 text-right font-bold text-pastelRedText">${r.qty}</td>
+        <td class="py-2 px-2 text-right ${Number(r.stock) > 0 ? 'text-pastelGreenText' : 'text-slate-400'} font-semibold">${r.stock === '' ? '-' : r.stock}</td>
+      </tr>`).join('');
+}
+function exportUsageSummary() {
+  if (!sumRows.length) { alert('ไม่มีข้อมูลสำหรับ Export'); return; }
+  loadXLSX().then(() => {
+    let data;
+    if (sumMode === 'patient') {
+      data = [];
+      sumRows.forEach(p => Object.values(p.items).forEach(it => data.push({
+        'วันที่มาทำ': p.date, 'HN': p.hn === '-' ? 'ไม่ระบุ' : p.hn, 'ชื่อคนไข้': p.pname || '', 'ชื่อรายการสินค้า': it.name, 'บริษัท': it.company || '-', 'จำนวน (ชิ้น)': it.qty
+      })));
+    } else {
+      data = sumRows.map((r, i) => ({
+        'ลำดับ': i + 1, 'ชื่อรายการสินค้า': r.name, 'บริษัท': r.company || '-', 'หมวดหมู่': r.category || '-',
+        'ยอดใช้ (ชิ้น)': r.qty, 'คงเหลือปัจจุบัน': r.stock
+      }));
+    }
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, sumMode === 'patient' ? 'ยอดใช้แยกคนไข้' : 'สรุปยอดใช้');
+    XLSX.writeFile(wb, `${sumMode === 'patient' ? 'ยอดใช้แยกคนไข้' : 'สรุปยอดใช้'}_${$('sumStart').value || 'เริ่มต้น'}_ถึง_${$('sumEnd').value || localISO()}.xlsx`);
+  }).catch(err => alert(err.message));
+}
+
+function changeUsageMonth(d) {
+  usageMonth = new Date(usageMonth.getFullYear(), usageMonth.getMonth() + d, 1);
+  usageSelDate = '';
+  loadUsageMonth();
+}
+
+function usageToday() {
+  const n = new Date();
+  usageMonth = new Date(n.getFullYear(), n.getMonth(), 1);
+  usageSelDate = `${String(n.getDate()).padStart(2, '0')}/${String(n.getMonth() + 1).padStart(2, '0')}/${n.getFullYear()}`;
+  loadUsageMonth();
+}
+
+function loadUsageMonth(force) {
+  const y = usageMonth.getFullYear(), m = usageMonth.getMonth() + 1;
+  const key = `${y}-${m}`;
+  $('usageMonthLabel').innerText = `${thaiMonths[m - 1]} ${y}`;
+  if (!force && usageCache[key]) { renderUsage(usageCache[key]); return; }
+  $('usageGrid').innerHTML = '<div class="col-span-7 text-center py-10 text-slate-400 text-xs">กำลังโหลดข้อมูลการใช้...</div>';
+  google.script.run.withSuccessHandler(res => {
+    if (!res || !res.success) {
+      $('usageGrid').innerHTML = `<div class="col-span-7 text-center py-10 text-red-400 text-xs">โหลดไม่สำเร็จ: ${esc(res && res.error)}</div>`;
+      return;
+    }
+    usageCache[key] = res.rows;
+    if (usageMonth.getFullYear() === y && usageMonth.getMonth() + 1 === m) renderUsage(res.rows);
+  }).withFailureHandler(err => {
+    $('usageGrid').innerHTML = `<div class="col-span-7 text-center py-10 text-red-400 text-xs">โหลดไม่สำเร็จ: ${esc(err.message)}</div>`;
+  }).getUsageMonth(y, m);
+}
+
+function renderUsage(rows) {
+  usageByDate = {};
+  let monthTotal = 0;
+  rows.forEach(r => {
+    const d = r[0], qty = Number(r[4]) || 0;
+    const o = usageByDate[d] || (usageByDate[d] = { total: 0, items: {} });
+    o.total += qty;
+    monthTotal += qty;
+    const k = r[1] + '|' + r[2];
+    const it = o.items[k] || (o.items[k] = { name: r[1], company: r[2], category: r[3], qty: 0 });
+    it.qty += qty;
+  });
+  $('usageMonthSummary').innerText = `รวมใช้ ${monthTotal} ชิ้น • ${Object.keys(usageByDate).length} วันที่มีการใช้`;
+
+  const y = usageMonth.getFullYear(), mo = usageMonth.getMonth();
+  const mm = String(mo + 1).padStart(2, '0');
+  const firstDay = new Date(y, mo, 1).getDay();
+  const lastDate = new Date(y, mo + 1, 0).getDate();
+  const now = new Date();
+  const todayKey = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+  let html = '<div class="h-16 md:h-20 bg-slate-50/50 rounded-xl"></div>'.repeat(firstDay);
+  for (let d = 1; d <= lastDate; d++) {
+    const key = `${String(d).padStart(2, '0')}/${mm}/${y}`;
+    const o = usageByDate[key];
+    const badge = o
+      ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-pastelPurpleLight text-pastelPurple shadow-sm">ใช้ ${o.total} ชิ้น</span><span class="text-[9px] text-slate-400 mt-0.5">${Object.keys(o.items).length} รายการ</span>`
+      : '';
+    const ring = key === usageSelDate ? 'border-pastelPurple bg-pastelPurpleLight/30' : (key === todayKey ? 'border-amber-300' : 'border-pastelBorder/60');
+    html += `<div onclick="selectUsageDate('${key}')" class="h-16 md:h-20 p-1.5 border ${ring} rounded-2xl bg-white hover:border-pastelPurple cursor-pointer flex flex-col justify-between transition-all shadow-sm">
+      <span class="text-xs font-bold text-slate-700">${d}</span>
+      <div class="flex flex-col items-center">${badge}</div>
+    </div>`;
+  }
+  $('usageGrid').innerHTML = html;
+  if (usageSelDate) showUsageDate(usageSelDate);
+}
+
+function showUsageDate(key) {
+  const o = usageByDate[key];
+  $('usageDateTitle').innerText = `รายการใช้วันที่ : ${key}`;
+  $('usageDateBadge').innerText = `${o ? o.total : 0} ชิ้น`;
+  $('usageDateItems').innerHTML = !o
+    ? '<div class="text-slate-400 text-center py-3">ไม่มีการใช้อุปกรณ์ในวันนี้</div>'
+    : Object.values(o.items).sort((a, b) => b.qty - a.qty).map(it => `
+      <div class="flex justify-between items-center p-3 bg-white rounded-2xl border border-pastelBorder shadow-sm">
+        <div class="min-w-0">
+          <div class="font-bold text-slate-800 truncate">${esc(it.name)}</div>
+          <div class="text-[11px] text-slate-400">🏢 ${esc(it.company || '-')} • ${esc(it.category || '-')}</div>
+        </div>
+        <span class="shrink-0 ml-2 px-2.5 py-1 bg-red-50 text-pastelRedText rounded-xl text-xs font-bold">ใช้ ${it.qty}</span>
+      </div>`).join('');
+}
+
+function selectUsageDate(key) {
+  usageSelDate = key;
+  renderUsage(usageCache[`${usageMonth.getFullYear()}-${usageMonth.getMonth() + 1}`] || []);
+  if (window.innerWidth < 1024) $('usageDateItems').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+</script>
+</body>
+</html>

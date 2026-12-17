@@ -1,0 +1,1732 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>ระบบบันทึกเคสหัตถการและปฏิทินคิว</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: { extend: {
+    fontFamily: { prompt: ['Prompt', 'sans-serif'] },
+    colors: { pastelBg: '#F8F5FF', pastelPurple: '#9381FF', pastelPurpleLight: '#EDE8FF', pastelBorder: '#F0ECFC' },
+    boxShadow: { 'soft-3d': '0 10px 25px -5px rgba(147, 129, 255, 0.12), 0 8px 10px -6px rgba(147, 129, 255, 0.08)' }
+  } }
+}
+</script>
+<style>
+body { font-family: 'Prompt', sans-serif; background-color: #F8F5FF; }
+/* ช่องกรอกเล็กกว่า 16px ทำให้ iPhone ซูมหน้าจอทุกครั้งที่แตะ */
+@media (max-width: 640px) { input, select, textarea { font-size: 16px !important; } }
+/* ปุ่มไอคอนกลม (จองคิว / ส่ง LINE) */
+.icon-btn { width: 46px; height: 46px; border-radius: 9999px; border: none; padding: 0; cursor: pointer; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center; color: #fff;
+  transition: transform .15s, box-shadow .15s, filter .15s; -webkit-tap-highlight-color: transparent; }
+.icon-btn.hidden { display: none; }
+.icon-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn:hover { transform: translateY(-2px) scale(1.06); filter: brightness(1.08); }
+.icon-btn:active { transform: scale(.9); }
+.icon-btn:disabled { filter: grayscale(.4); opacity: .6; cursor: default; transform: none; }
+.icon-btn.book { background: linear-gradient(135deg, #8b5cf6 0%, #3b82f6 55%, #06b6d4 100%);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, .45), inset 0 1px 0 rgba(255, 255, 255, .35); }
+.icon-btn.line { background: linear-gradient(135deg, #34d399 0%, #06c755 55%, #059669 100%);
+  box-shadow: 0 4px 12px rgba(6, 199, 85, .45), inset 0 1px 0 rgba(255, 255, 255, .35); }
+.icon-btn.sending svg { animation: iconSpin 1s linear infinite; }
+@keyframes iconSpin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body class="text-slate-700 min-h-screen p-3 md:p-6 relative">
+
+<!-- เมนู Slide Drawer ด้านซ้าย -->
+<div id="drawerOverlay" onclick="closeDrawer()" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40 hidden transition-opacity"></div>
+<aside id="drawerMenu" class="fixed top-0 left-0 bottom-0 w-72 bg-white z-50 shadow-2xl p-5 flex flex-col justify-between transform -translate-x-full transition-transform duration-300 ease-in-out border-r border-pastelBorder">
+  <div class="space-y-6">
+    <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+      <div class="flex items-center gap-2">
+        <span class="text-2xl">🏥</span>
+        <span class="font-bold text-slate-800 text-sm">ระบบงาน Intervention</span>
+      </div>
+      <button onclick="closeDrawer()" class="text-slate-400 hover:text-slate-600 text-2xl font-bold">&times;</button>
+    </div>
+    <nav class="space-y-2">
+      <button type="button" onclick="closeDrawer()" class="w-full text-left px-4 py-3 rounded-2xl bg-pastelPurple text-white font-semibold text-xs flex items-center gap-3 shadow-md shadow-pastelPurple/20">
+        <span class="text-base">📅</span> ระบบคนไข้และปฏิทิน
+      </button>
+      <button onclick="goToStock()" class="w-full text-left px-4 py-3 rounded-2xl hover:bg-slate-50 text-slate-600 font-semibold text-xs flex items-center gap-3 transition-colors">
+        <span class="text-base">📦</span> ระบบคลังอุปกรณ์ (Stock)
+      </button>
+    </nav>
+  </div>
+  <div class="text-[11px] text-slate-400 text-center">รพ.ระยอง Intervention Unit</div>
+</aside>
+
+<div class="max-w-6xl mx-auto space-y-4">
+  <!-- Header -->
+  <header class="flex flex-col md:flex-row justify-between items-center bg-white/80 backdrop-blur-md p-4 rounded-3xl shadow-soft-3d border border-pastelBorder gap-4">
+    <div class="flex items-center gap-3 w-full md:w-auto">
+      <button onclick="openDrawer()" class="w-11 h-11 rounded-full bg-pastelPurpleLight/60 hover:bg-pastelPurpleLight flex items-center justify-center text-lg text-pastelPurple font-bold transition-all active:scale-95">☰</button>
+      <div>
+        <h1 class="text-base md:text-xl font-bold text-slate-800 tracking-tight leading-tight">Patient Intervention</h1>
+        <p class="text-[11px] md:text-xs text-slate-400">ระบบคิวเคสหัตถการและบันทึกรับบริการ</p>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center justify-end gap-2 w-full md:w-auto">
+      <button onclick="openEmergencyModal()" class="px-5 py-2.5 bg-rose-500 hover:bg-rose-600 text-white rounded-full text-xs md:text-sm font-semibold shadow-md shadow-rose-500/30 transition-all flex items-center gap-1.5 active:scale-95">⚡ Emergency (MT)</button>
+      <!-- ปุ่ม "+ จองคิวใหม่" เอาออกแล้ว: จองผ่านปุ่มในกล่องคิวของวันที่แตะในปฏิทิน -->
+      <button onclick="openPatientFilterDrawer()" class="px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-full text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5 active:scale-95">
+        🔍 ตัวกรอง <span id="activePatientFilterDot" class="w-2 h-2 rounded-full bg-pastelPurple hidden"></span>
+      </button>
+      <button onclick="exportCompletedAdmissionsExcel()" class="px-5 py-2.5 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-700 rounded-full text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5 active:scale-95">📥 Export Excel</button>
+      <button onclick="syncFiscalFiles()" class="px-5 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-full text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5 active:scale-95">🔄 อัปเดตไฟล์ปีงบ</button>
+    </div>
+  </header>
+
+  <!-- แท็บสลับ ปฏิทิน / ตาราง -->
+  <div class="flex justify-center items-center gap-2 mt-4 mb-8">
+    <button id="tabCal" onclick="switchView('calendar')" class="px-5 py-2.5 rounded-full text-xs font-bold bg-pastelPurple text-white shadow-sm transition-all">📅 ปฏิทินคิวเข้ารับบริการ</button>
+    <button id="tabTable" onclick="switchView('table')" class="px-5 py-2.5 rounded-full text-xs font-bold bg-white text-slate-600 hover:bg-slate-50 border border-pastelBorder transition-all">📋 ตารางเคสทั้งหมด</button>
+  </div>
+
+  <!-- ส่วนที่ 1: ปฏิทิน -->
+  <section id="viewCalendar" class="mt-8 bg-white rounded-3xl shadow-soft-3d border border-pastelBorder p-4 md:p-6">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="lg:col-span-2 lg:order-1 space-y-4">
+        <div class="flex justify-between items-center">
+          <h2 id="calendarMonthLabel" class="text-sm md:text-base font-bold text-slate-800">เดือน ปี</h2>
+          <div class="flex gap-1.5">
+            <button onclick="changeMonth(-1)" class="w-8 h-8 rounded-xl bg-pastelPurpleLight/40 text-pastelPurple text-xs font-bold hover:bg-pastelPurpleLight">&lt;</button>
+            <button onclick="calToday()" class="px-3 h-8 rounded-xl bg-pastelPurpleLight/40 text-pastelPurple text-[11px] font-bold hover:bg-pastelPurpleLight">วันนี้</button>
+            <button onclick="changeMonth(1)" class="w-8 h-8 rounded-xl bg-pastelPurpleLight/40 text-pastelPurple text-xs font-bold hover:bg-pastelPurpleLight">&gt;</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-400 py-1 border-b border-pastelBorder">
+          <div>อา.</div><div>จ.</div><div>อ.</div><div>พ.</div><div>พฤ.</div><div>ศ.</div><div>ส.</div>
+        </div>
+        <div id="calendarGrid" class="grid grid-cols-7 gap-1 md:gap-1.5"></div>
+      </div>
+      <div class="lg:col-span-1 lg:order-2 flex flex-col space-y-4">
+        <div id="selectedDateBox" class="p-4 rounded-2xl bg-pastelPurpleLight/20 border border-pastelBorder space-y-2">
+          <div class="flex justify-between items-center gap-3">
+            <div class="min-w-0 space-y-1">
+              <div id="selectedDateTitle" class="text-xs font-bold text-slate-700">คิวเคสวันที่เลือก</div>
+              <span id="selectedCountBadge" class="inline-block text-[10px] bg-pastelPurpleLight text-pastelPurple px-2.5 py-0.5 rounded-full font-bold">0 เคส</span>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <button id="btnBookPicked" type="button" onclick="openBookModal(0, dateToISO(selectedCalDate))" class="icon-btn book hidden" title="จองคิว" aria-label="จองคิว">
+                <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 10h18M12 13v5M9.5 15.5h5"/></svg>
+              </button>
+              <button id="btnLineQueue" type="button" onclick="sendQueueToLine()" class="icon-btn line" title="ส่งคิววันนี้ทั้งหมดเข้า LINE" aria-label="ส่งคิวเข้า LINE">
+                <svg viewBox="0 0 24 24"><path d="M21.5 2.5L10.5 13.5"/><path d="M21.5 2.5l-7 19-4-8-8-4z"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div id="selectedDateCases" class="space-y-1.5 text-xs overflow-y-auto max-h-[450px] pr-1">
+          <div class="text-slate-400 text-center py-3">แตะเลือกวันที่บนปฏิทินเพื่อดูคิว</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ส่วนที่ 2: ตารางเคสทั้งหมด -->
+  <section id="viewTable" class="hidden mt-8 bg-white rounded-3xl shadow-soft-3d border border-pastelBorder p-4 md:p-5 space-y-3">
+    <div class="relative">
+      <input type="text" id="tableSearchInput" oninput="debouncedFilter()" placeholder="🔍 ค้นหาเร็ว (HN, ชื่อคนไข้, Dx, หัตถการ)..." class="w-full px-4 py-2 bg-pastelPurpleLight/20 border border-pastelBorder rounded-2xl text-xs outline-none focus:border-pastelPurple">
+    </div>
+    <div class="flex justify-between items-center px-1 text-xs text-slate-500">
+      <span>แสดงผล <b id="tableFilteredCount" class="text-pastelPurple">0</b> เคส (แตะที่แถวเพื่อดูรายละเอียดเต็ม)</span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead class="bg-pastelPurpleLight/30 text-slate-500 border-b border-pastelBorder">
+          <tr>
+            <th class="py-2.5 px-3">วันทำจริง</th>
+            <th class="py-2.5 px-3">HN</th>
+            <th class="py-2.5 px-3">ชื่อ - สกุล</th>
+            <th class="py-2.5 px-3">Dx. / หัตถการ</th>
+            <th class="py-2.5 px-3">รูปแบบเคส</th>
+            <th class="py-2.5 px-3">สถานะ</th>
+            <th class="py-2.5 px-3 text-center">การจัดการ</th>
+          </tr>
+        </thead>
+        <tbody id="caseTableBody" class="divide-y divide-pastelBorder">
+          <tr><td colspan="7" class="text-center py-8 text-slate-400">กำลังโหลดรายการเคส...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- Drawer ตัวกรองเคสคนไข้ -->
+<div id="patientFilterOverlay" onclick="closePatientFilterDrawer()" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40 hidden transition-opacity"></div>
+<aside id="patientFilterDrawer" class="fixed top-0 right-0 h-full w-80 sm:w-96 bg-white shadow-2xl z-50 transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col font-sans">
+  <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+    <div class="flex items-center gap-2">
+      <button onclick="closePatientFilterDrawer()" class="text-slate-500 hover:text-slate-800 text-lg font-bold">✕</button>
+      <h3 class="text-sm font-bold text-slate-800">Filter (ตัวกรองเคสคนไข้)</h3>
+    </div>
+    <span class="text-[11px] text-pastelPurple font-semibold">คัดกรองละเอียด</span>
+  </div>
+
+  <div class="flex-1 overflow-y-auto px-5 py-3 divide-y divide-slate-100 text-xs">
+    <div class="py-3">
+      <label class="font-semibold text-slate-700 block mb-1">วันที่ทำหัตถการ / วันจอง (เริ่ม - สิ้นสุด)</label>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <span class="text-[10px] text-slate-400">ตั้งแต่</span>
+          <input type="date" id="fltStartDate" onchange="applyAllPatientFilters()" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-pastelPurple">
+        </div>
+        <div>
+          <span class="text-[10px] text-slate-400">ถึง</span>
+          <input type="date" id="fltEndDate" onchange="applyAllPatientFilters()" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-pastelPurple">
+        </div>
+      </div>
+    </div>
+
+    <div class="py-3">
+      <label class="font-semibold text-slate-700 block mb-1">การวินิจฉัย (DX)</label>
+      <input type="text" id="fltDx" list="dlDx" oninput="debouncedFilter()" placeholder="พิมพ์คำค้นหา หรือเลือก DX..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-pastelPurple">
+      <datalist id="dlDx"></datalist>
+    </div>
+
+    <div class="py-3">
+      <label class="font-semibold text-slate-700 block mb-1">หัตถการ (Operation) - เลือกได้มากกว่า 1</label>
+      <div class="flex gap-1.5">
+        <input type="text" id="fltOpHelper" list="dlOperations" oninput="checkAddOpFilter(this)" placeholder="พิมพ์ค้นหาและคลิกเลือก Operation..." class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-pastelPurple">
+        <button type="button" onclick="manualAddOpFilter()" class="px-3 py-2 bg-pastelPurpleLight text-pastelPurple font-bold rounded-xl hover:bg-pastelPurple hover:text-white transition-all">+ เพิ่ม</button>
+      </div>
+      <datalist id="dlOperations"></datalist>
+      <div id="fltOpTags" class="flex flex-wrap gap-1 mt-1.5 min-h-[26px] p-1.5 bg-slate-50 border border-dashed border-pastelBorder rounded-xl">
+        <span class="text-[10px] text-slate-400 self-center px-1">ยังไม่ได้เลือกรายการ</span>
+      </div>
+      <input type="hidden" id="fltOperation">
+    </div>
+
+    <div class="py-3">
+      <label class="font-semibold text-slate-700 block mb-1">สิทธิการรักษา</label>
+      <input type="text" id="fltPtRight" list="dlPtRight" oninput="debouncedFilter()" placeholder="พิมพ์หรือเลือกสิทธิ (เว้นว่าง = ทั้งหมด)..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-pastelPurple">
+      <datalist id="dlPtRight"></datalist>
+    </div>
+
+    <div class="py-3 grid grid-cols-2 gap-2">
+      <div>
+        <label class="font-semibold text-slate-700 block mb-1">สถานะเคส</label>
+        <select id="fltStatus" onchange="applyAllPatientFilters()" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-pastelPurple">
+          <option value="">ทั้งหมด</option>
+          <option value="waiting">รอรับบริการ</option>
+          <option value="done">ทำแล้ว</option>
+        </select>
+      </div>
+      <div>
+        <label class="font-semibold text-slate-700 block mb-1">รูปแบบเคส</label>
+        <input type="text" id="fltCaseType" list="dlCaseType" oninput="debouncedFilter()" placeholder="ทั้งหมด..." class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-pastelPurple">
+        <datalist id="dlCaseType"><option value="Elective"></option><option value="Urgent"></option><option value="Emergency"></option></datalist>
+      </div>
+    </div>
+
+    <div class="py-3 grid grid-cols-2 gap-2">
+      <div>
+        <label class="font-semibold text-slate-700 block mb-1">Wound Class</label>
+        <input type="text" id="fltWoundClass" list="dlWoundClass" oninput="debouncedFilter()" placeholder="ทั้งหมด..." class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-pastelPurple">
+        <datalist id="dlWoundClass"></datalist>
+      </div>
+      <div>
+        <label class="font-semibold text-slate-700 block mb-1">ASA Class</label>
+        <input type="text" id="fltAsaClass" list="dlAsaClass" oninput="debouncedFilter()" placeholder="พิมพ์/เลือก ASA..." class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-pastelPurple">
+        <datalist id="dlAsaClass"></datalist>
+      </div>
+    </div>
+
+    <div class="py-3 grid grid-cols-2 gap-2">
+      <div>
+        <label class="font-semibold text-slate-700 block mb-1">mTici</label>
+        <input type="text" id="fltMtici" list="dlMtici" oninput="debouncedFilter()" placeholder="ทั้งหมด..." class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-pastelPurple">
+        <datalist id="dlMtici"></datalist>
+      </div>
+      <div>
+        <label class="font-semibold text-slate-700 block mb-1">Time MT</label>
+        <select id="fltTimeMt" onchange="applyAllPatientFilters()" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-pastelPurple">
+          <option value="">ทั้งหมด</option>
+          <option value="le45">≤ 45 นาที (น้อยกว่า/เท่ากับ)</option>
+          <option value="gt45">&gt; 45 นาที (มากกว่า)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="py-3">
+      <label class="font-semibold text-slate-700 block mb-1">SFT ส่งจากไหน</label>
+      <input type="text" id="fltSftOrigin" list="dlSftOrigin" oninput="debouncedFilter()" placeholder="พิมพ์ค้นหา หรือเลือก SFT ที่เคยบันทึก..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-pastelPurple">
+      <datalist id="dlSftOrigin"></datalist>
+    </div>
+
+    <div class="py-3">
+      <label class="font-semibold text-slate-700 block mb-1">Complication - เลือกได้มากกว่า 1</label>
+      <div class="flex gap-1.5">
+        <input type="text" id="fltCompHelper" list="dlComplication" oninput="checkAddCompFilter(this)" placeholder="พิมพ์ค้นหาและคลิกเลือก Complication..." class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-pastelPurple">
+        <button type="button" onclick="manualAddCompFilter()" class="px-3 py-2 bg-pastelPurpleLight text-pastelPurple font-bold rounded-xl hover:bg-pastelPurple hover:text-white transition-all">+ เพิ่ม</button>
+      </div>
+      <datalist id="dlComplication"></datalist>
+      <div id="fltCompTags" class="flex flex-wrap gap-1 mt-1.5 min-h-[26px] p-1.5 bg-slate-50 border border-dashed border-pastelBorder rounded-xl">
+        <span class="text-[10px] text-slate-400 self-center px-1">ยังไม่ได้เลือกรายการ</span>
+      </div>
+      <input type="hidden" id="fltComplication">
+    </div>
+  </div>
+
+  <div class="p-4 border-t border-slate-100 flex items-center justify-between bg-white">
+    <button type="button" onclick="resetPatientFilters()" class="text-xs text-slate-500 hover:text-slate-800 font-semibold underline px-2 py-1">ล้างตัวกรอง</button>
+    <button type="button" onclick="closePatientFilterDrawer()" class="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-semibold shadow-sm transition-all">สำเร็จ</button>
+  </div>
+</aside>
+
+<!-- Modal ดูรายละเอียดเคสเต็ม -->
+<div id="caseDetailModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-3 hidden">
+  <div class="bg-white rounded-3xl w-full max-w-2xl max-h-[92vh] overflow-y-auto p-5 space-y-4 text-xs border border-pastelBorder shadow-2xl">
+    <div class="flex justify-between items-center border-b border-pastelBorder pb-3">
+      <div>
+        <span class="text-[10px] font-bold text-pastelPurple uppercase">รายละเอียดเคสผู้รับบริการ</span>
+        <h3 id="detModalTitle" class="text-base font-bold text-slate-800">ชื่อคนไข้</h3>
+      </div>
+      <button onclick="closeCaseDetailModal()" class="text-slate-400 text-2xl font-bold">&times;</button>
+    </div>
+    <div id="detModalContent" class="space-y-3"></div>
+    <div class="pt-3 border-t border-pastelBorder flex justify-end gap-2" id="detModalFooter"></div>
+  </div>
+</div>
+
+<!-- Modal ฟอร์มจองคิวใหม่ -->
+<div id="bookModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-3 hidden">
+  <div class="bg-white rounded-3xl w-full max-w-lg p-5 space-y-3 text-xs max-h-[92vh] overflow-y-auto border border-pastelBorder shadow-2xl">
+    <div class="flex justify-between items-center border-b border-pastelBorder pb-2">
+      <h3 id="bookModalTitle" class="font-bold text-slate-800 text-sm">แบบฟอร์มจองคิวหัตถการ</h3>
+      <button onclick="closeBookModal()" class="text-slate-400 text-2xl font-bold">&times;</button>
+    </div>
+    <form id="bookingForm" onsubmit="handleBooking(event)" class="space-y-3">
+      <div>
+        <label class="font-semibold text-slate-600 block mb-1">วันที่จองทำหัตถการ</label>
+        <input type="date" id="bookDate" class="w-full p-2 border border-pastelBorder rounded-xl bg-pastelPurpleLight/20 text-xs">
+      </div>
+      <div>
+        <div class="flex justify-between items-center mb-1">
+          <label class="font-semibold text-slate-700">HN คนไข้ (ไม่ใส่ก็ได้)</label>
+          <span id="hnBadge" class="text-[10px] text-slate-400">พิมพ์เลข HN เพื่อดึงข้อมูลเดิม</span>
+        </div>
+        <div class="relative">
+          <input type="text" id="hn" placeholder="เช่น 66xxxxx" onchange="lookupHN()" class="w-full p-2 border border-pastelBorder rounded-xl bg-pastelPurpleLight/20 font-bold text-xs">
+          <button type="button" onclick="lookupHN()" class="absolute right-1.5 top-1.5 px-2.5 py-1 bg-pastelPurple text-white rounded-lg text-[10px]">ดึงข้อมูล</button>
+          <button type="button" onclick="document.getElementById('hnBarcodeFile').click()" class="px-3 py-2 bg-pastelPurple text-white rounded-xl text-xs font-semibold shrink-0">📷 สแกน</button>
+          <input type="file" id="hnBarcodeFile" accept="image/*" capture="environment" class="hidden" onchange="onHnBarcodeFile(this)">
+        </div>
+      </div>
+      <div>
+        <label class="font-semibold text-slate-600 block mb-1">ชื่อ สกุล*</label>
+        <input type="text" id="name" required class="w-full p-2 border border-pastelBorder rounded-xl bg-pastelPurpleLight/20 text-xs">
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">เพศ</label>
+          <select id="gender" class="w-full p-2 border border-pastelBorder rounded-xl bg-pastelPurpleLight/20 text-xs"></select>
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">อายุ (ปี)</label>
+          <input type="number" id="age" min="0" class="w-full p-2 border border-pastelBorder rounded-xl bg-pastelPurpleLight/20 text-xs">
+        </div>
+      </div>
+      <!-- สิทธิ: ไม่ต้องกรอกตอนจอง ไปกรอกตอนรับบริการ (ซ่อนไว้ ถ้าดึงจาก HN เดิมจะเก็บค่าให้เอง) -->
+      <div class="hidden">
+        <select id="ptRight"></select>
+      </div>
+      <div>
+        <label class="font-semibold text-slate-600 block mb-1">Dx.</label>
+        <input type="text" id="dx" placeholder="การวินิจฉัยโรค" class="w-full p-2 border border-pastelBorder rounded-xl bg-pastelPurpleLight/20 text-xs">
+      </div>
+      <div>
+        <label class="font-semibold text-slate-700 block mb-1">หัตถการที่จะทำ (Operation)* <span class="font-normal text-slate-400">พิมพ์ได้อิสระ</span></label>
+        <input type="text" id="bookOperation" placeholder="พิมพ์หัตถการตามใบนัด เช่น Angio + Coil" class="w-full p-2 border border-pastelBorder rounded-xl bg-pastelPurpleLight/20 text-xs">
+        <p class="text-[10px] text-slate-400 mt-1">ตอนบันทึกรับบริการ จะเลือกหัตถการที่ทำจริงจากรายการอีกครั้ง</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">การดมยา</label>
+          <select id="anesthesia" class="w-full p-2 border border-pastelBorder rounded-xl bg-pastelPurpleLight/20 text-xs"></select>
+        </div>
+        <div>
+          <label class="font-semibold text-slate-600 block mb-1">รูปแบบเคส</label>
+          <select id="caseType" class="w-full p-2 border border-pastelBorder rounded-xl bg-pastelPurpleLight/20 text-xs"></select>
+        </div>
+      </div>
+      <div>
+        <label class="font-semibold text-slate-600 block mb-1">หมายเหตุ</label>
+        <input type="text" id="note" class="w-full p-2 border border-pastelBorder rounded-xl bg-pastelPurpleLight/20 text-xs">
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-pastelBorder">
+        <button type="button" onclick="closeBookModal()" class="px-4 py-2 border rounded-xl text-slate-500">ยกเลิก</button>
+        <button type="submit" id="btnBookSubmit" class="px-5 py-2 bg-pastelPurple text-white font-bold rounded-xl shadow-md">บันทึกการจอง</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal ฟอร์มรับบริการ & แก้ไขข้อมูล -->
+<div id="admitModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-3 hidden">
+  <div class="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 space-y-4 text-xs border border-pastelBorder shadow-2xl">
+    <div class="flex justify-between items-center border-b border-pastelBorder pb-2">
+      <h3 id="admitModalTitle" class="text-sm font-bold text-slate-800">บันทึกรับบริการ</h3>
+      <button onclick="closeAdmitModal()" class="text-slate-400 text-2xl font-bold">&times;</button>
+    </div>
+    <div id="admitPtInfo" class="text-[11px] font-bold text-indigo-600 mb-2"></div>
+    <!-- ข้อมูลที่กรอกไว้ตอนจอง (ดูอย่างเดียว) -->
+    <div id="admitBookingInfo" class="hidden mb-2">
+      <div class="text-[10px] font-semibold text-slate-500 mb-1">ข้อมูลคนไข้ (แก้ไขได้)</div>
+      <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block text-[10px] text-slate-600 mb-0.5">HN</label><input type="text" id="admHn" class="w-full p-1.5 border border-slate-200 rounded-lg bg-white text-xs font-bold"></div>
+          <div><label class="block text-[10px] text-slate-600 mb-0.5">ชื่อ - สกุล*</label><input type="text" id="admName" class="w-full p-1.5 border border-slate-200 rounded-lg bg-white text-xs"></div>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div><label class="block text-[10px] text-slate-600 mb-0.5">เพศ</label><select id="admGender" class="w-full p-1.5 border border-slate-200 rounded-lg bg-white text-xs"></select></div>
+          <div><label class="block text-[10px] text-slate-600 mb-0.5">อายุ (ปี)</label><input type="number" id="admAge" min="0" class="w-full p-1.5 border border-slate-200 rounded-lg bg-white text-xs"></div>
+          <div><label class="block text-[10px] text-slate-600 mb-0.5">สิทธิการรักษา</label><select id="admPtRight" class="w-full p-1.5 border border-slate-200 rounded-lg bg-white text-xs"></select></div>
+        </div>
+        <div><label class="block text-[10px] text-slate-600 mb-0.5">Dx.</label><input type="text" id="admDx" class="w-full p-1.5 border border-slate-200 rounded-lg bg-white text-xs"></div>
+        <div id="admitBookingMeta" class="text-[10px] text-slate-500"></div>
+      </div>
+    </div>
+    <form id="admitForm" class="space-y-3">
+
+      <!-- ข้อมูลผู้ป่วยสำหรับเคส Emergency (MT) ที่ไม่ต้องจองคิว -->
+      <div id="emrPatientBox" class="hidden p-3.5 bg-rose-50/70 rounded-xl space-y-2.5 border border-rose-200">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-rose-700 flex items-center gap-1.5 text-xs">🚨 ข้อมูลผู้ป่วยฉุกเฉิน (Emergency MT - ไม่ต้องจองคิว)</span>
+          <span class="px-2 py-0.5 bg-rose-600 text-white rounded-full text-[10px] font-bold">Emergency</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-semibold text-slate-700 mb-0.5">HN คนไข้*</label>
+            <div class="relative">
+              <input type="text" id="emrHn" placeholder="ระบุ HN (ดึงประวัติอัตโนมัติ)" onchange="lookupEmrHN()" class="w-full p-1.5 border border-rose-200 rounded-lg bg-white font-bold text-xs">
+              <button type="button" onclick="lookupEmrHN()" class="absolute right-1 top-1 px-2 py-0.5 bg-rose-500 text-white rounded text-[10px]">ดึงข้อมูล</button>
+            </div>
+            <span id="emrHnBadge" class="text-[10px] text-slate-400"></span>
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-slate-700 mb-0.5">ชื่อ - สกุล*</label>
+            <input type="text" id="emrName" placeholder="ชื่อ-นามสกุล ผู้ป่วย" class="w-full p-1.5 border border-rose-200 rounded-lg bg-white text-xs">
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-600 mb-0.5">เพศ</label>
+            <select id="emrGender" class="w-full p-1.5 border border-rose-200 rounded-lg bg-white text-xs"></select>
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-600 mb-0.5">อายุ (ปี)</label>
+            <input type="number" id="emrAge" class="w-full p-1.5 border border-rose-200 rounded-lg bg-white text-xs">
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-600 mb-0.5">สิทธิการรักษา</label>
+            <select id="emrPtRight" class="w-full p-1.5 border border-rose-200 rounded-lg bg-white text-xs"></select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-600 mb-0.5">การวินิจฉัย (Dx.)</label>
+            <input type="text" id="emrDx" value="Acute Ischemic Stroke" placeholder="เช่น Acute Ischemic Stroke, LVO" class="w-full p-1.5 border border-rose-200 rounded-lg bg-white text-xs">
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-600 mb-0.5">รูปแบบเคส</label>
+            <input type="text" id="emrCaseType" value="Emergency" readonly class="w-full p-1.5 border border-rose-200 rounded-lg bg-rose-100/60 text-rose-800 font-bold text-xs">
+          </div>
+        </div>
+      </div>
+
+      <div id="mtBox" class="hidden p-3 bg-amber-50 rounded-xl space-y-2 border border-amber-200 transition-all duration-300">
+        <span class="font-bold text-amber-800 flex items-center gap-1.5"><span>⭐</span> ข้อมูลเฉพาะเคส Mechanical Thrombectomy</span>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-600 mb-0.5">เวลาถึง รพ.</label>
+            <input type="time" id="timeArrive" class="w-full p-1.5 border rounded-lg bg-white">
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-600 mb-0.5">SFT ส่งจากไหน</label>
+            <input type="text" id="sftOrigin" placeholder="รพ.ชุมชน หรือ Ward" class="w-full p-1.5 border rounded-lg bg-white">
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-600 mb-0.5">mTiCi</label>
+            <select id="mtici" class="w-full p-1.5 border rounded-lg bg-white"></select>
+          </div>
+        </div>
+      </div>
+
+      <div id="stretcherBox" class="p-3 bg-blue-50 rounded-xl space-y-2 border border-blue-200 transition-all duration-300">
+        <span class="font-bold text-blue-800 flex items-center gap-1.5"><span>⏱️</span> ข้อมูลเวลาเวรเปล (เคสทั่วไปที่ไม่ใช่ MT)</span>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[10px] text-slate-600 mb-0.5">เวลาตามเปล</label>
+            <input type="time" id="timeCallStretcher" class="w-full p-1.5 border rounded-lg bg-white">
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-600 mb-0.5">เวลาเปลรับคนไข้</label>
+            <input type="time" id="timeStretcherPickup" class="w-full p-1.5 border rounded-lg bg-white">
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-600 mb-0.5">เวลาคนไข้ถึงห้อง</label>
+            <input type="time" id="timePatientArrive" class="w-full p-1.5 border rounded-lg bg-white">
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="p-3 bg-emerald-50/60 rounded-xl border border-emerald-200 space-y-1.5">
+          <label class="block text-[11px] text-emerald-800 font-bold">📋 หัตถการที่ทำจริง (สรุป)* เลือกได้หลายข้อ</label>
+          <div id="admitBookedBox" class="space-y-1.5">
+            <div class="flex items-center gap-2">
+              <span class="shrink-0 w-16 text-[10px] text-slate-500">ตอนจอง</span>
+              <input type="text" id="admitBookedOp" readonly tabindex="-1" placeholder="-" class="flex-1 min-w-0 px-0 py-0.5 border-0 bg-transparent text-slate-600 text-xs cursor-default focus:outline-none">
+            </div>
+          </div>
+          <select id="admitOpHelper" onchange="addMultiSelectTag('admitOpHelper', 'admitOpTags', 'operation')" class="w-full p-1.5 border border-emerald-200 rounded-lg bg-white"></select>
+          <div id="admitOpTags" class="flex flex-wrap gap-1 min-h-[26px] p-1 bg-white border border-dashed border-emerald-200 rounded-lg"></div>
+          <input type="hidden" id="operation">
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="block text-[10px] text-slate-600 mb-0.5">Time In (เข้าห้อง)</label>
+          <input type="time" id="timeIn" name="timeIn" class="w-full p-1.5 border rounded-lg">
+        </div>
+        <div>
+          <label class="block text-[10px] text-slate-600 mb-0.5">Incision/Puncture Time</label>
+          <input type="time" id="punctureTime" name="punctureTime" class="w-full p-1.5 border rounded-lg">
+        </div>
+        <div>
+          <label class="block text-[10px] text-slate-600 mb-0.5">Close Time</label>
+          <input type="time" id="closeTime" name="closeTime" class="w-full p-1.5 border rounded-lg">
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div>
+          <label class="block text-[10px] text-slate-600 mb-0.5 font-semibold">Scrub Nurse (พยาบาลวิชาชีพ) - เลือกได้หลายคน</label>
+          <select id="admitScrubHelper" onchange="addMultiSelectTag('admitScrubHelper', 'admitScrubTags', 'scrub')" class="w-full p-1.5 border rounded-lg bg-white"></select>
+          <div id="admitScrubTags" class="flex flex-wrap gap-1 mt-1 min-h-[26px] p-1 bg-slate-50 border border-dashed border-pastelBorder rounded-lg"></div>
+          <input type="hidden" id="scrub">
+        </div>
+        <div>
+          <label class="block text-[10px] text-slate-600 mb-0.5 font-semibold">Circulation (พยาบาลวิชาชีพ) - เลือกได้หลายคน</label>
+          <select id="admitCircHelper" onchange="addMultiSelectTag('admitCircHelper', 'admitCircTags', 'circulation')" class="w-full p-1.5 border rounded-lg bg-white"></select>
+          <div id="admitCircTags" class="flex flex-wrap gap-1 mt-1 min-h-[26px] p-1 bg-slate-50 border border-dashed border-pastelBorder rounded-lg"></div>
+          <input type="hidden" id="circulation">
+        </div>
+        <div>
+          <label class="block text-[10px] text-slate-600 mb-0.5 font-semibold">นักรังสี (เทคนิค) เลือกได้หลายคน</label>
+          <select id="admitRadHelper" onchange="addMultiSelectTag('admitRadHelper', 'admitRadTags', 'radiologist')" class="w-full p-1.5 border rounded-lg bg-white"></select>
+          <div id="admitRadTags" class="flex flex-wrap gap-1 mt-1 min-h-[26px] p-1 bg-slate-50 border border-dashed border-pastelBorder rounded-lg"></div>
+          <input type="hidden" id="radiologist">
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="block text-[10px] text-slate-600 mb-0.5">การดมยา</label>
+          <select id="admitAnesthesia" class="w-full p-1.5 border rounded-lg bg-white"></select>
+        </div>
+        <div>
+          <label class="block text-[10px] text-slate-600 mb-0.5">ASA Class (กรอกเอง)</label>
+          <input type="text" id="asaClass" placeholder="เช่น 1, 2, 3, E" class="w-full p-1.5 border rounded-lg bg-white">
+        </div>
+        <div>
+          <label class="block text-[10px] text-slate-600 mb-0.5">วิสัญญีแพทย์</label>
+          <select id="anesthetist" class="w-full p-1.5 border rounded-lg bg-white"><option value="">-- เลือกวิสัญญี --</option></select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div>
+          <label class="block text-[10px] text-slate-600 mb-0.5">Wound Class</label>
+          <select id="woundClass" class="w-full p-1.5 border rounded-lg bg-white"></select>
+        </div>
+        <div>
+          <label class="block text-[10px] text-slate-600 mb-0.5">รังสี (mGy)</label>
+          <input type="number" step="0.1" id="radiationDose" class="w-full p-1.5 border rounded-lg">
+        </div>
+        <div>
+          <label class="block text-[10px] text-slate-600 mb-0.5">Contrast (ml)</label>
+          <input type="number" step="0.1" id="contrastDose" class="w-full p-1.5 border rounded-lg">
+        </div>
+        <div>
+          <label class="block text-[10px] text-slate-600 mb-0.5">แพ้สารทึบรังสี</label>
+          <select id="contrastAllergy" class="w-full p-1.5 border rounded-lg bg-white"></select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[10px] text-slate-600 mb-0.5">Bleed/Hematoma Site</label>
+          <select id="bleedHematoma" class="w-full p-1.5 border rounded-lg bg-white"></select>
+        </div>
+        <div>
+          <label class="block text-[10px] text-slate-600 mb-0.5">ความสำเร็จ</label>
+          <select id="successResult" class="w-full p-1.5 border rounded-lg bg-white"></select>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-[10px] text-slate-600 mb-0.5 font-semibold">Complication (เลือกได้หลายข้อ)</label>
+        <select id="admitCompHelper" onchange="addMultiSelectTag('admitCompHelper', 'admitCompTags', 'complication')" class="w-full p-1.5 border rounded-lg bg-white"></select>
+        <div id="admitCompTags" class="flex flex-wrap gap-1 mt-1.5 min-h-[26px] p-1 bg-slate-50 border border-dashed border-pastelBorder rounded-lg"></div>
+        <input type="hidden" id="complication" value="ไม่มี">
+      </div>
+
+      <div>
+        <label class="block text-[10px] text-slate-600 mb-0.5 font-semibold">Post complication (เลือกได้หลายข้อ)</label>
+        <select id="admitPostCompHelper" onchange="addMultiSelectTag('admitPostCompHelper', 'admitPostCompTags', 'postComplication')" class="w-full p-1.5 border rounded-lg bg-white"></select>
+        <div id="admitPostCompTags" class="flex flex-wrap gap-1 mt-1.5 min-h-[26px] p-1 bg-slate-50 border border-dashed border-pastelBorder rounded-lg"></div>
+        <input type="hidden" id="postComplication" value="ไม่มี">
+      </div>
+
+      <div>
+        <label class="block text-[10px] text-slate-600 mb-0.5">หมายเหตุ</label>
+        <input type="text" id="admitFinalNote" class="w-full p-1.5 border rounded-lg bg-white">
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t border-pastelBorder">
+        <button type="button" onclick="closeAdmitModal()" class="px-4 py-2 border rounded-xl text-slate-500">ยกเลิก</button>
+        <button type="button" onclick="submitAdmit()" id="admitActionBtn" class="px-5 py-2 bg-pastelPurple text-white font-bold rounded-xl shadow-md">บันทึกรับบริการ</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full bg-slate-800 text-white text-xs shadow-lg hidden"></div>
+
+<script>
+let allCases = [];
+let dateIndex = new Map();      // วันที่ (dd/mm/yyyy) -> เคส  สร้างครั้งเดียวต่อการโหลด
+let filteredCases = [];
+let tableLimit = 50;
+let selectedCalDate = '';
+let admitMode = 'new';          // 'new' | 'edit' | 'emergency'
+let curCalDate = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+const TABLE_PAGE = 50;
+const thaiMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+const multiSelections = { operation: [], scrub: [], circulation: [], radiologist: [], complication: [], postComplication: [], fltOperation: [], fltComplication: [] };
+const $ = id => document.getElementById(id);
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+function localISO(d) {
+  d = d || new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function todayKey() {
+  const n = new Date();
+  return `${String(n.getDate()).padStart(2, '0')}/${String(n.getMonth() + 1).padStart(2, '0')}/${n.getFullYear()}`;
+}
+function debounce(fn, ms) { let t; return function () { clearTimeout(t); t = setTimeout(fn, ms); }; }
+const debouncedFilter = debounce(() => applyAllPatientFilters(), 250);
+function fmtT(val, empty) {
+  if (!val) return empty;
+  const m = String(val).trim().match(/(\d{1,2}):(\d{2})/);
+  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : empty;
+}
+function toast(msg) {
+  const t = $('toast');
+  t.innerText = msg;
+  t.classList.remove('hidden');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.add('hidden'), 2500);
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  try {
+    if (window.top && window.top.location.search.indexOf('page=patient') === -1) {
+      const url = new URL(window.top.location.href);
+      url.searchParams.set('page', 'patient');
+      window.top.history.replaceState(null, '', url.toString());
+    }
+  } catch (err) {
+    window.history.replaceState(null, '', window.location.pathname + '?page=patient');
+  }
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  $('bookDate').value = localISO(tomorrow);
+  const n = new Date();
+  selectedCalDate = `${String(n.getDate()).padStart(2, '0')}/${String(n.getMonth() + 1).padStart(2, '0')}/${n.getFullYear()}`;
+  renderCalendar();
+  loadInitData();
+});
+
+function openDrawer() { $('drawerMenu').classList.remove('-translate-x-full'); $('drawerOverlay').classList.remove('hidden'); }
+function closeDrawer() { $('drawerMenu').classList.add('-translate-x-full'); $('drawerOverlay').classList.add('hidden'); }
+function openPatientFilterDrawer() { $('patientFilterOverlay').classList.remove('hidden'); $('patientFilterDrawer').classList.remove('translate-x-full'); }
+function closePatientFilterDrawer() { $('patientFilterOverlay').classList.add('hidden'); $('patientFilterDrawer').classList.add('translate-x-full'); }
+
+function goToStock() {
+  google.script.run.withSuccessHandler(function (baseUrl) {
+    const targetUrl = baseUrl + '?page=stock';
+    try {
+      const a = document.createElement('a');
+      a.href = targetUrl;
+      a.target = '_top';
+      document.body.appendChild(a);
+      a.click();
+    } catch (e) {
+      window.location.href = targetUrl;
+    }
+  }).getScriptUrl();
+}
+
+function switchView(view) {
+  const on = 'px-5 py-2.5 rounded-full text-xs font-bold bg-pastelPurple text-white shadow-sm transition-all';
+  const off = 'px-5 py-2.5 rounded-full text-xs font-bold bg-white text-slate-600 hover:bg-slate-50 border border-pastelBorder transition-all';
+  const cal = view === 'calendar';
+  $('viewCalendar').classList.toggle('hidden', !cal);
+  $('viewTable').classList.toggle('hidden', cal);
+  $('tabCal').className = cal ? on : off;
+  $('tabTable').className = cal ? off : on;
+}
+
+// ---------- วันที่ ----------
+function normalizeDateCE(dStr) {
+  if (!dStr || dStr === '-') return '';
+  const s = String(dStr).trim();
+  if (s.includes('/')) {
+    const p = s.split('/');
+    if (p.length === 3) {
+      let y = parseInt(p[2]);
+      if (y > 2400) y -= 543;
+      return `${p[0].padStart(2, '0')}/${p[1].padStart(2, '0')}/${y}`;
+    }
+  }
+  if (s.includes('-')) {
+    const p = s.split('-');
+    if (p.length === 3) {
+      let y = parseInt(p[0]);
+      if (y > 2400) y -= 543;
+      return `${p[2].padStart(2, '0')}/${p[1].padStart(2, '0')}/${y}`;
+    }
+  }
+  return s;
+}
+function dateToISO(dStr) {
+  if (!dStr || dStr === '-') return '';
+  const p = normalizeDateCE(dStr).split('/');
+  return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : '';
+}
+
+// ---------- โหลดข้อมูล ----------
+// เตรียมค่าที่ใช้ซ้ำ (ตัวพิมพ์เล็ก, วันที่) ไว้ครั้งเดียว แล้วสร้างดัชนีรายวันให้ปฏิทิน
+function indexCases() {
+  dateIndex = new Map();
+  allCases.forEach(c => {
+    c._bd = normalizeDateCE(c.bookDate);
+    c._od = normalizeDateCE(c.opDate);
+    c._iso = dateToISO(c.opDate || c.bookDate);
+    c._done = String(c.status || '').startsWith('ทำแล้ว');
+    c._q = [c.hn, c.name, c.dx, c.operation].join('\u0001').toLowerCase();
+    [c._bd, c._od].forEach((d, i) => {
+      if (!d || (i === 1 && d === c._bd)) return;
+      if (!dateIndex.has(d)) dateIndex.set(d, []);
+      dateIndex.get(d).push(c);
+    });
+  });
+}
+
+function setCases(cases) {
+  allCases = cases || [];
+  window.currentCases = allCases;
+  indexCases();
+  populateRecordedFilterOptions();
+  renderCalendar();
+  if (selectedCalDate) selectCalDate(selectedCalDate);
+  applyAllPatientFilters();
+}
+
+function applyOptions(opt) {
+  if (!opt) return;
+  window.settingOptCache = opt;
+  fillSelect('gender', opt.genders, '-- เลือกเพศ --');
+  fillSelect('ptRight', opt.ptRights, '-- เลือกสิทธิการรักษา --');
+  fillSelect('caseType', opt.caseTypes);
+  fillSelect('emrGender', opt.genders, '-- เลือกเพศ --');
+  fillSelect('emrPtRight', opt.ptRights, '-- เลือกสิทธิการรักษา --');
+  fillSelect('admGender', opt.genders, '-- เลือกเพศ --');
+  fillSelect('admPtRight', opt.ptRights, '-- เลือกสิทธิการรักษา --');
+  const an = opt.admitAnesthesia || opt.anesthesia || [];
+  fillSelect('anesthesia', an);
+  fillSelect('admitAnesthesia', an);
+  fillSelect('woundClass', opt.woundClass, '-- เลือก Wound Class --');
+  fillSelect('mtici', opt.mtici, '-- เลือกระดับ mTiCi --');
+  fillSelect('successResult', opt.successResults);
+  fillSelect('contrastAllergy', opt.contrastAllergy);
+  fillSelect('bleedHematoma', opt.bleedPuncture);
+  fillSelect('anesthetist', opt.anesthetistList, '-- เลือกวิสัญญี --');
+  fillSelect('admitOpHelper', opt.operations, '+ แตะเลือก Operation เพื่อเพิ่ม...');
+  fillSelect('admitScrubHelper', opt.scrubList, '+ แตะเลือกพยาบาล Scrub เพื่อเพิ่ม...');
+  fillSelect('admitCircHelper', opt.circList, '+ แตะเลือกพยาบาล Circulate เพื่อเพิ่ม...');
+  fillSelect('admitRadHelper', opt.radList, '+ แตะเลือกนักรังสีเทคนิคเพื่อเพิ่ม...');
+  fillSelect('admitCompHelper', opt.complications, '+ แตะเลือก Complication เพื่อเพิ่ม...');
+  fillSelect('admitPostCompHelper', opt.complications, '+ แตะเลือก Post complication เพื่อเพิ่ม...');
+  populateRecordedFilterOptions();
+}
+
+function showLoadError(msg) {
+  $('caseTableBody').innerHTML = `<tr><td colspan="7" class="text-center py-8 text-red-400">โหลดข้อมูลไม่สำเร็จ: ${esc(msg)}</td></tr>`;
+}
+
+// โหลดครั้งแรก: เคส + ตัวเลือก ใน request เดียว
+function loadInitData() {
+  google.script.run.withSuccessHandler(res => {
+    if (!res || !res.success) { showLoadError(res && res.error); return; }
+    applyOptions(res.options);
+    setCases(res.cases);
+  }).withFailureHandler(err => showLoadError(err.message)).getPatientInitData();
+}
+
+function loadCases() {
+  google.script.run.withSuccessHandler(res => {
+    if (res && res.success) setCases(res.cases);
+  }).withFailureHandler(err => showLoadError(err.message)).getBookedCasesForAdmission();
+}
+
+// เพิ่ม/แทนที่เคสที่เซิร์ฟเวอร์ส่งกลับมา โดยไม่ต้องโหลดทั้งตารางใหม่
+function upsertCase(c) {
+  if (!c) { loadCases(); return; }
+  const i = allCases.findIndex(x => Number(x.rowIndex) === Number(c.rowIndex));
+  if (i >= 0) allCases[i] = c; else allCases.unshift(c);
+  setCases(allCases);
+}
+
+function fireNotify(res) {
+  if (res && res.notifyId) google.script.run.sendPendingNotify(res.notifyId); // ส่ง LINE เบื้องหลัง ไม่รอ
+}
+
+// ---------- ปฏิทิน ----------
+function changeMonth(delta) {
+  curCalDate = new Date(curCalDate.getFullYear(), curCalDate.getMonth() + delta, 1);
+  renderCalendar();
+}
+function calToday() {
+  const n = new Date();
+  curCalDate = new Date(n.getFullYear(), n.getMonth(), 1);
+  renderCalendar();
+  selectCalDate(todayKey());
+}
+
+function renderCalendar() {
+  const year = curCalDate.getFullYear(), month = curCalDate.getMonth();
+  $('calendarMonthLabel').innerText = `${thaiMonths[month]} ${year + 543}`;
+  const firstDay = new Date(year, month, 1).getDay();
+  const lastDate = new Date(year, month + 1, 0).getDate();
+  const mm = String(month + 1).padStart(2, '0');
+  const tk = todayKey();
+  let html = '<div class="h-16 md:h-20 bg-slate-50/50 rounded-xl"></div>'.repeat(firstDay);
+  for (let d = 1; d <= lastDate; d++) {
+    const key = `${String(d).padStart(2, '0')}/${mm}/${year}`;
+    const count = (dateIndex.get(key) || []).length;
+    const ring = key === selectedCalDate ? 'border-pastelPurple bg-pastelPurpleLight/30' : (key === tk ? 'border-amber-300' : 'border-pastelBorder/60');
+    const badge = count > 0 ? `<span class="mt-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-pastelPurpleLight text-pastelPurple shadow-sm">${count} เคส</span>` : '';
+    html += `<div onclick="selectCalDate('${key}', true)" class="h-16 md:h-20 p-1.5 border ${ring} rounded-2xl bg-white hover:border-pastelPurple cursor-pointer flex flex-col justify-between transition-all shadow-sm">
+      <span class="text-xs font-bold text-slate-700">${d}</span>
+      <div class="flex flex-col items-center">${badge}</div>
+    </div>`;
+  }
+  $('calendarGrid').innerHTML = html;
+}
+
+function selectCalDate(normDate, fromTap) {
+  const prev = selectedCalDate;
+  selectedCalDate = normDate;
+  if (prev !== normDate) renderCalendar();
+  // มือถือ: แตะวันแล้วเลื่อนลงไปที่รายการคิวให้เลย
+  if (fromTap && window.innerWidth < 1024) setTimeout(() => $('selectedDateBox').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  const matched = dateIndex.get(normDate) || [];
+  $('selectedDateTitle').innerText = `คิวเคสวันที่ : ${normDate}`;
+  // ปุ่มจองคิววันที่เลือก + จำวันที่แตะไว้ให้ปุ่ม "+ จองคิวใหม่" ใช้
+  if (fromTap) pickedBookDate = dateToISO(normDate);
+  $('btnBookPicked').title = `จองคิววันที่ ${normDate}`;
+  $('btnLineQueue').title = `ส่งคิววันที่ ${normDate} เข้า LINE`;
+  $('btnBookPicked').classList.remove('hidden');
+  $('selectedCountBadge').innerText = `${matched.length} เคส`;
+  const container = $('selectedDateCases');
+  if (matched.length === 0) {
+    container.innerHTML = '<div class="text-slate-400 text-center py-3">ไม่มีคิวเคสในวันนี้</div>';
+    return;
+  }
+  container.innerHTML = matched.map(c => `
+    <div onclick="openCaseDetail(${c.rowIndex})" class="flex justify-between items-center p-3 bg-white rounded-2xl border border-pastelBorder shadow-sm hover:border-pastelPurple cursor-pointer transition-all">
+      <div>
+        <div class="font-bold text-slate-800">${esc(c.name)} <span class="text-pastelPurple font-semibold">(HN: ${esc(c.hn)})</span></div>
+        <div class="text-[11px] text-slate-400">${esc(c.operation)} สถานะ: <b class="text-slate-600">${esc(c.status)}</b></div>
+      </div>
+      <button class="px-2.5 py-1 bg-pastelPurpleLight text-pastelPurple rounded-xl text-xs font-semibold">ดูรายละเอียด</button>
+    </div>`).join('');
+}
+
+// ส่งสรุปคิวของวันที่เลือกในปฏิทินเข้ากลุ่ม LINE เป็นข้อความเดียว
+function sendQueueToLine() {
+  const date = selectedCalDate;
+  if (!date) { alert('เลือกวันที่บนปฏิทินก่อน'); return; }
+  const waiting = (dateIndex.get(date) || []).filter(c => !c._done && c._bd === date).length;
+  if (!waiting) { alert('ไม่มีคิวที่รอรับบริการในวันที่ ' + date); return; }
+  if (!confirm(`ส่งคิววันที่ ${date} (${waiting} เคส) เข้ากลุ่ม LINE ทีเดียว?`)) return;
+  const btn = $('btnLineQueue');
+  btn.disabled = true; btn.classList.add('sending');
+  const done = () => { btn.disabled = false; btn.classList.remove('sending'); };
+  toast('กำลังส่ง...');
+  google.script.run.withSuccessHandler(res => {
+    done();
+    if (res.success) toast(`ส่งคิว ${res.count} เคสเข้า LINE แล้ว`);
+    else alert(res.error);
+  }).withFailureHandler(err => { done(); alert('เกิดข้อผิดพลาด: ' + err.message); }).sendQueueSummary(date);
+}
+
+// ---------- Select / Datalist ----------
+function fillSelect(id, items, defaultLabel) {
+  const sel = $(id);
+  if (!sel) return;
+  sel.innerHTML = (defaultLabel ? `<option value="">${esc(defaultLabel)}</option>` : '') +
+    (items || []).map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+}
+
+function fillDatalist(id, items) {
+  const dl = $(id);
+  if (!dl) return;
+  const unique = Array.from(new Set((items || []).map(x => String(x || '').trim()).filter(Boolean)));
+  dl.innerHTML = unique.map(v => `<option value="${esc(v)}"></option>`).join('');
+}
+
+// รวมตัวเลือกตั้งต้น + ค่าที่เคยบันทึกจริงใน DB_Patient
+function populateRecordedFilterOptions() {
+  const opt = window.settingOptCache || {};
+  const extract = (key, split) => {
+    const list = [];
+    allCases.forEach(c => {
+      const raw = String(c[key] || '').trim();
+      if (!raw || raw === '-') return;
+      if (split) raw.split(',').forEach(p => { const t = p.trim(); if (t) list.push(t); });
+      else list.push(raw);
+    });
+    return list;
+  };
+  fillDatalist('dlSftOrigin', extract('sftOrigin'));
+  fillDatalist('dlAsaClass', extract('asaClass'));
+  fillDatalist('dlDx', extract('dx'));
+  fillDatalist('dlOperations', [...(opt.operations || []), ...extract('operation', true)]);
+  fillDatalist('dlPtRight', [...(opt.ptRights || []), ...extract('ptRight')]);
+  fillDatalist('dlWoundClass', [...(opt.woundClass || []), ...extract('woundClass')]);
+  fillDatalist('dlMtici', [...(opt.mtici || []), ...extract('mtici')]);
+  fillDatalist('dlComplication', [...(opt.complications || []), ...extract('complication', true)]);
+}
+
+// ---------- ตัวกรอง Multi-select ----------
+function checkAddOpFilter(inputEl) {
+  const val = inputEl.value.trim();
+  if (!val) return;
+  const options = Array.from($('dlOperations').options || []).map(o => o.value);
+  if (options.includes(val)) { addFilterTag('fltOperation', 'fltOpTags', val); inputEl.value = ''; }
+}
+function manualAddOpFilter() {
+  const el = $('fltOpHelper'), val = el.value.trim();
+  if (val) { addFilterTag('fltOperation', 'fltOpTags', val); el.value = ''; }
+}
+function checkAddCompFilter(inputEl) {
+  const val = inputEl.value.trim();
+  if (!val) return;
+  const options = Array.from($('dlComplication').options || []).map(o => o.value);
+  if (options.includes(val)) { addFilterTag('fltComplication', 'fltCompTags', val); inputEl.value = ''; }
+}
+function manualAddCompFilter() {
+  const el = $('fltCompHelper'), val = el.value.trim();
+  if (val) { addFilterTag('fltComplication', 'fltCompTags', val); el.value = ''; }
+}
+function addFilterTag(key, tagsId, val) {
+  if (!multiSelections[key].includes(val)) {
+    multiSelections[key].push(val);
+    renderMultiSelectTags(tagsId, key);
+    applyAllPatientFilters();
+  }
+}
+
+// ---------- Multi-select ในฟอร์ม ----------
+function updateMechanicalThrombectomyUI() {
+  const hasMT = (multiSelections['operation'] || []).some(op => {
+    const s = String(op || '').toLowerCase();
+    return s.includes('mechanical') || s.includes('thrombectomy');
+  });
+  $('mtBox').classList.toggle('hidden', !hasMT);
+  $('stretcherBox').classList.toggle('hidden', hasMT);
+}
+
+function addMultiSelectTag(selectId, tagContainerId, key) {
+  const sel = $(selectId);
+  const val = sel.value.trim();
+  if (!val) return;
+  if (!multiSelections[key]) multiSelections[key] = [];
+  if (!multiSelections[key].includes(val)) {
+    if (val === 'ไม่มี') multiSelections[key] = ['ไม่มี'];
+    else {
+      multiSelections[key] = multiSelections[key].filter(x => x !== 'ไม่มี');
+      multiSelections[key].push(val);
+    }
+    renderMultiSelectTags(tagContainerId, key);
+  }
+  if (key === 'operation') updateMechanicalThrombectomyUI();
+  sel.selectedIndex = 0;
+}
+
+function renderMultiSelectTags(tagContainerId, key) {
+  const container = $(tagContainerId);
+  const hidden = $(key);
+  const items = multiSelections[key] || [];
+  if (items.length === 0) {
+    container.innerHTML = '<span class="text-[10px] text-slate-400 self-center px-1">ยังไม่ได้เลือกรายการ</span>';
+    if (hidden) hidden.value = '';
+    return;
+  }
+  container.innerHTML = items.map((item, idx) => `
+    <span class="inline-flex items-center gap-1 px-2 py-0.5 bg-pastelPurple text-white rounded-lg text-[11px] font-medium shadow-xs">
+      ${esc(item)}
+      <button type="button" onclick="removeMultiSelectTag('${tagContainerId}', '${key}', ${idx})" class="hover:text-red-200 font-bold ml-1 text-xs leading-none">&times;</button>
+    </span>`).join('');
+  if (hidden) hidden.value = items.join(', ');
+}
+
+function removeMultiSelectTag(tagContainerId, key, index) {
+  if (multiSelections[key]) {
+    multiSelections[key].splice(index, 1);
+    renderMultiSelectTags(tagContainerId, key);
+  }
+  if (key === 'operation') updateMechanicalThrombectomyUI();
+  if (key === 'fltOperation' || key === 'fltComplication') applyAllPatientFilters();
+}
+
+function setMultiSelectInitial(tagContainerId, key, csv) {
+  multiSelections[key] = csv ? String(csv).split(',').map(s => s.trim()).filter(Boolean) : [];
+  renderMultiSelectTags(tagContainerId, key);
+  if (key === 'operation') updateMechanicalThrombectomyUI();
+}
+
+// ---------- ตัวกรอง + ตาราง ----------
+function applyAllPatientFilters() {
+  const val = id => ($(id) ? $(id).value : '');
+  const low = id => val(id).trim().toLowerCase();
+  const q = low('tableSearchInput'), dxKw = low('fltDx');
+  const startDate = val('fltStartDate'), endDate = val('fltEndDate');
+  const statusMode = val('fltStatus'), caseType = low('fltCaseType');
+  const ops = multiSelections['fltOperation'].map(s => s.toLowerCase());
+  const comps = multiSelections['fltComplication'].map(s => s.toLowerCase());
+  const ptRight = low('fltPtRight'), woundClass = low('fltWoundClass'), mtici = low('fltMtici');
+  const asaClass = low('fltAsaClass'), sftOrigin = low('fltSftOrigin'), timeMtFilter = val('fltTimeMt');
+
+  const hasCustom = dxKw || startDate || endDate || statusMode || caseType || ops.length || comps.length ||
+    ptRight || woundClass || mtici || asaClass || sftOrigin || timeMtFilter;
+  $('activePatientFilterDot').classList.toggle('hidden', !hasCustom);
+
+  filteredCases = allCases.filter(c => {
+    if (q && !c._q.includes(q)) return false;
+    if (dxKw && !String(c.dx || '').toLowerCase().includes(dxKw)) return false;
+    if (startDate || endDate) {
+      if (!c._iso) return false;
+      if (startDate && c._iso < startDate) return false;
+      if (endDate && c._iso > endDate) return false;
+    }
+    if (statusMode === 'waiting' && c._done) return false;
+    if (statusMode === 'done' && !c._done) return false;
+    if (caseType && !String(c.caseType || '').toLowerCase().includes(caseType)) return false;
+    if (ops.length) {
+      const s = String(c.operation || '').toLowerCase();
+      if (!ops.some(op => s.includes(op))) return false;
+    }
+    if (comps.length) {
+      const s = String(c.complication || 'ไม่มี').toLowerCase();
+      if (!comps.some(cp => s.includes(cp))) return false;
+    }
+    if (ptRight && !String(c.ptRight || '').toLowerCase().includes(ptRight)) return false;
+    if (woundClass && !String(c.woundClass || '').toLowerCase().includes(woundClass)) return false;
+    if (mtici && String(c.mtici || '').toLowerCase() !== mtici) return false;
+    if (asaClass && !String(c.asaClass || '').toLowerCase().includes(asaClass)) return false;
+    if (sftOrigin && !String(c.sftOrigin || '').toLowerCase().includes(sftOrigin)) return false;
+    if (timeMtFilter) {
+      const raw = String(c.timeMT || '').replace(/\D/g, '');
+      if (!raw) return false;
+      const mins = parseInt(raw, 10);
+      if (timeMtFilter === 'gt45' && mins <= 45) return false;
+      if (timeMtFilter === 'le45' && mins > 45) return false;
+    }
+    return true;
+  });
+
+  tableLimit = TABLE_PAGE;
+  $('tableFilteredCount').innerText = filteredCases.length;
+  renderTable();
+}
+
+function resetPatientFilters() {
+  ['tableSearchInput', 'fltDx', 'fltStartDate', 'fltEndDate', 'fltStatus', 'fltCaseType', 'fltOpHelper', 'fltCompHelper',
+    'fltOperation', 'fltComplication', 'fltPtRight', 'fltWoundClass', 'fltMtici', 'fltAsaClass', 'fltSftOrigin', 'fltTimeMt']
+    .forEach(id => { const el = $(id); if (el) el.value = ''; });
+  multiSelections['fltOperation'] = [];
+  multiSelections['fltComplication'] = [];
+  renderMultiSelectTags('fltOpTags', 'fltOperation');
+  renderMultiSelectTags('fltCompTags', 'fltComplication');
+  applyAllPatientFilters();
+}
+
+// แสดงทีละ 50 แถว ลดภาระการวาดตารางเมื่อเคสสะสมมาก
+function renderTable() {
+  const tbody = $('caseTableBody');
+  if (!filteredCases.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-slate-400">ไม่พบรายการเคสตามเงื่อนไขที่เลือก</td></tr>';
+    return;
+  }
+  const shown = filteredCases.slice(0, tableLimit);
+  let html = shown.map(c => `
+    <tr onclick="openCaseDetail(${c.rowIndex})" class="hover:bg-pastelPurpleLight/20 cursor-pointer transition-colors">
+      <td class="py-2.5 px-3 font-semibold text-slate-700">${c._done ? esc(c.opDate || '-') : '<span class="text-amber-500 text-[11px] font-bold">รอทำหัตถการ</span>'}</td>
+      <td class="py-2.5 px-3 font-bold text-pastelPurple">${esc(c.hn)}</td>
+      <td class="py-2.5 px-3 font-medium">${esc(c.name)}</td>
+      <td class="py-2.5 px-3">
+        <div class="font-semibold text-slate-700">${esc(c.operation)}</div>
+        <div class="text-[10px] text-slate-400">Dx: ${esc(c.dx)}</div>
+      </td>
+      <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded text-[10px] bg-slate-100 text-slate-600 font-semibold">${esc(c.caseType)}</span></td>
+      <td class="py-2.5 px-3"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${c._done ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}">${esc(c.status)}</span></td>
+      <td class="py-2.5 px-3 text-center" onclick="event.stopPropagation()">
+        ${c._done
+          ? `<button onclick="openAdmit(${c.rowIndex}, true)" class="px-2.5 py-1 bg-slate-100 hover:bg-violet-100 text-indigo-600 rounded-lg text-xs font-semibold">แก้ไข</button>`
+          : `<button onclick="openBookModal(${c.rowIndex})" class="px-2.5 py-1 mr-1 bg-slate-100 hover:bg-violet-100 text-indigo-600 rounded-lg text-xs font-semibold">แก้ไขจอง</button><button onclick="openAdmit(${c.rowIndex}, false)" class="px-2.5 py-1 bg-indigo-600 text-white rounded-lg text-xs font-semibold hover:bg-indigo-700">รับบริการ</button>`}
+      </td>
+    </tr>`).join('');
+  if (filteredCases.length > tableLimit) {
+    html += `<tr><td colspan="7" class="text-center py-3"><button onclick="tableLimit += TABLE_PAGE; renderTable();" class="px-4 py-1.5 bg-pastelPurpleLight text-pastelPurple rounded-xl text-xs font-semibold">แสดงเพิ่ม (${filteredCases.length - tableLimit} เคสที่เหลือ)</button></td></tr>`;
+  }
+  tbody.innerHTML = html;
+}
+
+// ---------- รายละเอียดเคส ----------
+function openCaseDetail(rowIndex) {
+  const c = allCases.find(x => Number(x.rowIndex) === Number(rowIndex));
+  if (!c) return;
+  $('detModalTitle').innerText = `${c.name} (HN: ${c.hn})`;
+  const isMTCase = c.operation && c.operation.toLowerCase().includes('mechanical thrombectomy');
+  const cell = (label, v) => `<div><span class="text-slate-400 block text-[10px]">${label}</span><b>${esc(v)}</b></div>`;
+
+  $('detModalContent').innerHTML = `
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-100">
+      ${cell('เพศ/อายุ', `${c.gender || '-'} , ${c.age || '-'} ปี`)}
+      ${cell('สิทธิการรักษา', c.ptRight || '-')}
+      ${cell('รูปแบบเคส', c.caseType || '-')}
+      ${cell('วันจอง', c.bookDate || '-')}
+      ${cell('วันทำหัตถการจริง', c.opDate || '-')}
+      ${cell('สถานะปัจจุบัน', c.status || '-')}
+    </div>
+    <div class="p-3 bg-purple-50/50 rounded-2xl border border-purple-100 space-y-1">
+      ${cell('การวินิจฉัย (Dx.)', c.dx || '-')}
+      ${cell(c._done ? 'หัตถการที่ทำจริง' : 'หัตถการที่จะทำ (ตอนจอง)', c.operation || '-')}
+      ${c._done && c.bookedOp && c.bookedOp !== c.operation ? cell('หัตถการตอนจอง', c.bookedOp) : ''}
+      ${cell('การดมยา', c.anesthesia || c.admitAnesthesia || '-')}
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-100">
+      ${cell('Time In', fmtT(c.timeIn, '-'))}
+      ${cell('Puncture Time', fmtT(c.punctureTime, '-'))}
+      ${cell('Close Time', fmtT(c.closeTime, '-'))}
+      ${cell('Time Class (รหัส)', c.timeClass || '-')}
+      ${isMTCase ? cell('Time MT', c.timeMT || '-') : ''}
+      ${cell('Scrub Nurse', c.scrub || '-')}
+      ${cell('Circulation', c.circulation || '-')}
+      ${cell('นักรังสี', c.radiologist || '-')}
+    </div>
+    <div class="grid grid-cols-3 gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-100">
+      ${cell('ปริมาณรังสี', c.radiationDose ? c.radiationDose + ' mGy' : '-')}
+      ${cell('ปริมาณ Contrast', c.contrastDose ? c.contrastDose + ' ml' : '-')}
+      ${cell('ผลลัพธ์', c.successResult || '-')}
+    </div>
+    ${cell('Complication', c.complication || 'ไม่มี')}
+    ${cell('Post complication', c.postComplication || 'ไม่มี')}
+    <div><span class="text-slate-400 block text-[10px]">หมายเหตุ</span><p class="text-slate-700">${esc(c.note || '-')}</p></div>
+    <div id="detRevenue"></div>`;
+  loadCaseRevenue(c);
+
+  const isDone = c._done;
+  $('detModalFooter').innerHTML = `
+    <button type="button" onclick="closeCaseDetailModal()" class="px-4 py-2 border rounded-xl text-slate-500">ปิด</button>
+    ${isDone ? '' : `<button type="button" onclick="closeCaseDetailModal(); openBookModal(${c.rowIndex});" class="px-4 py-2 bg-slate-100 hover:bg-violet-100 text-indigo-600 font-bold rounded-xl">แก้ไขการจอง</button>`}
+    <button type="button" onclick="closeCaseDetailModal(); openAdmit(${c.rowIndex}, ${isDone});" class="px-5 py-2 ${isDone ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-emerald-600 hover:bg-emerald-700'} text-white font-bold rounded-xl shadow-md">
+      ${isDone ? 'แก้ไขข้อมูลเคสนี้' : 'บันทึกรับบริการเคสนี้'}
+    </button>`;
+  $('caseDetailModal').classList.remove('hidden');
+}
+// รายได้ของเคส (กำไรจากอุปกรณ์ที่ใช้): ติดลบ = กรอบแดง, กำไร = กรอบฟ้า
+let revenueToken = 0;
+function loadCaseRevenue(c) {
+  const hn = String(c.hn || '').trim();
+  if (!hn || hn === '-') return;
+  const token = ++revenueToken;
+  google.script.run
+    .withSuccessHandler(r => {
+      const box = $('detRevenue');
+      if (token !== revenueToken || !box || !r || !r.success || !r.hasData) return;
+      const neg = r.profit < 0;
+      const val = (Number(r.profit) || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      box.innerHTML = `<div class="p-3 rounded-2xl border-2 ${neg ? 'border-rose-400 bg-rose-50' : 'border-sky-300 bg-sky-50'}">
+        <span class="text-[10px] block ${neg ? 'text-rose-500' : 'text-sky-600'}">รายได้</span>
+        <b class="text-base ${neg ? 'text-rose-600' : 'text-sky-700'}">${neg ? '' : '+'}${val} บาท</b>
+        ${r.missing ? '<span class="block text-[10px] text-amber-600">บางรายการยังไม่มีราคา จึงไม่นับรวม</span>' : ''}
+      </div>`;
+    })
+    .withFailureHandler(() => {})
+    .getCaseRevenue(hn, c.opDate || c.bookDate || '');
+}
+function closeCaseDetailModal() { $('caseDetailModal').classList.add('hidden'); }
+// ปิดหน้าต่างด้วยปุ่ม Esc หรือแตะพื้นที่มืดรอบนอก (ฟอร์มที่กรอกอยู่ ปิดด้วย Esc/ปุ่มเท่านั้น กันข้อมูลหายเพราะแตะพลาด)
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  closeCaseDetailModal(); closeBookModal(); closeAdmitModal(); closePatientFilterDrawer(); closeDrawer();
+});
+document.getElementById('caseDetailModal').addEventListener('click', e => {
+  if (e.target.id === 'caseDetailModal') closeCaseDetailModal();
+});
+
+// ---------- Export (โหลดไลบรารีเฉพาะตอนกด) ----------
+function loadXLSX() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('โหลดตัวสร้างไฟล์ Excel ไม่สำเร็จ'));
+    document.head.appendChild(s);
+  });
+}
+
+function exportCompletedAdmissionsExcel() {
+  toast('กำลังเตรียมไฟล์...');
+  Promise.all([
+    loadXLSX(),
+    new Promise((resolve, reject) => google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).getCompletedAdmissionsExportData())
+  ]).then(([, res]) => {
+    if (!res.success) { alert('ไม่สามารถดึงข้อมูลได้: ' + res.error); return; }
+    if (!res.rows || res.rows.length === 0) { alert('ไม่พบรายการที่เข้ารับบริการจริงสำหรับ Export'); return; }
+    const ws = XLSX.utils.aoa_to_sheet([res.headers, ...res.rows]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'ยอดรับบริการจริง');
+    XLSX.writeFile(wb, `รายงานรับบริการจริง_${localISO()}.xlsx`);
+  }).catch(err => alert('เกิดข้อผิดพลาด: ' + err.message));
+}
+
+// ---------- อัปเดตไฟล์ปีงบ (สำเนา) ทันที ไม่ต้องรอตี 1 ----------
+function syncFiscalFiles() {
+  if (!confirm('อัปเดตไฟล์ปีงบ (สำเนา) จากข้อมูลล่าสุดตอนนี้เลยหรือไม่?')) return;
+  toast('กำลังอัปเดตไฟล์ปีงบ...');
+  google.script.run.withSuccessHandler(r => {
+    if (r && r.success) toast('อัปเดตไฟล์ปีงบแล้ว ' + (r.summary || ''));
+    else alert('อัปเดตไม่สำเร็จ: ' + ((r && r.error) || ''));
+  }).withFailureHandler(e => alert('อัปเดตไม่สำเร็จ: ' + e.message)).exportFiscalYearFilesNow();
+}
+
+// ---------- จองคิว ----------
+let bookEditing = null;   // เคสที่กำลังแก้การจอง (null = จองใหม่)
+
+var pickedBookDate = '';   // วันที่แตะเลือกในปฏิทินล่าสุด (yyyy-mm-dd)
+function openBookModal(rowIndex, dateIso) {
+  const c = rowIndex ? allCases.find(x => Number(x.rowIndex) === Number(rowIndex)) : null;
+  if (rowIndex && !c) { alert('ไม่พบข้อมูลของเคสนี้'); return; }
+  bookEditing = c;
+  $('bookingForm').reset();
+  $('hnBadge').innerText = 'พิมพ์เลข HN เพื่อดึงข้อมูลเดิม';
+  $('hnBadge').className = 'text-[10px] text-slate-400';
+  if (c) {
+    $('bookModalTitle').innerText = '✏️ แก้ไขการจอง';
+    $('btnBookSubmit').innerText = 'บันทึกการแก้ไข';
+    $('bookDate').value = dateToISO(c.bookDate);
+    $('hn').value = c.hn || '';
+    $('name').value = c.name || '';
+    $('gender').value = c.gender || '';
+    $('age').value = c.age || '';
+    $('ptRight').value = c.ptRight || '';
+    $('dx').value = c.dx || '';
+    $('anesthesia').value = c.admitAnesthesia || '';
+    $('caseType').value = c.caseType || '';
+    $('note').value = c.note || '';
+    $('bookOperation').value = c.bookedOp || c.operation || '';
+  } else {
+    $('bookModalTitle').innerText = 'แบบฟอร์มจองคิวหัตถการ';
+    $('btnBookSubmit').innerText = 'บันทึกการจอง';
+    const t = new Date();
+    t.setDate(t.getDate() + 1);
+    $('bookDate').value = dateIso || pickedBookDate || localISO(t);   // วันที่เลือกในปฏิทิน ถ้าไม่ได้เลือก = พรุ่งนี้
+    $('bookOperation').value = '';
+  }
+  $('bookModal').classList.remove('hidden');
+}
+function closeBookModal() { $('bookModal').classList.add('hidden'); }
+
+function lookupHN() {
+  const hn = $('hn').value.trim();
+  const badge = $('hnBadge');
+  if (!hn) return;
+  badge.innerText = 'กำลังค้นหา...';
+  google.script.run.withSuccessHandler(res => {
+    if (res.found && res.patient) {
+      badge.innerText = 'พบประวัติเดิม (ดึงข้อมูลให้แล้ว)';
+      badge.className = 'text-[10px] text-emerald-600 font-semibold';
+      $('name').value = res.patient.name || '';
+      $('gender').value = res.patient.gender || '';
+      $('age').value = res.patient.age || '';
+      $('ptRight').value = res.patient.ptRight || '';
+    } else {
+      badge.innerText = 'ไม่พบประวัติเดิม (คนไข้ใหม่)';
+      badge.className = 'text-[10px] text-slate-400';
+    }
+  }).withFailureHandler(() => { badge.innerText = 'ค้นหาไม่สำเร็จ'; }).searchPatientByHn(hn);
+}
+
+function handleBooking(e) {
+  e.preventDefault();
+  if (!$('bookOperation').value.trim()) { alert('กรุณาพิมพ์หัตถการที่จะทำ'); return; }
+  const btn = $('btnBookSubmit');
+  const editing = bookEditing;
+  const originalText = btn.innerText;
+  btn.disabled = true;
+  btn.innerText = 'กำลังบันทึก...';
+  const reset = () => { btn.disabled = false; btn.innerText = originalText; };
+  const data = {
+    bookDate: $('bookDate').value, hn: $('hn').value, name: $('name').value, gender: $('gender').value,
+    age: $('age').value, ptRight: $('ptRight').value, dx: $('dx').value, operation: $('bookOperation').value.trim(),
+    anesthesia: $('anesthesia').value, caseType: $('caseType').value, note: $('note').value
+  };
+  if (editing) { data.rowIndex = editing.rowIndex; data.id = editing.id; }
+  const fn = editing ? 'updateBooking' : 'saveBookingOnly';
+  google.script.run.withSuccessHandler(res => {
+    reset();
+    if (res.success) {
+      toast(editing ? 'แก้ไขการจองเรียบร้อย' : 'จองคิวสำเร็จ');
+      closeBookModal();
+      bookEditing = null;
+      upsertCase(res.case);
+    } else {
+      alert('ผิดพลาด: ' + res.error);
+    }
+  }).withFailureHandler(err => { reset(); alert('เกิดข้อผิดพลาด: ' + err.message); })[fn](data);
+}
+
+// ---------- รับบริการ / แก้ไข / Emergency ----------
+const setVal = (id, v) => { const el = $(id); if (el) el.value = v; };
+
+function openAdmit(rowIndex, isEdit) {
+  const caseData = allCases.find(c => Number(c.rowIndex) === Number(rowIndex));
+  if (!caseData) { alert('เกิดข้อผิดพลาด: ไม่พบข้อมูลของเคสนี้'); return; }
+
+  admitMode = isEdit ? 'edit' : 'new';
+  $('emrPatientBox').classList.add('hidden');
+  $('admitForm').reset();
+  window.admitRowIndex = rowIndex;
+
+  const an = caseData.admitAnesthesia || caseData.anesthesia || '';
+  if (isEdit) {
+    $('admitModalTitle').innerHTML = '📝 แก้ไขข้อมูลรับบริการ';
+    $('admitActionBtn').innerText = 'บันทึกการแก้ไข';
+    setVal('woundClass', caseData.woundClass || '');
+    setVal('admitAnesthesia', an);
+    setVal('mtici', caseData.mtici || '');
+    setVal('asaClass', caseData.asaClass || '');
+    setVal('anesthetist', caseData.anesthetist || '');
+    setVal('sftOrigin', caseData.sftOrigin || '');
+    setVal('bleedHematoma', caseData.bleedHematoma || 'ไม่มี');
+    setVal('complication', caseData.complication || 'ไม่มี');
+    setVal('postComplication', caseData.postComplication || 'ไม่มี');
+    setVal('radiationDose', caseData.radiationDose || '');
+    setVal('contrastDose', caseData.contrastDose || '');
+    setVal('contrastAllergy', caseData.contrastAllergy || 'ไม่แพ้');
+    setVal('successResult', caseData.successResult || '');
+    setVal('admitFinalNote', caseData.note || '');
+    ['timeCallStretcher', 'timeStretcherPickup', 'timePatientArrive', 'timeArrive', 'timeIn', 'punctureTime', 'closeTime']
+      .forEach(id => setVal(id, fmtT(caseData[id], '')));
+    setMultiSelectInitial('admitOpTags', 'operation', caseData.operation);
+    setMultiSelectInitial('admitScrubTags', 'scrub', caseData.scrub);
+    setMultiSelectInitial('admitCircTags', 'circulation', caseData.circulation);
+    setMultiSelectInitial('admitRadTags', 'radiologist', caseData.radiologist);
+    setMultiSelectInitial('admitCompTags', 'complication', caseData.complication);
+    setMultiSelectInitial('admitPostCompTags', 'postComplication', caseData.postComplication || 'ไม่มี');
+  } else {
+    $('admitModalTitle').innerHTML = '✨ บันทึกการรับบริการหัตถการ';
+    $('admitActionBtn').innerText = 'บันทึกรับบริการ';
+    setVal('bleedHematoma', 'ไม่มี');
+    setVal('complication', 'ไม่มี'); setVal('postComplication', 'ไม่มี');
+    setVal('contrastAllergy', 'ไม่แพ้');
+    setVal('admitAnesthesia', an);
+    setVal('admitFinalNote', caseData.note || '');
+    // เคสใหม่: ใส่ให้ก่อนเฉพาะหัตถการตอนจองที่ตรงกับรายการ ที่เหลือให้เลือกเอง
+    const opList = ((window.settingOptCache || {}).operations || []).map(x => x.toLowerCase());
+    const booked = String(caseData.bookedOp || caseData.operation || '');
+    setMultiSelectInitial('admitOpTags', 'operation', booked.split(',').map(x => x.trim()).filter(x => opList.includes(x.toLowerCase())).join(', '));
+    setMultiSelectInitial('admitScrubTags', 'scrub', '');
+    setMultiSelectInitial('admitCircTags', 'circulation', '');
+    setMultiSelectInitial('admitRadTags', 'radiologist', '');
+    setMultiSelectInitial('admitCompTags', 'complication', 'ไม่มี');
+  setMultiSelectInitial('admitPostCompTags', 'postComplication', 'ไม่มี');
+  }
+  $('admitPtInfo').innerText = `${caseData.name} (HN: ${caseData.hn})`;
+  $('admitBookedBox').classList.remove('hidden');
+  setVal('admitBookedOp', caseData.bookedOp || (isEdit ? '' : caseData.operation) || '');
+  // ข้อมูลคนไข้: ดึงจากตอนจอง แก้ได้ (ค่าที่ไม่มีในรายการ เพิ่มเป็นตัวเลือกให้ ไม่ให้หาย)
+  const setSel = (id, v) => { const el = $(id); if (v && !Array.from(el.options).some(o => o.value === v)) el.add(new Option(v, v)); el.value = v || ''; };
+  setVal('admHn', caseData.hn || '');
+  setVal('admName', caseData.name || '');
+  setSel('admGender', caseData.gender || '');
+  setVal('admAge', caseData.age || '');
+  setSel('admPtRight', caseData.ptRight || '');
+  setVal('admDx', caseData.dx || '');
+  $('admitBookingMeta').innerText = ['วันจอง ' + (caseData.bookDate || '-'), 'รูปแบบเคส ' + (caseData.caseType || '-'),
+    caseData.admitAnesthesia ? 'การดมยาตอนจอง ' + caseData.admitAnesthesia : ''].filter(Boolean).join(' · ');
+  $('admitBookingInfo').classList.remove('hidden');
+  $('admitModal').classList.remove('hidden');
+}
+
+function closeAdmitModal() { $('admitModal').classList.add('hidden'); }
+
+function openEmergencyModal() {
+  admitMode = 'emergency';
+  window.admitRowIndex = 'EMR_NEW';
+  $('admitForm').reset();
+  $('emrPatientBox').classList.remove('hidden');
+  $('admitPtInfo').innerText = '';
+  setVal('emrCaseType', 'Emergency');
+  setVal('emrDx', 'Acute Ischemic Stroke');
+  $('emrHnBadge').innerText = '';
+  $('admitModalTitle').innerHTML = '🚨 บันทึกรับบริการด่วน: Emergency (Mechanical Thrombectomy)';
+  $('admitActionBtn').innerText = 'บันทึกรับบริการ Emergency (MT)';
+  setVal('bleedHematoma', 'ไม่มี');
+  setVal('complication', 'ไม่มี'); setVal('postComplication', 'ไม่มี');
+  setVal('contrastAllergy', 'ไม่แพ้');
+  setMultiSelectInitial('admitOpTags', 'operation', 'Mechanical Thrombectomy');
+  $('admitBookedBox').classList.add('hidden');
+  $('admitBookingInfo').classList.add('hidden');
+  setMultiSelectInitial('admitScrubTags', 'scrub', '');
+  setMultiSelectInitial('admitCircTags', 'circulation', '');
+  setMultiSelectInitial('admitRadTags', 'radiologist', '');
+  setMultiSelectInitial('admitCompTags', 'complication', 'ไม่มี');
+  setMultiSelectInitial('admitPostCompTags', 'postComplication', 'ไม่มี');
+  $('admitModal').classList.remove('hidden');
+}
+
+function lookupEmrHN() {
+  const hn = ($('emrHn').value || '').trim();
+  const badge = $('emrHnBadge');
+  if (!hn) return;
+  badge.innerText = 'กำลังค้นหาประวัติ...';
+  badge.className = 'text-[10px] text-slate-400';
+  google.script.run.withSuccessHandler(res => {
+    if (res.found && res.patient) {
+      badge.innerText = '✓ พบประวัติเดิม (ดึงข้อมูลแล้ว)';
+      badge.className = 'text-[10px] text-emerald-600 font-semibold';
+      setVal('emrName', res.patient.name || '');
+      setVal('emrGender', res.patient.gender || '');
+      setVal('emrAge', res.patient.age || '');
+      setVal('emrPtRight', res.patient.ptRight || '');
+    } else {
+      badge.innerText = 'ไม่พบประวัติเดิม (กรอกข้อมูลคนไข้ใหม่ได้เลย)';
+      badge.className = 'text-[10px] text-amber-600';
+    }
+  }).withFailureHandler(() => { badge.innerText = 'ค้นหาไม่สำเร็จ'; }).searchPatientByHn(hn);
+}
+
+function submitAdmit() {
+  const rowIndex = window.admitRowIndex;
+  if (!rowIndex) return alert('เกิดข้อผิดพลาด: ไม่พบแถวข้อมูล');
+  const isEmergencyNew = admitMode === 'emergency';
+
+  if (isEmergencyNew) {
+    if (!$('emrHn').value.trim() || !$('emrName').value.trim()) {
+      alert('กรุณากรอก HN และ ชื่อ-สกุล ผู้ป่วยฉุกเฉินให้ครบถ้วน');
+      return;
+    }
+  }
+  const opValue = $('operation').value;
+  const puncValue = $('punctureTime').value;
+  const missT = [['timeIn', 'Time In'], ['punctureTime', 'Puncture Time'], ['closeTime', 'Close Time']]
+    .filter(([id]) => !$(id).value).map(([, n]) => n);
+  if (missT.length && !confirm(`ยังไม่ได้กรอก ${missT.join(', ')}\nTime Class จะคำนวณไม่ได้ ต้องการบันทึกเลยหรือไม่?`)) return;
+  if (!opValue.trim()) { alert('กรุณาเลือกหัตถการที่ทำจริงอย่างน้อย 1 รายการ'); return; }
+
+  const v = id => ($(id) ? $(id).value : '') || '';
+  const formData = {
+    rowIndex: rowIndex,
+    operation: opValue || (isEmergencyNew ? 'Mechanical Thrombectomy' : ''),
+    woundClass: v('woundClass'), admitAnesthesia: v('admitAnesthesia'), mtici: v('mtici'),
+    asaClass: v('asaClass'), anesthetist: v('anesthetist'), scrub: v('scrub'),
+    circulation: v('circulation'), radiologist: v('radiologist'),
+    timeArrive: v('timeArrive'), timeIn: v('timeIn'), punctureTime: puncValue, closeTime: v('closeTime'),
+    sftOrigin: v('sftOrigin'), bleedHematoma: v('bleedHematoma') || 'ไม่มี',
+    complication: v('complication') || 'ไม่มี', postComplication: v('postComplication') || 'ไม่มี', radiationDose: v('radiationDose'),
+    contrastDose: v('contrastDose'), contrastAllergy: v('contrastAllergy') || 'ไม่แพ้',
+    successResult: v('successResult'), timeCallStretcher: v('timeCallStretcher'),
+    timeStretcherPickup: v('timeStretcherPickup'), timePatientArrive: v('timePatientArrive'),
+    note: v('admitFinalNote')
+  };
+  if (!isEmergencyNew) {
+    if (!$('admName').value.trim()) { alert('กรุณากรอกชื่อ-สกุลผู้ป่วย'); return; }
+    Object.assign(formData, {
+      hn: $('admHn').value.trim(), name: $('admName').value.trim(), gender: $('admGender').value,
+      age: $('admAge').value, ptRight: $('admPtRight').value, dx: $('admDx').value.trim()
+    });
+  }
+  if (isEmergencyNew) {
+    Object.assign(formData, {
+      hn: $('emrHn').value.trim(), name: $('emrName').value.trim(), gender: v('emrGender'),
+      age: v('emrAge'), ptRight: v('emrPtRight'), dx: $('emrDx').value.trim(), caseType: 'Emergency'
+    });
+  }
+
+  const fn = isEmergencyNew ? 'submitEmergencyAdmission' : (admitMode === 'edit' ? 'updateCompletedAdmission' : 'submitAdmission');
+  const btn = $('admitActionBtn');
+  const originalText = btn.innerText;
+  btn.innerText = 'กำลังบันทึก...';
+  btn.disabled = true;
+  const restore = () => { btn.innerText = originalText; btn.disabled = false; };
+
+  google.script.run.withSuccessHandler(res => {
+    restore();
+    if (res.success) {
+      closeAdmitModal();
+      upsertCase(res.case);
+      fireNotify(res);
+      toast('บันทึกเรียบร้อย');
+    } else {
+      alert('เกิดข้อผิดพลาด: ' + res.error);
+    }
+  }).withFailureHandler(err => { restore(); alert('เกิดข้อผิดพลาด: ' + err.message); })[fn](formData);
+}
+
+// ===== อ่านบาร์โค้ดจากรูป (คัดลอกจากหน้า stock) ใช้สแกน HN คนไข้ =====
+let zxingPromise = null;
+const ZXW_BASE_ = 'https://cdn.jsdelivr.net/npm/zxing-wasm@2/dist/reader/';
+let zxwPromise_ = null;
+function codeMatchesItem_() { return false; }
+// iPhone รุ่นเก่า (iOS ต่ำกว่า 15) ไม่มี createImageBitmap ให้ใช้รูปแบบ <img> แทน
+// ย่อรูปให้ด้านยาวไม่เกิน maxSide (คืนเป็น canvas)
+function shrinkForScan_(img, maxSide) {
+  const W = img.width, H = img.height;
+  const k = Math.min(1, maxSide / Math.max(W, H));
+  const c = document.createElement('canvas');
+  c.width = Math.round(W * k); c.height = Math.round(H * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+function canvasToBlob_(c) {
+  return new Promise(function (resolve) {
+    try { c.toBlob(function (b) { resolve(b); }, 'image/jpeg', 0.92); } catch (e) { resolve(null); }
+  });
+}
+async function loadImageForScan_(file) {
+  if (window.createImageBitmap) {
+    try { return await createImageBitmap(file); } catch (e) { /* ใช้แบบ <img> ต่อ */ }
+  }
+  return await new Promise(function (resolve, reject) {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = function () { resolve(img); };
+    img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('เปิดรูปไม่ได้')); };
+    img.src = url;
+  });
+}
+// โหมดประหยัดแรม: เฉพาะ iPhone/iPad ที่ใช้ iOS 16 ลงไป (เช่น iPhone XS ที่ห้อง) เครื่องอื่นอ่านแบบเดิมทุกอย่าง
+const SCAN_LITE_ = (function () {
+  const mm = navigator.userAgent.match(/OS (\d+)_\d+(_\d+)? like Mac OS X/);
+  return !!mm && Number(mm[1]) <= 16;
+})();
+async function decodeBarcodeFromFile(file) {
+  // ย่อรูปก่อนอ่าน: รูปกล้องเต็มขนาดกินแรมจน Safari บน iPhone รุ่นเก่าปิดหน้าเว็บ (เด้งออก)
+  const bmp0 = await loadImageForScan_(file);
+  const bmp = SCAN_LITE_ ? shrinkForScan_(bmp0, 1600) : bmp0;
+  window.scanDiag_ = 'iOS ' + ((navigator.userAgent.match(/OS (\d+)_/) || [])[1] || '-') + ' รูป ' + bmp0.width + 'x' + bmp0.height + (window.createImageBitmap ? '' : ' noCIB');
+  if (bmp0 !== bmp && bmp0.close) bmp0.close();
+  if (SCAN_LITE_) file = (await canvasToBlob_(bmp)) || file;
+  let firstFound = null;
+  // 1) ตัวอ่านของเบราว์เซอร์ (Chrome Android)
+  if ('BarcodeDetector' in window) {
+    try {
+      const det = new BarcodeDetector();
+      const found = await det.detect(bmp);
+      const vals = found.map(f => f.rawValue).filter(Boolean);
+      if (vals.length) {
+        const hit = vals.find(codeMatchesItem_);
+        if (hit) return hit;
+        firstFound = vals[0];
+      }
+    } catch (e) { /* ใช้ตัวสำรองต่อ */ }
+  }
+  // 2) zxing-wasm (แม่นที่สุด) ถ้าโหลดไม่ได้ค่อยใช้ตัวสำรองต่อ
+  try {
+    const vals = await decodeWithWasm_(file);
+    if (vals.length) {
+      const hit = vals.find(codeMatchesItem_);
+      if (hit) return hit;
+      return firstFound || vals[0];
+    }
+  } catch (e) { console.warn('zxing-wasm:', e); }
+  // 3) ZXing-js ลองหลายแบบ
+  await loadZXing();
+  const hints = new Map();
+  hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+    ZXing.BarcodeFormat.DATA_MATRIX, ZXing.BarcodeFormat.QR_CODE, ZXing.BarcodeFormat.CODE_128,
+    ZXing.BarcodeFormat.CODE_39, ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.EAN_8,
+    ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.ITF, ZXing.BarcodeFormat.PDF_417
+  ]);
+  const maxSides = SCAN_LITE_ ? [1600, 1000] : [1600, 1000, 2200];
+  const W0 = bmp.width, H0 = bmp.height;
+  // ส่วนของภาพ: ทั้งรูป + ช่อง 2x2 + 3x3 (ซ้อนทับกันเล็กน้อย)
+  const crops = [null];
+  [2, 3].forEach(n => {
+    const cw = W0 / n * 1.25, ch = H0 / n * 1.25;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const x = Math.min(Math.max(0, (W0 / n) * i - W0 / n * 0.125), W0 - cw);
+      const y = Math.min(Math.max(0, (H0 / n) * j - H0 / n * 0.125), H0 - ch);
+      crops.push({ x: x, y: y, w: cw, h: ch });
+    }
+  });
+  let n = 0;
+  const scanDeadline_ = Date.now() + (SCAN_LITE_ ? 10000 : 600000); // อ่านไม่เกิน 10 วินาที
+  for (const crop of crops) {
+    for (const ms of maxSides) {
+      const sw = crop ? crop.w : W0, sh = crop ? crop.h : H0;
+      const k = ms / Math.max(sw, sh);
+      const w = Math.round(sw * k), h = Math.round(sh * k);
+      for (const rot of [0, 90, 180, 270]) {
+        if (Date.now() > scanDeadline_) { if (firstFound) return firstFound; window.scanDiag_ += ' | js หมดเวลา ' + n + ' รอบ'; throw new Error('อ่านบาร์โค้ดจากรูปไม่ได้'); }
+        const c = makeCanvas_(bmp, w, h, rot, crop);
+        const t = zxingDecodeCanvas_(c, hints);
+        c.width = 0; c.height = 0; // คืนแรมทันที
+        if (t) {
+          if (codeMatchesItem_(t)) return t;
+          if (!firstFound) firstFound = t;
+        }
+        if (++n % 6 === 0) await new Promise(r => setTimeout(r, 0)); // ให้หน้าจอไม่ค้าง
+      }
+    }
+  }
+  if (firstFound) return firstFound;
+  window.scanDiag_ += ' | js ' + n + ' รอบ';
+  throw new Error('อ่านบาร์โค้ดจากรูปไม่ได้');
+}
+
+async function decodeWithWasm_(file) {
+  let m;
+  try { m = await loadZxWasm_(); } catch (e) { window.scanDiag_ += ' | wasm โหลดไม่ได้: ' + (e && e.message || e); throw e; }
+  const formats = ['DataMatrix', 'QRCode', 'Code128', 'Code39', 'EAN13', 'EAN8', 'UPCA', 'ITF', 'PDF417'];
+  if (!SCAN_LITE_) { // เครื่องทั่วไป: แบบเดิม
+    const r0 = await m.readBarcodes(file, {
+      formats: formats, tryHarder: true, tryRotate: true, tryInvert: true, tryDownscale: true, maxNumberOfSymbols: 6
+    });
+    return (r0 || []).map(r => r.text).filter(Boolean);
+  }
+  const t0 = Date.now();
+  // รอบเร็วก่อน (พอสำหรับบาร์โค้ดที่ถ่ายชัด)
+  let res = await m.readBarcodes(file, {
+    formats: formats, tryHarder: false, tryRotate: true, tryInvert: false, tryDownscale: true, maxNumberOfSymbols: 1
+  });
+  let vals = (res || []).map(r => r.text).filter(Boolean);
+  if (vals.length) return vals;
+  // เครื่องช้า (iPhone รุ่นเก่า): ข้ามรอบละเอียด ไม่งั้นหน้าเว็บค้างจนกดอะไรไม่ได้
+  window.scanDiag_ += ' | wasm เร็ว ' + (Date.now() - t0) + 'ms';
+  if (Date.now() - t0 > 4000) return []; // ช้ามาก ข้ามรอบละเอียด กันหน้าเว็บค้าง
+  await new Promise(r => setTimeout(r, 0));
+  res = await m.readBarcodes(file, {
+    formats: formats, tryHarder: true, tryRotate: true, tryInvert: true, tryDownscale: true, maxNumberOfSymbols: 6
+  });
+  window.scanDiag_ += ' | wasm ละเอียด ' + (Date.now() - t0) + 'ms';
+  return (res || []).map(r => r.text).filter(Boolean);
+}
+// ข้อความช่วยหาสาเหตุ (แสดงต่อท้ายเมื่ออ่านไม่ได้)
+function scanDiagText_(e) {
+  if (!SCAN_LITE_) return '';
+  return ' [' + (window.scanDiag_ || '') + (e && e.message ? ' | ' + e.message : '') + ']';
+}
+
+function loadZxWasm_() {
+  if (!zxwPromise_) {
+    zxwPromise_ = import('https://cdn.jsdelivr.net/npm/zxing-wasm@2/dist/es/reader/index.js').then(m => {
+      const ov = { locateFile: (path, prefix) => path.endsWith('.wasm') ? ZXW_BASE_ + path : prefix + path };
+      if (typeof m.prepareZXingModule === 'function') m.prepareZXingModule({ overrides: ov, fireImmediately: false });
+      else if (typeof m.setZXingModuleOverrides === 'function') m.setZXingModuleOverrides(ov);
+      return m;
+    }).catch(e => { zxwPromise_ = null; throw e; });
+  }
+  return zxwPromise_;
+}
+
+function zxingDecodeCanvas_(c, hints) {
+  const reader = new ZXing.MultiFormatReader();
+  reader.setHints(hints);
+  const src = new ZXing.HTMLCanvasElementLuminanceSource(c);
+  const tries = [
+    new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(src)),
+    new ZXing.BinaryBitmap(new ZXing.GlobalHistogramBinarizer(src))
+  ];
+  if (src.invert) {
+    const inv = src.invert();
+    tries.push(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(inv)));
+  }
+  for (const bb of tries) {
+    try { return reader.decode(bb).getText(); } catch (e) { /* ลองต่อ */ }
+  }
+  return null;
+}
+
+function makeCanvas_(img, w, h, rot, crop) {
+  const sx = crop ? crop.x : 0, sy = crop ? crop.y : 0;
+  const sw = crop ? crop.w : img.width, sh = crop ? crop.h : img.height;
+  const c = document.createElement('canvas');
+  const swap = rot % 180 !== 0;
+  c.width = swap ? h : w; c.height = swap ? w : h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.translate(c.width / 2, c.height / 2);
+  g.rotate(rot * Math.PI / 180);
+  g.drawImage(img, sx, sy, sw, sh, -w / 2, -h / 2, w, h);
+  return c;
+}
+
+function loadZXing() {
+  if (window.ZXing) return Promise.resolve();
+  if (!zxingPromise) {
+    zxingPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+      s.onload = resolve;
+      s.onerror = () => { zxingPromise = null; reject(new Error('โหลดตัวอ่านบาร์โค้ดไม่สำเร็จ')); };
+      document.head.appendChild(s);
+    });
+  }
+  return zxingPromise;
+}
+
+async function onHnBarcodeFile(input) {
+  const f = input.files && input.files[0];
+  input.value = '';
+  if (!f) return;
+  const box = $('hn'), old = box.placeholder;
+  box.placeholder = 'กำลังอ่านบาร์โค้ด...';
+  try {
+    const raw = String(await decodeBarcodeFromFile(f) || '').trim();
+    if (!raw) throw new Error('empty');
+    const mm = raw.match(/\d{4,}/);
+    box.value = mm ? mm[0] : raw;
+    lookupHN();
+  } catch (e) {
+    alert('อ่านบาร์โค้ด HN ไม่ได้ ลองถ่ายให้ใกล้ ชัด และไม่สะท้อนแสง หรือพิมพ์เลขเอง' + scanDiagText_(e));
+  } finally {
+    box.placeholder = old;
+  }
+}
+
+</script>
+</body>
+</html>

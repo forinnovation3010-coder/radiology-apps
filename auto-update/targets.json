@@ -19,7 +19,17 @@
       "name": "Intervention Device",
       "dir": "intervention/apps-script",
       "scriptId": "1ubYAfcMdVffQwQZ8ztArruLx4nhEcUyCtOp46V_Xi9--o9TW87qmRx4n",
-      "deploymentId": "AKfycbwr7-GSbhMfUgFmNJyvbwGjAFc1OWLxMx-6j_Acsj-rhh98N6dLvTR6nELmBCQ25A"
+      "deploymentId": "AKfycbwr7-GSbhMfUgFmNJyvbwGjAFc1OWLxMx-6j_Acsj-rhh98N6dLvTR6nELmBCQ25A",
+      "keep": {
+        "รหัส": [
+          "^const PATIENT_FILE_ID\\b.*$",
+          "^const STOCK_FILE_ID\\b.*$",
+          "^const SETTING_FILE_ID\\b.*$",
+          "^const FY_FOLDER_ID\\b.*$",
+          "^const SOURCE_FILES_\\b.*$",
+          "^const OLD_PATIENT_FOLDER_ID\\b.*$"
+        ]
+      }
     },
     {
       "name": "MY SHIFT",
