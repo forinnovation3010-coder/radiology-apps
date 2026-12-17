@@ -35,7 +35,7 @@
 </script>
 <script>
 (function(){
-  var V = "b6678637b0";
+  var V = "fdc75a7d52";
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){
     if (!j || !j.v || j.v === V) return;
     var k = 'rv_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1');
@@ -484,7 +484,7 @@ function drawPeople(){
       '<div><label>รหัสพนักงาน (ID)</label><input id="pid"></div><div><label>ชื่อ-สกุล</label><input id="pn"></div>' +
       '<div><label>ตำแหน่ง</label><input id="pp"></div><div><label>กลุ่มงาน/ฝ่าย</label><input id="pd" value="กลุ่มงานรังสีวิทยา"></div>' +
       '<div><label>ประเภทบุคลากร</label><select id="pt">' + TYPES.map(t => '<option>' + t + '</option>').join('') + '</select></div>' +
-      '<div><label>วันลาพักผ่อนสะสม</label><input id="pc" type="number" value="0"></div>' +
+      '<div style="display:none"><label>วันลาพักผ่อนสะสม</label><input id="pc" type="number" value="0"></div>' +
       '<div><label>เบอร์ติดต่อ / ที่อยู่ระหว่างลา</label><input id="pk"></div>' +
     '</div><div class="row"><button class="btn main" style="margin:0;flex:2" id="pSave" onclick="savePerson()">💾 บันทึก</button><button class="btn line" onclick="clearP()">ล้างฟอร์ม</button></div>' +
     '<h3>รายชื่อ (<span id="pCount"></span>)</h3><div id="pList"></div>';

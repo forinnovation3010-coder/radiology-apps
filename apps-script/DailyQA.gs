@@ -267,7 +267,9 @@ function qaGetDay(room, dateStr) {
 /** รายชื่อเจ้าหน้าที่ (ชีต People ของระบบใบลา) ใช้เป็นตัวเลือก "ผู้ปฏิบัติงาน" */
 function qaStaff_() {
   try {
-    const names = read_('People', PCOLS).map(p => String(p.name || '').trim()).filter(Boolean);
+    // ไม่รวมรังสีแพทย์ (รายชื่อนี้ใช้เป็นผู้ทำรายการ / ผู้เช็ก QA)
+    const names = read_('People', PCOLS).filter(p => !/^รังสีแพทย์/.test(String(p.pos || '').trim()))
+      .map(p => String(p.name || '').trim()).filter(Boolean);
     return names.filter((n, i) => names.indexOf(n) === i).sort((a, b) => a.localeCompare(b, 'th'));
   } catch (e) { return []; }
 }

@@ -35,7 +35,7 @@
 </script>
 <script>
 (function(){
-  var V = "b6678637b0";
+  var V = "fdc75a7d52";
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){
     if (!j || !j.v || j.v === V) return;
     var k = 'rv_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1');
@@ -325,7 +325,7 @@ details.fold input,details.fold select{background:#fff}
         <div><label>ตำแหน่ง</label><input id="f_pos"></div>
         <div><label>กลุ่มงาน/ฝ่าย</label><input id="f_dept"></div>
         <div><label>ประเภทบุคลากร</label><select id="f_type"><option value="">— เลือก —</option><option>ข้าราชการ</option><option>พนักงานราชการ</option><option>ลูกจ้างประจำ</option><option>พนักงานกระทรวงสาธารณสุข</option><option>ลูกจ้างชั่วคราว</option></select></div>
-        <div><label>วันลาพักผ่อนสะสม</label><input id="f_carry" type="number" step="0.5"></div>
+        <div style="display:none"><label>วันลาพักผ่อนสะสม</label><input id="f_carry" type="number" step="0.5"></div>
       </div>
       <div class="g2">
         <div><label>ติดต่อระหว่างลาได้ที่</label><input id="ctc"></div>
@@ -389,7 +389,7 @@ details.fold input,details.fold select{background:#fff}
       <div><label>รหัสพนักงาน (ID)</label><input id="pid"></div><div><label>ชื่อ-สกุล</label><input id="pn"></div>
       <div><label>ตำแหน่ง (เช่น นักรังสีการแพทย์ / ผู้ช่วยพยาบาล)</label><input id="pp"></div><div><label>กลุ่มงาน/ฝ่าย</label><input id="pd" value="กลุ่มงานรังสีวิทยา"></div>
       <div><label>ประเภทบุคลากร</label><select id="pt"><option>ข้าราชการ</option><option>พนักงานราชการ</option><option>ลูกจ้างประจำ</option><option>พนักงานกระทรวงสาธารณสุข</option><option>ลูกจ้างชั่วคราว</option></select></div>
-      <div><label>วันลาพักผ่อนสะสม</label><input id="pc" type="number" value="0"></div><div><label>เบอร์ติดต่อ / ที่อยู่ระหว่างลา</label><input id="pk"></div>
+      <div style="display:none"><label>วันลาพักผ่อนสะสม</label><input id="pc" type="number" value="0"></div><div><label>เบอร์ติดต่อ / ที่อยู่ระหว่างลา</label><input id="pk"></div>
     </div>
     <input id="pw" type="hidden">
     <button class="btn" id="ps2">บันทึกข้อมูล</button><button class="btn s" id="pcl">ล้างฟอร์ม</button>
@@ -554,8 +554,8 @@ vac:{skew:0,
    ["name",149,371,637.9,"c",14], // ชื่อผู้ลา
    ["pos",395,548,615.7,"c",13], // ตำแหน่ง
    ["dept",101,310,593.5,"c",14], // สังกัด/กลุ่มงาน
-   ["carry",136,194,571.4,"c",14], // วันลาพักผ่อนสะสม
-   ["total",461,506,571.4,"c",14], // รวมวันลาพักผ่อน
+   //["carry",136,194,571.4,"c",14], // วันลาพักผ่อนสะสม (ไม่ต้องกรอก)
+   //["total",461,506,571.4,"c",14], // รวมวันลาพักผ่อน (ไม่ต้องกรอก)
    ["s",149,335,549.2,"c",14], // ตั้งแต่วันที่
    ["e",369,549,549.2,"c",14], // ถึงวันที่
    ["days",84,158,527.0,"c",14], // จำนวนวัน
@@ -646,8 +646,8 @@ vac:{skew:0,
    ["v_s",183,341,500.3,"c",13], // ลาพักผ่อน ตั้งแต่
    ["v_e",371,521,500.3,"c",13], // ลาพักผ่อน ถึง
    ["v_days",108,152,472.2,"c",14], // ลาพักผ่อน กำหนดกี่วัน
-   ["v_carry",324,368,472.2,"c",14], // วันลาพักผ่อนสะสม
-   ["v_total",142,215,444.1,"c",14], // รวมสิทธิลาพักผ่อน
+   //["v_carry",324,368,472.2,"c",14], // วันลาพักผ่อนสะสม (ไม่ต้องกรอก)
+   //["v_total",142,215,444.1,"c",14], // รวมสิทธิลาพักผ่อน (ไม่ต้องกรอก)
    ["p_s",160,256,416.0,"c",13], // ลากิจ ตั้งแต่
    ["p_e",285,363,416.0,"c",13], // ลากิจ ถึง
    ["p_days",401,460,416.0,"c",14], // ลากิจ กำหนดกี่วัน
@@ -693,8 +693,21 @@ vac:{skew:0,
 };
 
 async function generateFilledPdfBlob(){
+  const t=$('ty').value;
+  if(t!=='abroad')return fillPdf(t);
+  // ลาไปต่างประเทศ: แนบใบลาพักผ่อน / ใบลากิจ (ตามที่เลือก "ขอลาเป็น") ต่อท้ายในไฟล์เดียวกัน
+  const lk=getEx('abroad').lk||'vac',first=await fillPdf('abroad');
+  if(!(S.cfg.pdf||{})[tplKey(lk)]){toast('ยังไม่ได้ตั้งค่าไฟล์ PDF '+TY[lk]+' จึงพิมพ์เฉพาะใบลาไปต่างประเทศ',3500);return first}
+  const second=await fillPdf(lk,getEx('abroad'));
+  const{PDFDocument}=PDFLib,out=await PDFDocument.create();
+  for(const b of[first,second]){const d=await PDFDocument.load(await b.arrayBuffer());(await out.copyPages(d,d.getPageIndices())).forEach(pg=>out.addPage(pg))}
+  return new Blob([await out.save()],{type:'application/pdf'});
+}
+
+// t = ชนิดใบลาที่จะเติม · ab = ข้อมูลไปต่างประเทศ (เมื่อเป็นใบลาที่แนบกับใบลาไปต่างประเทศ)
+async function fillPdf(t,ab){
   await loadPdfLibs();
-  const t=$('ty').value,pdfCfg=S.cfg.pdf||{},fileId=pdfCfg[tplKey(t)];
+  const pdfCfg=S.cfg.pdf||{},fileId=pdfCfg[tplKey(t)];
   if(!fileId)throw new Error('ยังไม่ได้ตั้งค่าไฟล์ PDF ต้นฉบับสำหรับ "'+TY[t]+'" (เมนู ตั้งค่า & ไฟล์ PDF)');
   const tplBytes=await getTpl(fileId);
   const{PDFDocument,rgb,degrees}=PDFLib,pdfDoc=await PDFDocument.load(tplBytes);pdfDoc.registerFontkit(fontkit);
@@ -726,7 +739,7 @@ async function generateFilledPdfBlob(){
     Object.assign(V,{carry:String(ac),total:String(ac+10),usd:String(usd),cur:String(cur),sum:String(usd+cur)});
   }else if(t==='sick'||t==='pers'||t==='mat'||t==='wife'){
     V.subj='ขอ'+TY[t];CHK.add('ty:'+t);
-    if(t==='sick')V.rs_sick=rs;if(t==='pers'){V.rs_pers=rs;V.sb_pers=sb;V.name_pers=P.name}
+    if(t==='sick')V.rs_sick=rs;if(t==='pers'){V.rs_pers=rs||(ab?('เดินทางไปต่างประเทศ'+(ab.purpose?' เพื่อ'+ab.purpose:'')+(ab.place?' ณ '+ab.place:'')):'');V.sb_pers=sb;V.name_pers=P.name}
     ['sick','pers','mat'].forEach(k=>{const u=P.name?used(P.name,k,ys):0,c=tp===k?cur:0;if(u)V['u_'+k]=String(u);if(c)V['c_'+k]=String(c);if(u+c)V['t_'+k]=String(u+c)});
     const last=S.leaves.filter(l=>!l.cancelled&&l.id!==editingLeaveId&&l.name===P.name&&['sick','pers','mat'].includes(l.type)&&l.s<ys).sort((a,b)=>b.s.localeCompare(a.s))[0];
     if(last){CHK.add('last:'+last.type);V.ls=th(last.s);V.le=th(last.e);V.ld=String(last.days)}

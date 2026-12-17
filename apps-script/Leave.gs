@@ -191,6 +191,8 @@ function auth_(a) {
 function login(a) { const u = auth_(a); return { admin: u.admin, any: !!u.any, name: u.name, id: u.id }; }
 
 function getData() {
+  // นำเข้ารายชื่อเจ้าหน้าที่ครั้งเดียว (ไฟล์ Staff.gs อยู่ใน Apps Script เท่านั้น ไม่เก็บใน GitHub เพราะมีเบอร์โทร)
+  if (typeof staffAutoImport_ === 'function') staffAutoImport_();
   const hit = cacheGet_('DATA');
   if (hit) return hit;
   try {
