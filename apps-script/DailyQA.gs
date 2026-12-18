@@ -253,7 +253,7 @@ function qaInit() {
   const today = qaFmt_(new Date(), 'yyyy-MM-dd');
   let issues = [];
   try { issues = qaIssueList_(); } catch (e) {}
-  return { rooms: cfg.rooms, items: cfg.items, today: today, todayRec: qaTodayStore_(today), staff: qaStaff_(), issues: issues };
+  return { rooms: cfg.rooms, items: cfg.items, today: today, todayRec: qaTodayStore_(today), staff: qaTech_(), issues: issues };
 }
 
 /** ดึงบันทึกของห้อง+วันที่ */
@@ -272,6 +272,16 @@ function qaStaff_() {
       .map(p => String(p.name || '').trim()).filter(Boolean);
     return names.filter((n, i) => names.indexOf(n) === i).sort((a, b) => a.localeCompare(b, 'th'));
   } catch (e) { return []; }
+}
+
+// ผู้เช็ก QA = เฉพาะเทค (ตำแหน่งนักรังสีการแพทย์ / เจ้าพนักงานรังสีการแพทย์) · ถ้ายังไม่มีใครตรงเลย ใช้รายชื่อทั้งหมด
+function qaTech_() {
+  try {
+    const names = read_('People', PCOLS).filter(p => /^(นักรังสีการแพทย์|เจ้าพนักงานรังสี)/.test(String(p.pos || '').trim()))
+      .map(p => String(p.name || '').trim()).filter(Boolean);
+    const u = names.filter((n, i) => names.indexOf(n) === i).sort((a, b) => a.localeCompare(b, 'th'));
+    return u.length ? u : qaStaff_();
+  } catch (e) { return qaStaff_(); }
 }
 
 /** บันทึก (ห้องเดียวกัน วันเดียวกัน = แก้ทับของเดิม) */

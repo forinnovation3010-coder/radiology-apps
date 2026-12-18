@@ -160,6 +160,16 @@ function getAppData() {
   }
 }
 
+const xIsFluoro_ = s => /ฟลู|fluoro/i.test(String(s || ''));
+// ชื่อคลังห้องฟลูตาม optionsConfig (ค่าเริ่มต้น คลังห้องFluoroscopy)
+function xFluoroStore_(ss) {
+  try {
+    const w = readRows_(sheetWithHead_(ss, "optionsConfig", X_CFG_HEAD), 3).map(r => String(r[2]).trim()).find(x => x && xIsFluoro_(x));
+    if (w) return w;
+  } catch (e) {}
+  return "คลังห้องFluoroscopy";
+}
+
 function processStockTransaction(data) {
   try {
     const ss = xss_();
@@ -199,6 +209,10 @@ function processStockTransaction(data) {
       }
 
       if (foundRow === -1) return { success: false, message: "❌ ไม่พบรายการนี้ในคลัง (อาจมีคนเบิกไปแล้ว) ลองโหลดข้อมูลใหม่" };
+      // เบิกไปใช้ห้องฟลู = ย้ายของเข้าคลังห้องฟลู (ไม่นับเป็นการใช้) · ถ้าเบิกจากคลังห้องฟลูเองถือเป็นการใช้ตามปกติ
+      if (data.actionType === "OUT" && xIsFluoro_(data.usedRoom) && !xIsFluoro_(invData[foundRow - 1][2])) {
+        data.actionType = "MOVE"; data.toRoom = xFluoroStore_(ss); data.autoMove = true;
+      }
       const isMove = data.actionType === "MOVE";
       if (isMove) {
         if (!String(data.toRoom || '').trim()) return { success: false, message: "❌ กรุณาเลือกคลังปลายทาง" };
@@ -229,7 +243,7 @@ function processStockTransaction(data) {
         clearZeroRows_(invSheet, row[1], data.toRoom);
         invSheet.appendRow([new Date().getTime(), row[1], data.toRoom, qty, expTxt, row[5] || "NO", row[6] || "", "", data.operator, data.transactionDate, minQ]);
         logHistory_(ss, 'MOVE', { date: data.transactionDate, name: row[1], room: row[2], qty: qty, exp: expTxt, operator: data.operator, note: 'ไป ' + data.toRoom });
-        return { success: true, message: "โอนย้ายไป " + data.toRoom + " แล้ว ✨" };
+        return { success: true, moved: data.toRoom, message: (data.autoMove ? "ย้ายเข้า " : "โอนย้ายไป ") + data.toRoom + " แล้ว ✨" };
       }
 
       logHistory_(ss, 'OUT', { date: data.transactionDate, name: row[1], room: data.room, qty: qty, exp: expTxt, operator: data.operator, note: data.usedRoom || '' });

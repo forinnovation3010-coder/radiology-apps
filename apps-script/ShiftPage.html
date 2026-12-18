@@ -349,7 +349,7 @@ function ruleHit(n, d, col, g, asDuty){
   g = g||grp; const p = D.groups[g].posts[col];
   if (!real(n) || !p || FAR_EX.test(p)) return null;
   for (const r of RULES) {
-    if (/อยู่ประจำ/.test(r.act)) continue;
+    if (/อยู่ประจำ|เวรเที่ยงกับคนถัดไป/.test(r.act)) continue;
     if (!(r.all || r.grp === g || r.who.some(m => same(m, n)))) continue;
     const w = r.w.find(x => p.toLowerCase().indexOf(String(x).toLowerCase()) >= 0);
     if (!w || !whenOk(r.when, n, d, g, asDuty)) continue;
@@ -806,7 +806,7 @@ function runAuto(overwrite){
   api('shiftAutoFill', adminPin, { ym, group:grp, overwrite }).then(s => {
     setData(s); const a = D.auto || {};
     $('autoE').textContent = '';
-    $('autoR').innerHTML = '✅ จัดแล้ว <b>'+(a.filled||0)+'</b> วัน (เริ่มจาก'+esc(a.from||'')+') · สลับตามเงื่อนไข <b>'+(a.fixed||0)+'</b> จุด'+
+    $('autoR').innerHTML = '✅ จัดแล้ว <b>'+(a.filled||0)+'</b> วัน (เริ่มจาก'+esc(a.from||'')+') · สลับตามเงื่อนไข <b>'+(a.fixed||0)+'</b> จุด'+(a.dutySwapped?' · สลับเวรเที่ยงกับคนถัดไป <b>'+a.dutySwapped+'</b> วัน':'')+
       (a.left && a.left.length ? '<br><span class="w">⚠ แก้ให้ไม่ได้ (ไม่มีคนช่องแทนที่สลับได้):<br>'+a.left.map(esc).join('<br>')+'</span>' : '');
     toast('จัดตารางแล้ว ✓');
   }).catch(e => { $('autoE').style.color = ''; $('autoE').textContent = e.message || String(e); });

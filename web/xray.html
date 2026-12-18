@@ -35,7 +35,7 @@
 </script>
 <script>
 (function(){
-  var V = "b09b158eb3";
+  var V = "ca6b5453ac";
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){
     if (!j || !j.v || j.v === V) return;
     var k = 'rv_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1');
@@ -306,7 +306,6 @@
             <div class="flex bg-white p-1 rounded-full shadow-sm shrink-0">
                 <button onclick="switchActionMode('IN')" id="modeBtn-IN" class="flex-1 py-3 rounded-full text-[15px] font-semibold zz-on text-white shadow-md transition">📥 นำเข้า</button>
                 <button onclick="switchActionMode('OUT')" id="modeBtn-OUT" class="flex-1 py-3 rounded-full text-[15px] font-semibold text-[#B9B3D6] bg-transparent transition">📤 เบิกใช้</button>
-                <button onclick="switchActionMode('MOVE')" id="modeBtn-MOVE" class="flex-1 py-3 rounded-full text-[15px] font-semibold text-[#B9B3D6] bg-transparent transition">🔁 โอนย้าย</button>
             </div>
 
             <div class="custom-card p-5 sm:p-6">
@@ -367,7 +366,8 @@
 
                     <div id="storageUseField" class="hidden">
                         <label class="lbl">นำไปใช้งานที่ห้อง</label>
-                        <select id="targetRoom" class="w-full input-pastel px-4 py-3.5 text-[15px] text-[#2A2550] roomsused-options"></select>
+                        <select id="targetRoom" class="w-full input-pastel px-4 py-3.5 text-[15px] text-[#2A2550] roomsused-options" onchange="fluHint()"></select>
+                        <div id="fluMoveHint" class="hidden text-[12px] text-[#2F5FA8] bg-[#DCEBFF] rounded-xl px-3 py-2 mt-2">🔁 นำไปใช้ห้องฟลู = ย้ายของเข้าคลังห้องฟลู (วันหมดอายุติดไปด้วย · ไม่นับเป็นการใช้ จะนับตอนเบิกจากคลังห้องฟลู)</div>
                     </div>
 
                     <div id="sterileSettingField" class="bg-[#F5F4FA] p-4 rounded-2xl space-y-3 hidden">
@@ -734,13 +734,17 @@
             window.scrollTo(0, 0);
         }
 
+        function fluHint() {
+            const show = currentActionMode === 'OUT' && !$('storageUseField').classList.contains('hidden') && isFluoro($('targetRoom').value || '');
+            $('fluMoveHint').classList.toggle('hidden', !show);
+        }
+
         function switchActionMode(mode) {
             currentActionMode = mode;
             const on = "flex-1 py-3 rounded-full text-[15px] font-semibold zz-on text-white shadow-md transition";
             const off = "flex-1 py-3 rounded-full text-[15px] font-semibold text-[#B9B3D6] bg-transparent transition";
             $('modeBtn-IN').className = mode === 'IN' ? on : off;
             $('modeBtn-OUT').className = mode === 'OUT' ? on : off;
-            $('modeBtn-MOVE').className = mode === 'MOVE' ? on : off;
             $('formTitle').innerText = mode === 'IN' ? "📝 บันทึกรับเข้าสินค้า" : mode === 'OUT' ? "📤 บันทึกเบิกใช้สินค้า" : "🔁 โอนย้ายระหว่างคลัง";
             $('roomLbl').innerText = mode === 'MOVE' ? 'จากคลัง' : 'คลัง / ห้อง';
             $('itemInputText').placeholder = mode === 'IN' ? "🔍 พิมพ์ค้นหา หรือพิมพ์ชื่อใหม่..." : mode === 'OUT' ? "🔍 พิมพ์ค้นหา หรือเลือกสินค้าที่จะเบิก..." : "🔍 เลือกสินค้า (ล็อต) ที่จะโอนย้าย...";
@@ -807,6 +811,7 @@
                 sterileDiv.classList.add('hidden');
                 const isStorage = room.includes('เก็บของ') || room.includes('คลังใหญ่');
                 $('storageUseField').classList.toggle('hidden', !isStorage || currentActionMode === 'MOVE');
+                fluHint();
                 // เรียงตามชื่อ แล้วล็อตที่หมดอายุก่อนขึ้นก่อน (หยิบของเก่าก่อน)
                 currentOptions = inv.filter(i => i.room === room && parseInt(i.qty) > 0)
                     .sort((a, b) => String(a.name).localeCompare(String(b.name), 'th') || expSort(a.exp).localeCompare(expSort(b.exp)))
@@ -1191,7 +1196,7 @@
                     restoreBtn();
                     if (res.success === false) { alert(res.message); return; }
                     histStale = true;
-                    const msg = currentActionMode === 'MOVE' ? '🔁 โอน ' + itemName + ' x' + qty + ' ไป ' + $('moveTo').value + ' แล้ว' : (currentActionMode === 'IN' ? '📥 รับเข้า ' : '📤 เบิก ') + itemName + ' x' + qty + ' แล้ว';
+                    const msg = res.moved && currentActionMode === 'OUT' ? '🔁 ย้าย ' + itemName + ' x' + qty + ' เข้า ' + res.moved + ' แล้ว' : currentActionMode === 'MOVE' ? '🔁 โอน ' + itemName + ' x' + qty + ' ไป ' + $('moveTo').value + ' แล้ว' : (currentActionMode === 'IN' ? '📥 รับเข้า ' : '📤 เบิก ') + itemName + ' x' + qty + ' แล้ว';
                     // อยู่หน้าเดิม: เก็บคลัง/ผู้ทำรายการ/วันที่ไว้ ล้างแค่ช่องสินค้า จะได้บันทึกรายการต่อไปได้เลย
                     if (res.data && res.data.success) { lastLoad = Date.now(); saveCache(res.data); applyData(res.data, false); }
                     else { resetItemFields(); loadData(); }
@@ -1300,7 +1305,6 @@
                         <div class="flex gap-2 mt-3">
                             <button data-act="OUT" class="act bg-[#EFEAFF] text-[#6D4DF2]"${g.totalQty > 0 ? '' : ' disabled style="opacity:.45"'}>📤 เบิก</button>
                             <button data-act="IN" class="act bg-[#DDF5EA] text-[#1F7A5A]">📥 รับเข้า</button>
-                            <button data-act="MOVE" class="act bg-[#DCEBFF] text-[#2F5FA8]"${g.totalQty > 0 ? '' : ' disabled style="opacity:.45"'}>🔁 โอน</button>
                         </div>
                     </div>
                 </div>`;

@@ -355,7 +355,7 @@ function delP(id, b){
 /* ---------- ตารางงาน ---------- */
 function drawSheets(u){
   if (typeof u === 'string') u = { settings: u };
-  const L = [['settings','⚙️ ตั้งค่า & เงื่อนไข'],['tech','งานเทค'],['asst','งานผู้ช่วย'],['duty','เวรเที่ยง']].filter(x => u[x[0]]);
+  const L = [['settings','⚙️ ตั้งค่า & เงื่อนไข'],['tech','งานเทค'],['asst','งานผู้ช่วย'],['duty','เวรเที่ยง'],['relief','ลงเวรดึก-บ่าย']].filter(x => u[x[0]]);
   $('shLinks').innerHTML = L.map(x => '<a class="btn line s" style="flex:1 1 45%" target="_blank" rel="noopener" href="' + esc(u[x[0]]) + '">📗 ' + x[1] + '</a>').join('');
 }
 let overArm = 0;
@@ -366,7 +366,7 @@ function autoFill(over){
   api('shiftAutoFill', A.p, { ym: $('shYm').value, group: $('shG').value, overwrite: !!over }).then(s => {
     const a = (JSON.parse(s).auto) || {};
     try { localStorage.removeItem('sh_m'); } catch(e) {}
-    $('shR').innerHTML = '✅ สร้างแล้ว <b>' + (a.filled || 0) + '</b> วัน (เริ่มจาก' + esc(a.from || '') + ') · สลับตามเงื่อนไข <b>' + (a.fixed || 0) + '</b> จุด' +
+    $('shR').innerHTML = '✅ สร้างแล้ว <b>' + (a.filled || 0) + '</b> วัน (เริ่มจาก' + esc(a.from || '') + ') · สลับตามเงื่อนไข <b>' + (a.fixed || 0) + '</b> จุด' + (a.dutySwapped ? ' · สลับเวรเที่ยงกับคนถัดไป <b>' + a.dutySwapped + '</b> วัน' : '') +
       (a.left && a.left.length ? '<br><span style="color:var(--bad)">⚠ แก้ให้ไม่ได้:<br>' + a.left.map(esc).join('<br>') + '</span>' : '');
     toast('สร้างตารางแล้ว ✓');
   }).catch(e => { $('shE').textContent = msg(e); }).finally(() => { b.disabled = false; b.textContent = t; });

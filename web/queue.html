@@ -35,7 +35,7 @@
 </script>
 <script>
 (function(){
-  var V = "b09b158eb3";
+  var V = "ca6b5453ac";
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){
     if (!j || !j.v || j.v === V) return;
     var k = 'rv_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1');
