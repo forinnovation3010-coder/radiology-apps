@@ -201,6 +201,7 @@
 </head>
 <body>
 <?!= include('Nav', {page: page, menu: menu}) ?>
+<?!= include('QueueCD') ?>
 
   <div class="app-header no-print" id="hdr">
     <div class="d-flex align-items-center gap-2"><button class="btn btn-light border rounded-3 px-2" id="hbBtn" onclick="hxOpen()" aria-label="เมนู" style="min-height:38px;font-size:18px;line-height:1">☰</button>
@@ -217,6 +218,7 @@
     <button class="nav-item-btn" data-act="tab" data-v="register"><i class="bi bi-person-plus-fill"></i> ออกคิว</button>
     <button class="nav-item-btn" data-act="tab" data-v="station"><i class="bi bi-door-open-fill"></i> จุดตรวจ</button>
     <button class="nav-item-btn" data-act="tab" data-v="qa"><i class="bi bi-images"></i> ตรวจ QA</button>
+    <button class="nav-item-btn" data-act="tab" data-v="cd"><i class="bi bi-disc-fill"></i> CD / Cloud</button>
     <button class="nav-item-btn" data-act="tab" data-v="display"><i class="bi bi-tv-fill"></i> จอ TV</button>
   </div>
 
@@ -230,7 +232,7 @@
       const p = Object.assign({}, <?!= JSON.stringify(typeof params !== 'undefined' && params ? params : {}) ?>);
       try { new URLSearchParams(location.search).forEach(function(v, k){ p[k] = v; }); } catch(e) {}
       return { mode: p.t ? 'patient' : p.view === 'check' ? 'check' : p.view === 'tv' ? 'tv' : 'staff',
-               token: String(p.t || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 40), tab: ['register','station','qa','display'].indexOf(p.tab) > -1 ? p.tab : '',
+               token: String(p.t || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 40), tab: ['register','station','qa','display','cd'].indexOf(p.tab) > -1 ? p.tab : '',
                room: String(p.room || '').slice(0, 40), url: 'https://forinnovation3010-coder.github.io/radiology-apps/web/queue.html', demo: !!p.demo };
     })();
   </script>
@@ -258,6 +260,8 @@
       toast(m.replace(/^Error:\s*/, ''), true);
       throw e; }
   }
+  window.QH = { staff: (...a) => staff(...a), toast: (...a) => toast(...a), esc: esc, spinner: t => spinner(t), $: $ };
+  if (window.QCD) QCD.attach(window.QH);
   function toast(m, err){ const t = $('toast'); t.textContent = m; t.className = 'toast2' + (err ? ' err' : ''); t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, err ? 4000 : 2400); }
 
   /* ===== เสียงประกาศ ===== */
@@ -363,6 +367,7 @@
     document.querySelectorAll('.nav-item-btn').forEach(b => b.classList.toggle('active', b.dataset.v === t));
     if (t === 'register') return renderRegister();
     if (t === 'display') return renderDisplay(true);
+    if (t === 'cd') return window.QCD ? QCD.open() : null;
     $('main').innerHTML = spinner(); S.loading = false; refresh();
   }
   async function refresh(){
@@ -717,9 +722,11 @@
   async function demoVoice(){ if (!S.soundOn || S.tab === 'display') return; try { const d = await api('queueDisplay', S.lastCallId || 0); d.calls.forEach(announce); S.lastCallId = d.lastId; } catch(e) {} }
 
   /* ===== ดึงข้อมูลอัตโนมัติ ===== */
+  let cdTick = 0;   // แท็บ CD / Cloud: ดึงใหม่ทุก ~30 วินาที
   setInterval(() => {
     if (document.hidden || BOOT.mode === 'patient' || BOOT.mode === 'check') return;
     if (S.tab === 'display') return loadDisplay();
+    if (S.tab === 'cd') { if (!DEMO && window.QCD && ++cdTick % 5 === 0) QCD.refresh(); return; }
     if ((S.tab === 'station' || S.tab === 'qa') && S.pin && !document.querySelector('select:focus')) refresh();
   }, DEMO ? 3000 : 6000);
 

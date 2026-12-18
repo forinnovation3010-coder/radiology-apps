@@ -61,7 +61,8 @@ const API_FUNCS = [
   'saveEmergencyShiftCheck', 'exportEmergencyMonth',
   'shiftGetMonth', 'shiftSwap', 'dutySwap', 'dutySet', 'reliefSet', 'leaveCoverSet', 'shiftSetCell', 'shiftAdmin', 'shiftAutoFill',
   'queueInit', 'queueLookupHN', 'queueRegister', 'queueList', 'queueCall', 'queueRecall', 'queueUncall', 'queueDone',
-  'queueQAPass', 'queueRetake', 'queueFinish', 'queueCancel', 'queueTicket', 'queueDisplay', 'queuePatient', 'queuePatientByNo', 'queueAdminVoice', 'queueTts'
+  'queueQAPass', 'queueRetake', 'queueFinish', 'queueCancel', 'queueTicket', 'queueDisplay', 'queuePatient', 'queuePatientByNo', 'queueAdminVoice', 'queueTts',
+  'cdInit', 'cdList', 'cdSave', 'cdSetStatus', 'cdSetLocation', 'cdDelete', 'cdAddPhoto', 'cdPhoto', 'cdRemovePhoto', 'queueAdminCd'
 ];
 
 function doPost(e) {

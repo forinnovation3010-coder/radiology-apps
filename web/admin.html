@@ -35,7 +35,7 @@
 </script>
 <script>
 (function(){
-  var V = "ca6b5453ac";
+  var V = "8bb92096c4";
   try { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){
     if (!j || !j.v || j.v === V) return;
     var k = 'rv_' + j.v; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1');
@@ -647,7 +647,16 @@ function drawQueue(){
     '<h3>คำอ่านชื่อห้อง</h3><div class="say">' + (V.say || []).map((r, i) => '<div><label>' + esc(r.id) + '</label><input id="vSay' + i + '" value="' + esc(r.say) + '"></div>').join('') + '</div>' +
     '<p class="hint">ใช้ <b>{คิว}</b> แทนเลขคิว และ <b>{ห้อง}</b> แทนคำอ่านชื่อห้อง</p>' +
     '<div class="row"><button class="btn line" onclick="testVoice(0)">▶ ทดสอบ: เรียกเข้าห้อง</button><button class="btn line" onclick="testVoice(1)">▶ ทดสอบ: รับเอกสาร</button></div>' +
-    '<button class="btn main" id="qSave" onclick="saveQueue()">💾 บันทึก (ใช้กับจอทีวีทุกเครื่อง)</button>';
+    '<button class="btn main" id="qSave" onclick="saveQueue()">💾 บันทึก (ใช้กับจอทีวีทุกเครื่อง)</button>' +
+    '<h3>ที่เก็บ CD (แท็บ CD / Cloud)</h3><textarea id="cdLocs" rows="3" placeholder="กำลังโหลด…"></textarea>' +
+    '<p class="hint">พิมพ์ที่เก็บ คั่นด้วยเครื่องหมาย , เช่น ลิ้นชัก 1, ลิ้นชัก 2, ตู้ห้อง CT — หน้าคิวจะขึ้นเป็นปุ่มให้เลือก (พิมพ์ที่อื่นเองได้เสมอ)</p>' +
+    '<button class="btn main" id="cdSave" onclick="saveCdLocs()">💾 บันทึกที่เก็บ CD</button>';
+  api('queueAdminCd', A, null).then(r => { const t = $('cdLocs'); if (t) { t.value = r.locations; t.placeholder = 'ลิ้นชัก 1, ลิ้นชัก 2, ตู้ห้อง CT'; } }).catch(() => {});
+}
+function saveCdLocs(){
+  const b = $('cdSave'); b.disabled = true;
+  api('queueAdminCd', A, $('cdLocs').value).then(r => { $('cdLocs').value = r.locations; toast('บันทึกที่เก็บ CD แล้ว ✓'); })
+    .catch(e => alert(msg(e))).finally(() => b.disabled = false);
 }
 const voiceBox = () => ({ call: $('vCall').value, doc: $('vDoc').value, repeat: +$('vRep').value, rate: +$('vRate').value,
   say: (V.say || []).map((r, i) => ({ id: r.id, say: $('vSay' + i).value })) });
