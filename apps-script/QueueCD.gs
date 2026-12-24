@@ -29,7 +29,7 @@ const cdIsFinal_ = r => (CD_FINAL_OF[r.type] || []).indexOf(r.status) > -1;
 const CD_SHIFTS = ['เช้า', 'บ่าย', 'ดึก'];
 // เวรตามเวลาตอนนี้ (เวรเปลี่ยนตอน xx:30): 08:30–16:30 เช้า · 16:30–00:30 บ่าย · 00:30–08:30 ดึก
 function cdShiftNow_(d) {
-  const m = Number(Utilities.formatDate(d || new Date(), Q_TZ, 'H')) * 60 + Number(Utilities.formatDate(d || new Date(), Q_TZ, 'm'));
+  const hm = Utilities.formatDate(d || new Date(), Q_TZ, 'HH:mm').split(':'), m = Number(hm[0]) * 60 + Number(hm[1]);
   return m >= 510 && m < 990 ? 'เช้า' : (m >= 990 || m < 30) ? 'บ่าย' : 'ดึก';
 }
 const CD_PHOTO_MAX = 8;
