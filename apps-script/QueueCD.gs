@@ -4,22 +4,31 @@
  * รูปถ่ายเก็บในโฟลเดอร์ "รูป CD-Cloud" ข้างไฟล์ชีตคิว (ไม่แชร์สาธารณะ หน้าเว็บขอดูผ่านเซิร์ฟเวอร์)
  *
  * สถานะ
- *   CD   : กำลังรอคิว → กำลังลงระบบ → กำลังตามภาพจาก รพ.ต้นสังกัด → เสร็จ [ยังไม่คืน] (ต้องระบุที่เก็บ) → เสร็จ [คืนแล้ว]
- *   Cloud: กำลังรอคิว → กำลังลงระบบ → กำลังตามภาพจาก รพ.ต้นสังกัด → เสร็จ
+ *   CD   : รอคิว → กำลังลง → ภาพมีปัญหา กำลังตามภาพจาก รพ.ต้นทาง → ลงระบบเสร็จแล้ว (จดวันที่ + เวร, ระบุที่เก็บ) → คืนแล้ว
+ *   Cloud: รอคิว → กำลังลง → ภาพมีปัญหา กำลังตามภาพจาก รพ.ต้นทาง → ลงระบบเสร็จแล้ว (จบ)
+ *   CD มีจำนวนแผ่น · ตามหา CD ได้จาก HN/ชื่อ (ค้นทุกรายการ ไม่จำกัดวัน) เห็นสถานะ ที่เก็บ และประวัติ
  *   เปลี่ยนสถานะ/ที่เก็บได้ตลอด ทุกครั้งที่เปลี่ยนจะจดประวัติไว้
  * รายการที่เก็บ CD ตั้งในหน้า Admin (Settings → CD_LOCATIONS) + ที่เคยพิมพ์ใช้แล้ว
  ****************************************************************/
 const QS_CD = 'CDCloud';
-const CD_HEADERS = ['ID', 'วันที่รับ', 'ประเภท', 'HN', 'ชื่อ', 'รพ.ต้นสังกัด', 'สถานะ', 'ที่เก็บ', 'รูป (ไอดีไฟล์)',
-                    'หมายเหตุ', 'อัปเดตล่าสุด', 'วันที่คืน', 'ประวัติ'];
-const CDC = { ID:0, DATE:1, TYPE:2, HN:3, NAME:4, HOSP:5, STATUS:6, LOC:7, PHOTOS:8, NOTE:9, UPDATED:10, RETURNED:11, HIST:12 };
-const CD_ST = { WAIT: 'กำลังรอคิว', LOADING: 'กำลังลงระบบ', CHASE: 'กำลังตามภาพจาก รพ.ต้นสังกัด',
-                KEEP: 'เสร็จ [ยังไม่คืน]', RETURNED: 'เสร็จ [คืนแล้ว]', DONE: 'เสร็จ' };
+const CD_HEADERS = ['ID', 'วันที่รับ', 'ประเภท', 'HN', 'ชื่อ', 'รพ.ต้นทาง', 'สถานะ', 'ที่เก็บ', 'รูป (ไอดีไฟล์)',
+                    'หมายเหตุ', 'อัปเดตล่าสุด', 'วันที่คืน', 'ประวัติ', 'จำนวนแผ่น', 'วันที่ลงเสร็จ', 'เวรที่ลงเสร็จ', 'คืนให้'];
+const CDC = { ID:0, DATE:1, TYPE:2, HN:3, NAME:4, HOSP:5, STATUS:6, LOC:7, PHOTOS:8, NOTE:9, UPDATED:10, RETURNED:11, HIST:12,
+              DISCS:13, DONEDATE:14, DONESHIFT:15, RETTO:16 };
+const CD_ST = { WAIT: 'รอคิว', LOADING: 'กำลังลง', CHASE: 'ภาพมีปัญหา กำลังตามภาพจาก รพ.ต้นทาง',
+                DONE: 'ลงระบบเสร็จแล้ว', RETURNED: 'คืนแล้ว' };
+// ชื่อสถานะแบบเดิม → แบบใหม่
+const CD_OLD = { 'กำลังรอคิว': CD_ST.WAIT, 'กำลังลงระบบ': CD_ST.LOADING, 'กำลังตามภาพจาก รพ.ต้นสังกัด': CD_ST.CHASE,
+                 'เสร็จ [ยังไม่คืน]': CD_ST.DONE, 'เสร็จ [คืนแล้ว]': CD_ST.RETURNED, 'เสร็จ': CD_ST.DONE };
 const CD_FLOW = {
-  CD:    [CD_ST.WAIT, CD_ST.LOADING, CD_ST.CHASE, CD_ST.KEEP, CD_ST.RETURNED],
+  CD:    [CD_ST.WAIT, CD_ST.LOADING, CD_ST.CHASE, CD_ST.DONE, CD_ST.RETURNED],
   Cloud: [CD_ST.WAIT, CD_ST.LOADING, CD_ST.CHASE, CD_ST.DONE]
 };
-const CD_FINAL = [CD_ST.RETURNED, CD_ST.DONE];
+const CD_FINAL_OF = { CD: [CD_ST.RETURNED], Cloud: [CD_ST.DONE] };
+const cdIsFinal_ = r => (CD_FINAL_OF[r.type] || []).indexOf(r.status) > -1;
+const CD_SHIFTS = ['เช้า', 'บ่าย', 'ดึก'];
+// เวรตามเวลาตอนนี้: 08–16 เช้า · 16–24 บ่าย · 00–08 ดึก
+function cdShiftNow_() { const h = Number(Utilities.formatDate(new Date(), Q_TZ, 'H')); return h >= 8 && h < 16 ? 'เช้า' : h >= 16 ? 'บ่าย' : 'ดึก'; }
 const CD_PHOTO_MAX = 8;
 
 function cdSheet_() {
@@ -29,7 +38,10 @@ function cdSheet_() {
     sh = ss.insertSheet(QS_CD);
     sh.getRange(1, 1, 1, CD_HEADERS.length).setValues([CD_HEADERS]).setFontWeight('bold');
     sh.setFrozenRows(1);
-    sh.getRange('A:M').setNumberFormat('@');
+    sh.getRange('A:Q').setNumberFormat('@');
+  } else if (sh.getLastColumn() < CD_HEADERS.length) {   // ชีตเดิม → เติมหัวคอลัมน์ใหม่
+    sh.getRange(1, 1, 1, CD_HEADERS.length).setValues([CD_HEADERS]).setFontWeight('bold');
+    sh.getRange(1, 14, sh.getMaxRows(), CD_HEADERS.length - 13).setNumberFormat('@');
   }
   return sh;
 }
@@ -40,7 +52,8 @@ function cdRows_(sh) {
   if (last < 2) return [];
   return sh.getRange(2, 1, last - 1, CD_HEADERS.length).getValues().map((r, i) => ({
     row: i + 2, id: String(r[CDC.ID]), date: String(r[CDC.DATE]), type: String(r[CDC.TYPE]) === 'Cloud' ? 'Cloud' : 'CD',
-    hn: String(r[CDC.HN]), name: String(r[CDC.NAME]), hospital: String(r[CDC.HOSP]), status: String(r[CDC.STATUS]),
+    hn: String(r[CDC.HN]), name: String(r[CDC.NAME]), hospital: String(r[CDC.HOSP]), status: CD_OLD[String(r[CDC.STATUS])] || String(r[CDC.STATUS]),
+    discs: Number(r[CDC.DISCS]) || 0, doneDate: String(r[CDC.DONEDATE] || ''), doneShift: String(r[CDC.DONESHIFT] || ''), returnedTo: String(r[CDC.RETTO] || ''),
     location: String(r[CDC.LOC]), photos: cdJson_(r[CDC.PHOTOS]), note: String(r[CDC.NOTE]),
     updated: String(r[CDC.UPDATED]), returned: String(r[CDC.RETURNED]), history: cdJson_(r[CDC.HIST])
   })).filter(x => x.id);
@@ -61,13 +74,15 @@ function cdWrite_(sh, r) {
   v[CDC.ID] = r.id; v[CDC.DATE] = r.date; v[CDC.TYPE] = r.type; v[CDC.HN] = r.hn; v[CDC.NAME] = r.name;
   v[CDC.HOSP] = r.hospital; v[CDC.STATUS] = r.status; v[CDC.LOC] = r.location; v[CDC.PHOTOS] = JSON.stringify(r.photos || []);
   v[CDC.NOTE] = r.note; v[CDC.UPDATED] = r.updated; v[CDC.RETURNED] = r.returned; v[CDC.HIST] = JSON.stringify((r.history || []).slice(-30));
+  v[CDC.DISCS] = r.type === 'CD' && r.discs ? String(r.discs) : ''; v[CDC.DONEDATE] = r.doneDate || ''; v[CDC.DONESHIFT] = r.doneShift || ''; v[CDC.RETTO] = r.returnedTo || '';
   sh.getRange(r.row, 1, 1, CD_HEADERS.length).setNumberFormat('@').setValues([v]);
 }
 
 function cdPublic_(r) {
   return { id: r.id, date: r.date, type: r.type, hn: r.hn, name: r.name, hospital: r.hospital, status: r.status,
            location: r.location, photos: (r.photos || []).length, note: r.note, updated: r.updated, returned: r.returned,
-           history: (r.history || []).slice(-10) };
+           discs: r.discs, doneDate: r.doneDate, doneShift: r.doneShift, returnedTo: r.returnedTo, final: cdIsFinal_(r),
+           history: (r.history || []).slice(-15).map(h => Object.assign({}, h, { s: CD_OLD[h.s] || h.s })) };
 }
 
 function cdLocations_(rows) {
@@ -84,16 +99,23 @@ function cdInit(pin) {
   const rows = cdRows_();
   const hosp = [];
   rows.forEach(r => { if (r.hospital && hosp.indexOf(r.hospital) < 0) hosp.push(r.hospital); });
-  return { flow: CD_FLOW, final: CD_FINAL, keep: CD_ST.KEEP, locations: cdLocations_(rows), hospitals: hosp.slice(-200) };
+  return { flow: CD_FLOW, finalOf: CD_FINAL_OF, done: CD_ST.DONE, returned: CD_ST.RETURNED, shifts: CD_SHIFTS, shiftNow: cdShiftNow_(),
+           today: cdNow_().slice(0, 10), locations: cdLocations_(rows), hospitals: hosp.slice(-200) };
 }
 
-/** รายการ: mode 'active' = ยังไม่เสร็จ (รวม CD เสร็จแต่ยังไม่คืน), 'done' = จบแล้ว 90 วันล่าสุด */
+/** รายการ: mode 'active' = ยังไม่จบ (รวม CD ลงเสร็จแต่ยังไม่คืน), 'done' = จบแล้ว 90 วันล่าสุด, 'find' = ตามหา (ค้นทุกรายการ ต้องมีคำค้น) */
 function cdList(pin, mode, q) {
   qCheckPin_(pin);
   const rows = cdRows_();
   const text = cdClean_(q, 60).toLowerCase();
   const since = Utilities.formatDate(new Date(Date.now() - 90 * 86400000), Q_TZ, 'yyyy-MM-dd');
-  const isDone = r => CD_FINAL.indexOf(r.status) > -1;
+  const isDone = cdIsFinal_;
+  if (mode === 'find') {
+    if (!text) return { items: [], total: 0, counts: {}, locations: cdLocations_(rows) };
+    const hit = rows.filter(r => [r.hn, r.name, r.id, r.location, r.hospital].join(' ').toLowerCase().indexOf(text) > -1)
+      .sort((a, b) => (b.updated > a.updated ? 1 : -1));
+    return { items: hit.slice(0, 50).map(cdPublic_), total: hit.length, counts: {}, locations: cdLocations_(rows) };
+  }
   const counts = {};
   rows.filter(r => !isDone(r)).forEach(r => counts[r.status] = (counts[r.status] || 0) + 1);
   let list = rows.filter(r => mode === 'done' ? (isDone(r) && r.updated.slice(0, 10) >= since) : !isDone(r));
@@ -113,8 +135,9 @@ function cdSave(pin, d) {
     const sh = cdSheet_(), rows = cdRows_(sh), now = cdNow_();
     if (d.id) {
       const r = cdFind_(rows, d.id);
-      if (r.type !== type && CD_FLOW[type].indexOf(r.status) < 0) r.status = CD_ST.DONE === r.status ? CD_ST.RETURNED : CD_ST.DONE;
-      Object.assign(r, { type: type, hn: hn, name: name, hospital: cdClean_(d.hospital, 120), note: cdClean_(d.note, 500), updated: now });
+      if (r.type !== type && cdIsFinal_({ type: r.type, status: r.status }) && CD_FLOW[type].indexOf(r.status) < 0) r.status = CD_ST.DONE;
+      Object.assign(r, { type: type, hn: hn, name: name, hospital: cdClean_(d.hospital, 120), note: cdClean_(d.note, 500), updated: now,
+                         discs: type === 'CD' ? cdDiscs_(d.discs) : 0 });
       if (r.type === 'Cloud') r.location = '';
       r.history.push({ t: now, s: 'แก้ข้อมูล' });
       cdWrite_(sh, r);
@@ -123,27 +146,40 @@ function cdSave(pin, d) {
     const prefix = Utilities.formatDate(new Date(), Q_TZ, 'yyMMdd') + '-';
     const n = rows.filter(r => r.id.indexOf(prefix) === 0).length + 1;
     const r = { row: sh.getLastRow() + 1, id: prefix + String(n).padStart(2, '0'), date: now.slice(0, 10), type: type, hn: hn, name: name,
-                hospital: cdClean_(d.hospital, 120), status: CD_ST.WAIT, location: '', photos: [], note: cdClean_(d.note, 500),
-                updated: now, returned: '', history: [{ t: now, s: CD_ST.WAIT }] };
+                hospital: cdClean_(d.hospital, 120), status: CD_ST.WAIT, location: type === 'CD' ? cdClean_(d.location, 80) : '', photos: [],
+                note: cdClean_(d.note, 500), updated: now, returned: '', discs: type === 'CD' ? cdDiscs_(d.discs) : 0,
+                doneDate: '', doneShift: '', returnedTo: '',
+                history: [{ t: now, s: CD_ST.WAIT, loc: type === 'CD' && d.location ? cdClean_(d.location, 80) : undefined }] };
     cdWrite_(sh, r);
     return { item: cdPublic_(r) };
   });
 }
 
-/** เปลี่ยนสถานะ — เสร็จ [ยังไม่คืน] ต้องมีที่เก็บ */
-function cdSetStatus(pin, id, status, location) {
+const cdDiscs_ = v => Math.max(0, Math.min(50, parseInt(v, 10) || 0));
+
+/** เปลี่ยนสถานะ — opt: { location, doneDate, doneShift, returnedTo }
+ *  ลงระบบเสร็จแล้ว = จดวันที่ + เวร (ไม่ส่งมา = วันนี้ + เวรตามเวลา) · CD ต้องมีที่เก็บ
+ *  คืนแล้ว = จดวันเวลาคืน + คืนให้ใคร (ไม่บังคับ) */
+function cdSetStatus(pin, id, status, opt) {
   qCheckPin_(pin);
+  if (typeof opt === 'string') opt = { location: opt };   // หน้าเว็บรุ่นเก่า
+  opt = opt || {};
   return qLock_(() => {
     const sh = cdSheet_(), r = cdFind_(cdRows_(sh), id), now = cdNow_();
     if (CD_FLOW[r.type].indexOf(status) < 0) throw new Error('สถานะนี้ใช้กับ ' + r.type + ' ไม่ได้');
-    const loc = cdClean_(location, 80);
-    if (status === CD_ST.KEEP) {
-      if (!loc && !r.location) throw new Error('กรุณาเลือกหรือพิมพ์ที่เก็บ CD');
-      if (loc) r.location = loc;
-    }
+    const loc = cdClean_(opt.location, 80);
+    if (loc && r.type === 'CD') r.location = loc;
+    if (status === CD_ST.DONE) {
+      if (r.type === 'CD' && !r.location) throw new Error('กรุณาเลือกหรือพิมพ์ที่เก็บ CD');
+      const dd = /^\d{4}-\d{2}-\d{2}$/.test(String(opt.doneDate || '')) ? String(opt.doneDate) : now.slice(0, 10);
+      r.doneDate = dd; r.doneShift = CD_SHIFTS.indexOf(opt.doneShift) > -1 ? opt.doneShift : cdShiftNow_();
+    } else if (CD_FLOW[r.type].indexOf(status) < CD_FLOW[r.type].indexOf(CD_ST.DONE)) { r.doneDate = ''; r.doneShift = ''; }
+    if (status === CD_ST.RETURNED) r.returnedTo = cdClean_(opt.returnedTo, 120);
+    else r.returnedTo = '';
     r.status = status; r.updated = now;
     r.returned = status === CD_ST.RETURNED ? now : '';
-    r.history.push({ t: now, s: status, loc: status === CD_ST.KEEP ? r.location : undefined });
+    r.history.push({ t: now, s: status, loc: loc || (status === CD_ST.DONE && r.type === 'CD' ? r.location : undefined),
+                     d: status === CD_ST.DONE ? r.doneDate + ' เวร' + r.doneShift : (status === CD_ST.RETURNED && r.returnedTo ? 'คืนให้ ' + r.returnedTo : undefined) });
     cdWrite_(sh, r);
     return { item: cdPublic_(r) };
   });

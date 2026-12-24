@@ -427,7 +427,10 @@
         <div class="mb-3"><label class="form-label small fw-bold text-muted">รายการตรวจที่ใช้บ่อย (แตะเพื่อเพิ่ม)</label>
           <div class="d-flex flex-wrap gap-2">${favs.map(e => `<button type="button" class="quick-chip" data-act="addFav" data-v="${esc(e.id)}">${esc(e.name)}</button>`).join('')}
             ${S.sets.map((s, i) => `<button type="button" class="quick-chip set" data-act="addSet" data-v="${i}"><i class="bi bi-collection"></i> ${esc(s.name)}</button>`).join('')}
-            ${favs.length || S.sets.length ? '' : '<span class="small text-muted">ยังไม่มีรายการในชีต ExamList</span>'}</div></div>
+            ${favs.length || S.sets.length ? '' : '<span class="small text-muted">ยังไม่มีรายการในชีต ExamList</span>'}
+            <button type="button" class="quick-chip" style="border-color:#FCD34D;background:#FFFBEB" data-act="cdQuick" data-v="CD">💿 ลง CD</button>
+            <button type="button" class="quick-chip" style="border-color:#93C5FD;background:#EFF6FF" data-act="cdQuick" data-v="Cloud">☁️ ลง Cloud</button></div>
+          <div class="small text-muted mt-1">💿 / ☁️ = รับภาพจาก รพ.อื่นมาลงระบบ (ไม่ออกบัตรคิว ติดตามต่อในแท็บ CD / Cloud)</div></div>
         <div class="mb-3"><label class="form-label small fw-bold text-muted">ค้นหารายการตรวจ (พิมพ์รหัสหรือชื่อ / ยิงสติกเกอร์ใบสั่ง)</label>
           <div class="row g-2 align-items-center"><div class="col-9 col-sm-10"><div class="input-group"><span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
             <input type="text" id="examSearchInput" class="form-control" list="examDataList" placeholder="พิมพ์รหัสหรือชื่อรายการ..."><datalist id="examDataList">${S.exams.map(e => `<option value="[${esc(e.id)}] ${esc(e.name)}">`).join('')}</datalist></div></div>
@@ -703,6 +706,7 @@
     if (a === 'lookup') return lookupHN();
     if (a === 'addFav') { const e = examById(v); if (e) { addExam(e); renderSelected(); } return; }
     if (a === 'addSet') { const s = S.sets[+v]; if (s) { s.ids.forEach(id => { const e = examById(id); if (e) addExam(e); }); renderSelected(); } return; }
+    if (a === 'cdQuick') { if (!window.QCD) return; return QCD.quick(v, $('hn').value.trim(), $('patientName').value.trim()); }
     if (a === 'addTyped') { addFromText($('examSearchInput').value); $('examSearchInput').value = ''; return; }
     if (a === 'rmEx') { S.sel.splice(+v, 1); return renderSelected(); }
     if (a === 'forceReg') return register(true);

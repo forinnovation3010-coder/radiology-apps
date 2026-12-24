@@ -19,6 +19,11 @@
   @media(min-width:640px){.cd-ov{align-items:center}.cd-sheet{border-radius:22px}}
   .cd-big{position:fixed;inset:0;background:#000;z-index:100001;display:flex;flex-direction:column}
   .cd-big img{flex:1;object-fit:contain;min-height:0}
+  .cd-where{background:#F0FFF4;border:2px solid #68D391;border-radius:14px;padding:10px 14px;font-size:1.05rem;margin-top:10px}
+  .cd-where.ret{background:#EDF2F7;border-color:#A0AEC0}.cd-where.none{background:#FFF5F5;border-color:#FC8181}
+  .cd-hist{border-left:2px solid #CBD5E0;margin:8px 0 0 6px;padding-left:12px;font-size:.82rem;color:#4A5568}
+  .cd-hist div{margin-bottom:3px}.cd-hist b{color:#2D3748}
+  .cd-disc{font-size:.75rem;font-weight:700;border-radius:8px;padding:2px 8px;background:#FFFBEB;color:#B45309;border:1px solid #FCD34D}
 </style>
 <script>
 (function(){
@@ -27,16 +32,34 @@
   const C = { init: null, mode: 'active', filter: '', q: '', items: [], counts: {}, photoCache: {} };
   const e_ = s => H.esc(s);
   const stIndex = it => Math.max(0, (C.init.flow[it.type] || []).indexOf(it.status));
-  const shortSt = s => s.replace('กำลังตามภาพจาก รพ.ต้นสังกัด', 'กำลังตามภาพ');
+  const shortSt = s => s.replace('ภาพมีปัญหา กำลังตามภาพจาก รพ.ต้นทาง', 'ภาพมีปัญหา');
+  const isFinal = it => ((C.init.finalOf || {})[it.type] || []).indexOf(it.status) > -1;
+  const thDate = d => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? (+m[3]) + '/' + (+m[2]) + '/' + (+m[1] + 543) : (d || ''); };
+  // CD อยู่ไหน
+  function where(it){
+    if (it.type !== 'CD') return '';
+    if (it.status === C.init.returned) return `<div class="cd-where ret">↩️ <b>คืนแล้ว</b> ${e_(thDate(it.returned))} ${e_((it.returned || '').slice(11))}${it.returnedTo ? ' · ให้ <b>' + e_(it.returnedTo) + '</b>' : ''}</div>`;
+    if (!it.location) return `<div class="cd-where none d-flex justify-content-between align-items-center gap-2"><span>📍 ยังไม่ระบุว่า CD วางไว้ที่ไหน</span>
+      <button class="btn btn-sm btn-outline-danger" onclick="QCD._loc('${e_(it.id)}')">ระบุที่เก็บ</button></div>`;
+    return `<div class="cd-where d-flex justify-content-between align-items-center gap-2"><span>📍 CD อยู่ที่ <b>${e_(it.location)}</b></span>
+      <button class="btn btn-sm btn-outline-success" onclick="QCD._loc('${e_(it.id)}')">ย้ายที่เก็บ</button></div>`;
+  }
+  const hist = it => `<div class="cd-hist">${(it.history || []).slice().reverse().map(h => `<div>${e_(h.t)} · <b>${e_(shortSt(h.s || ''))}</b>${h.loc ? ' 📍 ' + e_(h.loc) : ''}${h.d ? ' · ' + e_(h.d) : ''}</div>`).join('')}</div>`;
 
   window.QCD = {
     attach(h){ H = h; },
-    async open(){
+    async open(mode){
       H.$('main').innerHTML = H.spinner('กำลังโหลด CD / Cloud...');
-      try { if (!C.init) C.init = await H.staff('cdInit'); await load(); }
+      if (mode) { C.mode = mode; C.filter = ''; }
+      try { if (!C.init || !C.init.finalOf) C.init = await H.staff('cdInit'); await load(); }
       catch(e){ H.$('main').innerHTML = '<div class="text-center py-5 text-muted">โหลดไม่สำเร็จ <button class="btn btn-sm btn-light border ms-2" onclick="QCD.open()">ลองใหม่</button></div>'; }
     },
-    refresh(){ if (H && document.getElementById('cdList') && !document.querySelector('.cd-ov')) load(true); }
+    refresh(){ if (H && C.mode !== 'find' && document.getElementById('cdList') && !document.querySelector('.cd-ov')) load(true); },
+    // จากหน้าออกคิว: รับ CD / Cloud ของผู้ป่วยที่กรอกอยู่
+    async quick(type, hn, name){
+      try { if (!C.init || !C.init.finalOf) C.init = await H.staff('cdInit'); } catch(e) { return; }
+      C.fromReg = true; form({ type: type, hn: hn, name: name, discs: type === 'CD' ? 1 : 0 });
+    }
   };
 
   async function load(quiet){
@@ -47,7 +70,7 @@
 
   function render(){
     const F = C.init.flow, active = C.mode === 'active';
-    const allSt = F.CD.filter(s => C.init.final.indexOf(s) < 0);
+    const allSt = F.CD.filter(s => s !== C.init.returned), find = C.mode === 'find';
     const shown = C.items.filter(it => !C.filter || it.status === C.filter);
     const activeTotal = Object.keys(C.counts).reduce((a, k) => a + C.counts[k], 0);
     H.$('main').innerHTML = `
@@ -60,36 +83,40 @@
           <button class="btn btn-teal px-3" onclick="QCD._new()"><i class="bi bi-plus-lg"></i> รับเรื่องใหม่</button>
         </div>
         <div class="btn-group w-100 mt-3">
-          <button class="btn ${active ? 'btn-teal' : 'btn-light border'}" onclick="QCD._mode('active')">กำลังดำเนินการ (${activeTotal})</button>
-          <button class="btn ${active ? 'btn-light border' : 'btn-teal'}" onclick="QCD._mode('done')">เสร็จ / คืนแล้ว</button></div>
+          <button class="btn ${active ? 'btn-teal' : 'btn-light border'}" onclick="QCD._mode('active')">กำลังดำเนินการ${find ? '' : ' (' + activeTotal + ')'}</button>
+          <button class="btn ${C.mode === 'done' ? 'btn-teal' : 'btn-light border'}" onclick="QCD._mode('done')">จบแล้ว</button>
+          <button class="btn ${find ? 'btn-teal' : 'btn-light border'}" onclick="QCD._mode('find')">🔍 ตามหา CD</button></div>
         ${active ? `<div class="d-flex gap-2 mt-3 overflow-auto pb-1">
           <button class="cd-chip ${C.filter ? '' : 'on'}" onclick="QCD._filter('')">ทั้งหมด</button>
           ${allSt.map(s => `<button class="cd-chip ${C.filter === s ? 'on' : ''}" onclick="QCD._filter('${e_(s)}')">${e_(shortSt(s))} ${C.counts[s] ? '<b>' + C.counts[s] + '</b>' : ''}</button>`).join('')}</div>` : ''}
         <div class="input-group mt-3"><span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
-          <input id="cdQ" class="form-control" placeholder="ค้นหา HN / ชื่อ / รพ. / ที่เก็บ" value="${e_(C.q)}"></div>
-        ${active ? '' : '<div class="small text-muted mt-2">แสดงรายการที่จบแล้วใน 90 วันล่าสุด</div>'}
+          <input id="cdQ" class="form-control" placeholder="${find ? 'พิมพ์ HN หรือชื่อผู้ป่วย เพื่อตามหาว่า CD อยู่ไหน' : 'ค้นหา HN / ชื่อ / รพ. / ที่เก็บ'}" value="${e_(C.q)}"></div>
+        ${C.mode === 'done' ? '<div class="small text-muted mt-2">แสดงรายการที่จบแล้วใน 90 วันล่าสุด (เก่ากว่านั้นใช้ 🔍 ตามหา CD)</div>' : ''}
+        ${find ? '<div class="small text-muted mt-2">ค้นทุกรายการทุกวัน · เห็นสถานะล่าสุด CD อยู่ที่ไหน คืนแล้วหรือยัง และประวัติทั้งหมด</div>' : ''}
       </div>
-      <div id="cdList">${shown.length ? shown.map(card).join('') : '<div class="text-center text-muted py-5">ไม่มีรายการ</div>'}</div>
+      <div id="cdList">${shown.length ? shown.map(card).join('') : '<div class="text-center text-muted py-5">' + (find ? (C.q ? 'ไม่พบ CD / Cloud ของ "' + e_(C.q) + '"' : 'พิมพ์ HN หรือชื่อเพื่อค้นหา') : 'ไม่มีรายการ') + '</div>'}</div>
     </div></div>`;
+    if (find && !C.q) setTimeout(() => { const q = H.$('cdQ'); if (q) q.focus(); }, 50);
     let t; H.$('cdQ').addEventListener('input', ev => { clearTimeout(t); t = setTimeout(() => { C.q = ev.target.value.trim(); load(); }, 400); });
     shown.forEach(it => { if (it.photos) loadThumbs(it); });
   }
 
   function card(it){
-    const flow = C.init.flow[it.type] || [], cur = stIndex(it);
-    const showLoc = it.type === 'CD' && (it.status === C.init.keep || it.location);
+    const flow = C.init.flow[it.type] || [], cur = stIndex(it), fin = isFinal(it), find = C.mode === 'find';
     return `<div class="cd-card s${cur}" id="cd_${e_(it.id)}">
       <div class="d-flex justify-content-between align-items-start gap-2">
         <div><span class="cd-type ${it.type}">${it.type === 'CD' ? '💿 CD' : '☁️ Cloud'}</span>
+          ${it.type === 'CD' && it.discs ? `<span class="cd-disc">${e_(it.discs)} แผ่น</span>` : ''}
           <span class="fw-bold ms-1">${e_(it.name || '-')}</span> <span class="text-muted small">HN ${e_(it.hn || '-')}</span>
-          <div class="small text-muted mt-1"><i class="bi bi-hospital"></i> ${e_(it.hospital || 'ไม่ระบุ รพ.')} · รับ ${e_(it.date)}${it.note ? ' · ' + e_(it.note) : ''}</div></div>
+          <div class="small text-muted mt-1"><i class="bi bi-hospital"></i> ${e_(it.hospital || 'ไม่ระบุ รพ.ต้นทาง')} · รับ ${e_(thDate(it.date))}${it.note ? ' · ' + e_(it.note) : ''}</div></div>
         <button class="btn btn-sm btn-light border" onclick="QCD._edit('${e_(it.id)}')" title="แก้ข้อมูล"><i class="bi bi-pencil"></i></button>
       </div>
-      <div class="mt-2"><span class="badge rounded-pill" style="background:var(--primary-dark)">${e_(it.status)}</span>
+      <div class="mt-2"><span class="badge rounded-pill" style="background:var(--primary-dark);white-space:normal">${e_(it.status)}</span>
         <span class="small text-muted ms-1">อัปเดต ${e_(it.updated)}</span></div>
-      ${showLoc ? `<div class="cd-loc mt-2 d-flex justify-content-between align-items-center gap-2"><span>📍 เก็บไว้ที่ <b>${e_(it.location || 'ยังไม่ระบุ')}</b></span>
-        <button class="btn btn-sm btn-outline-warning" onclick="QCD._loc('${e_(it.id)}')">ย้ายที่เก็บ</button></div>` : ''}
-      <div class="cd-steps">${flow.map((s, i) => `<button class="${i === cur ? 'cur' : ''}" onclick="QCD._status('${e_(it.id)}',${i})">${i < cur ? '✓ ' : ''}${e_(shortSt(s))}</button>`).join('')}</div>
+      ${it.doneDate ? `<div class="small mt-1">✅ ลงระบบเสร็จ <b>${e_(thDate(it.doneDate))}</b> เวร<b>${e_(it.doneShift)}</b></div>` : ''}
+      ${where(it)}
+      ${fin && !find ? '' : `<div class="cd-steps">${flow.map((s, i) => `<button class="${i === cur ? 'cur' : ''}" onclick="QCD._status('${e_(it.id)}',${i})">${i < cur ? '✓ ' : ''}${e_(shortSt(s))}</button>`).join('')}</div>`}
+      ${find ? hist(it) : `<div class="small mt-2"><a href="#" onclick="QCD._hist('${e_(it.id)}');return false" class="text-muted">ประวัติ (${(it.history || []).length})</a></div><div id="hs_${e_(it.id)}"></div>`}
       <div class="cd-thumbs" id="th_${e_(it.id)}">${Array.from({ length: it.photos }, (_, n) => `<div class="ph" onclick="QCD._big('${e_(it.id)}',${n})"><i class="bi bi-image text-muted"></i></div>`).join('')}
         <label class="ph" title="ถ่ายรูป / เลือกรูป"><i class="bi bi-camera fs-4 text-secondary"></i>
           <input type="file" accept="image/*" capture="environment" hidden onchange="QCD._photo('${e_(it.id)}',this)"></label></div>
@@ -121,7 +148,7 @@
     ov.innerHTML = '<div class="cd-sheet">' + html + '</div>'; ov.addEventListener('click', ev => { if (ev.target === ov) close(); });
     document.body.appendChild(ov); return ov; }
   function close(){ const o = document.getElementById('cdOv'); if (o) o.remove(); }
-  const locPicker = (val) => `<label class="form-label small fw-bold text-muted mt-2">ที่เก็บ CD</label>
+  const locPicker = (val, label) => `<label class="form-label small fw-bold text-muted mt-2">${label || 'ที่เก็บ CD'}</label>
     <div class="d-flex flex-wrap gap-2 mb-2">${C.init.locations.map(l => `<button type="button" class="cd-chip ${l === val ? 'on' : ''}" onclick="QCD._pickLoc(this)">${e_(l)}</button>`).join('')}</div>
     <input id="cdLoc" class="form-control" placeholder="หรือพิมพ์ที่เก็บเอง เช่น ลิ้นชัก 2 ห้อง CT" value="${e_(val || '')}">`;
   const byId = id => C.items.filter(x => x.id === id)[0];
@@ -136,7 +163,13 @@
         <div class="col-7"><label class="form-label small fw-bold text-muted">ชื่อ - นามสกุล</label>
         <input id="cdName" class="form-control" value="${e_(it.name || '')}" placeholder="ขึ้นเองเมื่อใส่ HN"></div></div>
       <div id="cdHnHelp" class="small text-muted"></div>
-      <label class="form-label small fw-bold text-muted mt-2">รพ.ต้นสังกัด</label>
+      <div id="cdOnlyCD" class="row g-2 mt-1" ${it.type === 'CD' ? '' : 'hidden'}>
+        <div class="col-4"><label class="form-label small fw-bold text-muted">จำนวนแผ่น</label>
+          <div class="input-group"><button type="button" class="btn btn-light border" onclick="QCD._disc(-1)">−</button>
+          <input id="cdDiscs" type="number" min="1" max="50" inputmode="numeric" class="form-control text-center px-1" value="${e_(it.discs || 1)}">
+          <button type="button" class="btn btn-light border" onclick="QCD._disc(1)">+</button></div></div>
+        ${it.id ? '' : `<div class="col-8">${locPicker('', 'ที่วาง CD ตอนนี้ (ไม่บังคับ)')}</div>`}</div>
+      <label class="form-label small fw-bold text-muted mt-2">รพ.ต้นทาง</label>
       <input id="cdHosp" class="form-control" list="cdHospList" value="${e_(it.hospital || '')}" placeholder="เช่น รพ.แกลง">
       <datalist id="cdHospList">${(C.init.hospitals || []).map(h => `<option value="${e_(h)}">`).join('')}</datalist>
       <label class="form-label small fw-bold text-muted mt-2">หมายเหตุ</label>
@@ -151,6 +184,7 @@
       H.$('cdHnHelp').textContent = 'กำลังค้นหา...';
       try { const r = await H.staff('queueLookupHN', v); if (r && r.found) { H.$('cdName').value = r.name; H.$('cdHnHelp').textContent = ''; } else H.$('cdHnHelp').textContent = 'ไม่พบ HN นี้ พิมพ์ชื่อเองได้'; }
       catch(e) { H.$('cdHnHelp').textContent = ''; } };
+    document.querySelectorAll('input[name=cdType]').forEach(r => r.addEventListener('change', () => { if (r.checked) H.$('cdOnlyCD').hidden = r.value !== 'CD'; }));
     hn.addEventListener('blur', look); hn.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); look(); } });
     if (!it.id) setTimeout(() => hn.focus(), 60);
   }
@@ -166,20 +200,42 @@
     _pickLoc(b){ H.$('cdLoc').value = b.textContent; b.parentNode.querySelectorAll('.cd-chip').forEach(x => x.classList.toggle('on', x === b)); },
     _save(id){ const btn = H.$('cdSave');
       const d = { id: id, type: document.querySelector('input[name=cdType]:checked').value, hn: H.$('cdHn').value, name: H.$('cdName').value,
-                  hospital: H.$('cdHosp').value, note: H.$('cdNote').value };
-      busy(btn, async () => { await H.staff('cdSave', d); close(); H.toast(id ? 'แก้ข้อมูลแล้ว' : 'รับเรื่องแล้ว');
+                  hospital: H.$('cdHosp').value, note: H.$('cdNote').value, discs: H.$('cdDiscs') ? H.$('cdDiscs').value : 0,
+                  location: H.$('cdLoc') ? H.$('cdLoc').value.trim() : '' };
+      if (d.type === 'CD' && !(+d.discs > 0)) return H.toast('กรุณาใส่จำนวนแผ่น CD', true);
+      busy(btn, async () => { await H.staff('cdSave', d); close();
+        H.toast(id ? 'แก้ข้อมูลแล้ว' : 'รับ ' + d.type + (d.type === 'CD' ? ' ' + d.discs + ' แผ่น' : '') + ' แล้ว ✓');
+        if (C.fromReg) { C.fromReg = false; return; }
         if (d.hospital && C.init.hospitals.indexOf(d.hospital.trim()) < 0) C.init.hospitals.push(d.hospital.trim());
         if (!id && C.mode !== 'active') C.mode = 'active'; await load(); }); },
     _status(id, i){ const it = byId(id), s = C.init.flow[it.type][i]; if (s === it.status) return;
-      if (s === C.init.keep) {           // เสร็จ [ยังไม่คืน] → ถามที่เก็บ
-        sheet(`<h5 class="fw-bold mb-1">เสร็จ — เก็บ CD ไว้ที่ไหน?</h5><div class="small text-muted mb-1">${e_(it.name)} · HN ${e_(it.hn)}</div>${locPicker(it.location)}
-          <div class="d-flex gap-2 mt-3"><button class="btn btn-light border flex-fill" onclick="QCD._close()">ยกเลิก</button>
-          <button class="btn btn-teal flex-fill" id="cdSave" onclick="QCD._doStatus('${e_(id)}',${i},this)">บันทึก</button></div>`); return; }
-      if (C.init.final.indexOf(s) > -1 && !confirm('เปลี่ยนเป็น "' + s + '" ?\nรายการจะย้ายไปอยู่ใน "เสร็จ / คืนแล้ว"')) return;
+      const head = `<div class="small text-muted mb-1">${e_(it.name)} · HN ${e_(it.hn)}${it.discs ? ' · 💿 ' + e_(it.discs) + ' แผ่น' : ''}</div>`;
+      const btns = `<div class="d-flex gap-2 mt-3"><button class="btn btn-light border flex-fill" onclick="QCD._close()">ยกเลิก</button>
+          <button class="btn btn-teal flex-fill" id="cdSave" onclick="QCD._doStatus('${e_(id)}',${i},this)">บันทึก</button></div>`;
+      if (s === C.init.done) {           // ลงระบบเสร็จแล้ว → วันที่ + เวร (+ ที่เก็บ CD)
+        const sh = C.init.shiftNow;
+        sheet(`<h5 class="fw-bold mb-1">✅ ลงระบบเสร็จแล้ว</h5>${head}
+          <div class="row g-2 mt-1"><div class="col-6"><label class="form-label small fw-bold text-muted">วันที่ลงเสร็จ</label>
+            <input id="cdDoneDate" type="date" class="form-control" value="${e_(new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10))}"></div>
+            <div class="col-6"><label class="form-label small fw-bold text-muted">เวร</label>
+            <div class="d-flex gap-1">${C.init.shifts.map(x => `<button type="button" class="cd-chip flex-fill ${x === sh ? 'on' : ''}" data-sh="${e_(x)}" onclick="QCD._pickSh(this)">${e_(x)}</button>`).join('')}</div></div></div>
+          ${it.type === 'CD' ? locPicker(it.location, 'เก็บ CD ไว้ที่ไหน') : ''}${btns}`); return; }
+      if (s === C.init.returned) {
+        sheet(`<h5 class="fw-bold mb-1">↩️ คืน CD แล้ว</h5>${head}
+          <label class="form-label small fw-bold text-muted mt-2">คืนให้ (ไม่บังคับ)</label>
+          <input id="cdRetTo" class="form-control" placeholder="เช่น ผู้ป่วย / ญาติ / ส่งคืน รพ.ต้นทาง">
+          <div class="small text-muted mt-2">ระบบจดวันเวลาคืนให้เอง · รายการจะย้ายไปอยู่ใน "จบแล้ว"</div>${btns}`); return; }
       window.QCD._doStatus(id, i, null); },
-    _doStatus(id, i, btn){ const it = byId(id), s = C.init.flow[it.type][i], loc = btn ? H.$('cdLoc').value.trim() : '';
-      if (btn && !loc) return H.toast('กรุณาเลือกหรือพิมพ์ที่เก็บ', true);
-      busy(btn, async () => { await H.staff('cdSetStatus', id, s, loc); close(); H.toast(shortSt(s) + ' ✓'); await load(); }); },
+    _pickSh(b){ b.parentNode.querySelectorAll('.cd-chip').forEach(x => x.classList.toggle('on', x === b)); },
+    _doStatus(id, i, btn){ const it = byId(id), s = C.init.flow[it.type][i], o = {};
+      if (btn && s === C.init.done) {
+        o.doneDate = H.$('cdDoneDate').value; const on = document.querySelector('[data-sh].on'); o.doneShift = on ? on.dataset.sh : '';
+        if (it.type === 'CD') { o.location = H.$('cdLoc').value.trim(); if (!o.location) return H.toast('กรุณาเลือกหรือพิมพ์ที่เก็บ CD', true); }
+      }
+      if (btn && s === C.init.returned) o.returnedTo = H.$('cdRetTo').value.trim();
+      busy(btn, async () => { await H.staff('cdSetStatus', id, s, o); close(); H.toast(shortSt(s) + ' ✓'); await load(); }); },
+    _hist(id){ const box = document.getElementById('hs_' + id), it = byId(id); if (!box || !it) return; box.innerHTML = box.innerHTML ? '' : hist(it); },
+    _disc(n){ const el = H.$('cdDiscs'); el.value = Math.max(1, Math.min(50, (+el.value || 1) + n)); },
     _loc(id){ const it = byId(id);
       sheet(`<h5 class="fw-bold mb-1">ย้ายที่เก็บ CD</h5><div class="small text-muted mb-1">${e_(it.name)} · HN ${e_(it.hn)}</div>${locPicker(it.location)}
         <div class="d-flex gap-2 mt-3"><button class="btn btn-light border flex-fill" onclick="QCD._close()">ยกเลิก</button>
