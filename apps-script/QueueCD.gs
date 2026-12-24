@@ -27,8 +27,11 @@ const CD_FLOW = {
 const CD_FINAL_OF = { CD: [CD_ST.RETURNED], Cloud: [CD_ST.DONE] };
 const cdIsFinal_ = r => (CD_FINAL_OF[r.type] || []).indexOf(r.status) > -1;
 const CD_SHIFTS = ['เช้า', 'บ่าย', 'ดึก'];
-// เวรตามเวลาตอนนี้: 08–16 เช้า · 16–24 บ่าย · 00–08 ดึก
-function cdShiftNow_() { const h = Number(Utilities.formatDate(new Date(), Q_TZ, 'H')); return h >= 8 && h < 16 ? 'เช้า' : h >= 16 ? 'บ่าย' : 'ดึก'; }
+// เวรตามเวลาตอนนี้ (เวรเปลี่ยนตอน xx:30): 08:30–16:30 เช้า · 16:30–00:30 บ่าย · 00:30–08:30 ดึก
+function cdShiftNow_(d) {
+  const m = Number(Utilities.formatDate(d || new Date(), Q_TZ, 'H')) * 60 + Number(Utilities.formatDate(d || new Date(), Q_TZ, 'm'));
+  return m >= 510 && m < 990 ? 'เช้า' : (m >= 990 || m < 30) ? 'บ่าย' : 'ดึก';
+}
 const CD_PHOTO_MAX = 8;
 
 function cdSheet_() {
