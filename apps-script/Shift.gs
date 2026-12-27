@@ -151,7 +151,7 @@ function shRules_() {
 // อัปเดตตัวเลือก (เมนู) ในแท็บเงื่อนไข: ชื่อคน / จุดงาน จากตารางเดือนนี้ — ทำเฉพาะตอนรายชื่อเปลี่ยน
 function shRuleMenus_(names, posts) {
   try {
-    const who = ['ทุกคน', 'เทค', 'ผู้ช่วย'].concat(names.filter(n => n && n !== '/').sort()).slice(0, 480);
+    const who = ['ทุกคน', 'เทค', 'ผู้ช่วย'].concat(names.filter((n, i, a) => n && n !== '/' && a.indexOf(n) === i).sort((a, b) => a.localeCompare(b, 'th'))).slice(0, 480);
     const where = posts.filter((p, i, a) => p && a.indexOf(p) === i).slice(0, 480);
     const sig = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, who.join('|') + '#' + where.join('|') + '#' + SH_RULE_ACT.join('|')));
     const P = PropertiesService.getScriptProperties();
@@ -550,7 +550,9 @@ function shiftGetMonth(ym) {
   shMapAdd_(Object.keys(names), out.map);
   out.people = peopleFull_().map(p => p.name).filter(Boolean);
   out.cfg = Object.assign({}, shCfg_(), { rules: shRules_() });
-  shRuleMenus_(Object.keys(names), out.groups.tech.posts.concat(out.groups.asst.posts));
+  // ตัวเลือก "ใคร" = ชื่อในตารางเดือนนี้ + รายชื่อบุคลากรทุกคน (ยกเว้นรังสีแพทย์)
+  const staffNames = peopleFull_().filter(p => p.name && !/^รังสีแพทย์/.test(String(p.pos || '').trim())).map(p => p.name);
+  shRuleMenus_(Object.keys(names).concat(staffNames), out.groups.tech.posts.concat(out.groups.asst.posts));
   out.leaves = shLeaves_(M);
   out.covers = shReadCovers_(M);
   out.hol = shHol_();
