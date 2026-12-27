@@ -550,9 +550,9 @@ function shiftGetMonth(ym) {
   shMapAdd_(Object.keys(names), out.map);
   out.people = peopleFull_().map(p => p.name).filter(Boolean);
   out.cfg = Object.assign({}, shCfg_(), { rules: shRules_() });
-  // ตัวเลือก "ใคร" = ชื่อในตารางเดือนนี้ + รายชื่อบุคลากรทุกคน (ยกเว้นรังสีแพทย์)
+  // ตัวเลือก "ใคร" = ชื่อ-สกุลบุคลากรทุกคน (ยกเว้นรังสีแพทย์) ไม่ใส่ชื่อเล่น
   const staffNames = peopleFull_().filter(p => p.name && !/^รังสีแพทย์/.test(String(p.pos || '').trim())).map(p => p.name);
-  shRuleMenus_(Object.keys(names).concat(staffNames), out.groups.tech.posts.concat(out.groups.asst.posts));
+  shRuleMenus_(staffNames.length ? staffNames : Object.keys(names), out.groups.tech.posts.concat(out.groups.asst.posts));
   out.leaves = shLeaves_(M);
   out.covers = shReadCovers_(M);
   out.hol = shHol_();
